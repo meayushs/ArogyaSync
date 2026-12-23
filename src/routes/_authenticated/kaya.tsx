@@ -5,7 +5,7 @@ import { MealSwaps } from "@/components/app/MealSwaps";
 import { Notebook } from "@/components/app/Notebook";
 import { useHealth } from "@/lib/health/store";
 
-export const Route = createFileRoute("/kaya")({
+export const Route = createFileRoute("/_authenticated/kaya")({
   head: () => ({
     meta: [
       { title: "KayaSaiyam AI — ArogyaSync" },

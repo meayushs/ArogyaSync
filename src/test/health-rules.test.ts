@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { reviewStatus } from "@/components/app/LabScanner";
 import { validateVitals } from "@/components/app/VitalsForm";
-import { tailorSwaps } from "@/lib/health/diet";
+import { signUpErrors } from "@/lib/auth-rules";
+import { isIndianHomeFood } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
+import { entryFromRow, rowFromEntry } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
-import { buildSnapshot } from "@/lib/health/snapshot";
-import { systolicZone } from "@/lib/health/zones";
+import { buildSnapshot, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
+import { METRICS, systolicZone } from "@/lib/health/zones";
 
 describe("systolic bands", () => {
   it("is normal below 125 mmHg", () => {
@@ -19,27 +22,109 @@ describe("systolic bands", () => {
   });
 });
 
+describe("full-body reference ranges", () => {
+  const normal = (key: keyof typeof METRICS, v: number, sex?: "female" | "male") => METRICS[key].zone(v, sex) === "normal";
+
+  it("glycemic: fasting 70-100, post-prandial under 140, HbA1c under 5.7", () => {
+    expect(normal("fasting_glucose", 70)).toBe(true);
+    expect(normal("fasting_glucose", 69)).toBe(false);
+    expect(normal("pp_glucose", 139)).toBe(true);
+    expect(normal("pp_glucose", 140)).toBe(false);
+    expect(normal("hba1c", 5.6)).toBe(true);
+    expect(normal("hba1c", 5.7)).toBe(false);
+  });
+  it("lipids: total under 200, LDL under 100, triglycerides under 150, VLDL 5-40, ratio under 5", () => {
+    expect(normal("total_cholesterol", 199)).toBe(true);
+    expect(normal("total_cholesterol", 200)).toBe(false);
+    expect(normal("ldl", 99)).toBe(true);
+    expect(normal("ldl", 100)).toBe(false);
+    expect(normal("triglycerides", 150)).toBe(false);
+    expect(normal("vldl", 40)).toBe(true);
+    expect(normal("vldl", 41)).toBe(false);
+    expect(normal("chol_hdl_ratio", 4.9)).toBe(true);
+    expect(normal("chol_hdl_ratio", 5)).toBe(false);
+  });
+  it("HDL must be above 40 for men and above 50 for women", () => {
+    expect(normal("hdl", 41, "male")).toBe(true);
+    expect(normal("hdl", 40, "male")).toBe(false);
+    expect(normal("hdl", 51, "female")).toBe(true);
+    expect(normal("hdl", 45, "female")).toBe(false);
+  });
+  it("liver: SGPT 7-40, SGOT 8-40, ALP 40-130, GGT 8-60, bilirubin 0.2-1.2, direct up to 0.3, protein 6.0-8.3, albumin 3.5-5.0", () => {
+    expect(normal("sgpt", 40)).toBe(true);
+    expect(normal("sgpt", 41)).toBe(false);
+    expect(normal("sgot", 8)).toBe(true);
+    expect(normal("sgot", 41)).toBe(false);
+    expect(normal("alp", 130)).toBe(true);
+    expect(normal("alp", 131)).toBe(false);
+    expect(normal("ggt", 61)).toBe(false);
+    expect(normal("bilirubin_total", 1.2)).toBe(true);
+    expect(normal("bilirubin_total", 1.3)).toBe(false);
+    expect(normal("bilirubin_direct", 0.3)).toBe(true);
+    expect(normal("bilirubin_direct", 0.4)).toBe(false);
+    expect(normal("total_protein", 5.9)).toBe(false);
+    expect(normal("albumin", 3.4)).toBe(false);
+  });
+  it("kidney: creatinine 0.7-1.3, urea 15-40, BUN 7-20, uric acid 3.4-7.0, eGFR above 90, sodium 136-145, potassium 3.5-5.0", () => {
+    expect(normal("creatinine", 1.3)).toBe(true);
+    expect(normal("creatinine", 1.4)).toBe(false);
+    expect(normal("urea", 41)).toBe(false);
+    expect(normal("bun", 20)).toBe(true);
+    expect(normal("bun", 21)).toBe(false);
+    expect(normal("uric_acid", 7.1)).toBe(false);
+    expect(normal("egfr", 91)).toBe(true);
+    expect(normal("egfr", 90)).toBe(false);
+    expect(normal("sodium", 135)).toBe(false);
+    expect(normal("potassium", 5.1)).toBe(false);
+  });
+  it("blood count: WBC 4,000-11,000 and platelets 1.5-4.0 Lakh", () => {
+    expect(normal("wbc", 4000)).toBe(true);
+    expect(normal("wbc", 11001)).toBe(false);
+    expect(normal("platelets", 1.5)).toBe(true);
+    expect(normal("platelets", 4.1)).toBe(false);
+  });
+  it("thyroid and vitamins: TSH 0.4-4.0, vitamin D 30-100, B12 200-900, calcium 8.5-10.5", () => {
+    expect(normal("tsh", 4)).toBe(true);
+    expect(normal("tsh", 4.1)).toBe(false);
+    expect(normal("vitamin_d", 29)).toBe(false);
+    expect(normal("vitamin_b12", 199)).toBe(false);
+    expect(normal("calcium", 10.6)).toBe(false);
+  });
+});
+
 describe("lab report extraction", () => {
-  it("reads BP, HbA1c, fasting glucose, lipid and kidney markers from the sample report", () => {
+  it("reads every full-body value from the sample report", () => {
     const parsed = parseLabText(SAMPLE_LAB_TEXT);
     const byKey = Object.fromEntries(parsed.metrics.map((m) => [m.key, m.value]));
     expect(parsed.systolic).toBe(138);
     expect(parsed.diastolic).toBe(88);
     expect(byKey).toEqual({
-      hba1c: 7.4,
-      fasting_glucose: 132,
-      pp_glucose: 188,
-      total_cholesterol: 214,
-      ldl: 137,
-      hdl: 42,
-      triglycerides: 176,
-      creatinine: 1.1,
-      urea: 34,
-      egfr: 71,
+      fasting_glucose: 132, pp_glucose: 188, hba1c: 7.4,
+      total_cholesterol: 214, ldl: 137, hdl: 42, triglycerides: 176, vldl: 35, chol_hdl_ratio: 5.1,
+      sgpt: 52, sgot: 38, alp: 96, ggt: 44, bilirubin_total: 0.8, bilirubin_direct: 0.2, total_protein: 7.1, albumin: 4.2,
+      creatinine: 1.1, urea: 34, bun: 16, uric_acid: 6.4, egfr: 71, sodium: 139, potassium: 4.3,
+      hemoglobin: 11.4, rbc: 4.1, wbc: 7800, platelets: 2.45, pcv: 35.2,
+      tsh: 5.6, ft3: 2.9, ft4: 1.1, vitamin_d: 18.6, vitamin_b12: 248, calcium: 9.1, iron: 58,
     });
+  });
+  it("converts counts printed in other units", () => {
+    const byKey = Object.fromEntries(
+      parseLabText("WBC Count 7.8 10^3/uL\nPlatelet Count 2,45,000 /cumm\nMean Platelet Volume 9.5 fL\nIndirect Bilirubin 0.6\nNon-HDL Cholesterol 172").metrics.map((m) => [m.key, m.value]),
+    );
+    expect(byKey).toEqual({ wbc: 7800, platelets: 2.45 });
   });
   it("returns nothing for text without lab values", () => {
     expect(parseLabText("Take one tablet after breakfast").metrics).toEqual([]);
+  });
+});
+
+describe("report review step", () => {
+  it("flags a value outside the plausible range instead of banding it", () => {
+    expect(reviewStatus("sgpt", "5200")).toBe("check");
+  });
+  it("bands a corrected value and treats an empty one as missing", () => {
+    expect(reviewStatus("sgpt", "52")).toBe("borderline");
+    expect(reviewStatus("tsh", "")).toBeNull();
   });
 });
 
@@ -47,22 +132,51 @@ describe("manual reading rules", () => {
   it("needs both systolic and diastolic", () => {
     expect(validateVitals({ systolic: 130 })).toMatch(/both/);
   });
-  it("accepts a glucose-only reading", () => {
+  it("accepts a glucose-only or SpO2-only reading", () => {
     expect(validateVitals({ glucose: 110 })).toBeNull();
+    expect(validateVitals({ spo2: 97 })).toBeNull();
   });
   it("rejects an empty reading", () => {
     expect(validateVitals({})).not.toBeNull();
   });
 });
 
-describe("demo data and diet", () => {
-  const seed = buildSeed(new Date(2026, 11, 23, 22, 0));
-  it("seeds two lab reports and at least 7 days of BP and glucose", () => {
-    expect(seed.filter((e) => e.kind === "lab")).toHaveLength(2);
+describe("sign-up rules", () => {
+  const ok = { name: "Asha Rao", age: "54", sex: "female", email: "asha@example.com", password: "longenough" };
+  it("accepts a complete form", () => {
+    expect(signUpErrors(ok)).toEqual({});
+  });
+  it("needs a valid email, an 8-character password, an age and a sex", () => {
+    expect(Object.keys(signUpErrors({ ...ok, email: "asha@", password: "short", age: "0", sex: "" })).sort()).toEqual(["age", "email", "password", "sex"]);
+  });
+});
+
+describe("sample data, summaries and diet rule", () => {
+  const now = new Date(2026, 11, 23, 22, 0);
+  const seed = buildSeed(now);
+  const snapshot = buildSnapshot(seed, now.getTime(), "female");
+  it("seeds three lab reports and at least 7 days of BP and glucose", () => {
+    expect(seed.filter((e) => e.kind === "lab")).toHaveLength(3);
     expect(seed.filter((e) => e.kind === "vitals").length).toBeGreaterThanOrEqual(14);
   });
-  it("never suggests quinoa or avocado", () => {
-    const text = JSON.stringify(tailorSwaps(buildSnapshot(seed, new Date(2026, 11, 23, 22, 0).getTime()), 20)).toLowerCase();
-    expect(text).not.toMatch(/quinoa|avocado/);
+  it("gives every panel values, with blood pressure as one row among the vitals", () => {
+    const panels = panelSummaries(snapshot, "female");
+    expect(panels).toHaveLength(7);
+    expect(panels.every((p) => p.measured > 0)).toBe(true);
+    expect(panels[0]?.rows.map((r) => r.id)).toEqual(["bp", "heart_rate", "spo2", "bmi"]);
+  });
+  it("sends liver, kidney, thyroid and vitamin values to KayaSaiyam AI", () => {
+    const text = snapshotSummary(snapshot, "female");
+    for (const part of ["SGPT / ALT 52 U/L", "Serum creatinine 1.1 mg/dL", "TSH 5.6 mIU/L", "Vitamin D 25-OH 18.6 ng/mL", "HbA1c 7.4 %", "LDL cholesterol 137 mg/dL"]) {
+      expect(text).toContain(part);
+    }
+  });
+  it("keeps a record intact through storage", () => {
+    const lab = seed.find((e) => e.kind === "lab");
+    expect(lab && entryFromRow(rowFromEntry(lab))).toEqual(lab);
+  });
+  it("rejects quinoa and avocado as home food", () => {
+    expect(isIndianHomeFood("Quinoa upma with avocado")).toBe(false);
+    expect(isIndianHomeFood("2 jowar bhakri with moong dal")).toBe(true);
   });
 });

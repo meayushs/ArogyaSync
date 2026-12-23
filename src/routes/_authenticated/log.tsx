@@ -12,7 +12,7 @@ import { useHealth } from "@/lib/health/store";
 type Mode = "manual" | "scan";
 const FILTERS: HistoryFilter[] = ["all", "vitals", "lab", "prescription"];
 
-export const Route = createFileRoute("/log")({
+export const Route = createFileRoute("/_authenticated/log")({
   validateSearch: (search: Record<string, unknown>): { mode?: Mode; q?: string; type?: HistoryFilter } => {
     const mode = search["mode"];
     const q = search["q"];
@@ -26,9 +26,9 @@ export const Route = createFileRoute("/log")({
   head: () => ({
     meta: [
       { title: "Scan & Log — ArogyaSync" },
-      { name: "description", content: "Log blood pressure, glucose and heart rate by hand, or scan a lab report and let ArogyaSync read the values for you." },
+      { name: "description", content: "Log vitals by hand, or upload a lab report PDF or photo, review the detected full-body values and save them to your profile." },
       { property: "og:title", content: "Scan & Log — ArogyaSync" },
-      { property: "og:description", content: "Log vitals by hand or scan a lab report. Every record lands in one searchable history." },
+      { property: "og:description", content: "Log vitals by hand or upload a lab report. Every record lands in one searchable history." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -61,7 +61,7 @@ function LogPage() {
       <PageHeader
         eyebrow="Scan, don't type"
         title="Log today's readings"
-        lead="Enter a reading in a few seconds, or photograph a lab report and review the values it finds."
+        lead="Enter a reading in a few seconds, or upload a lab report PDF or photo and review every value it finds before saving."
         aside={
           <SquashToggle
             label="Logging mode"
@@ -71,7 +71,7 @@ function LogPage() {
             }
             options={[
               { value: "manual", label: "Manual", icon: <PenLine {...ic} /> },
-              { value: "scan", label: "OCR Scan", icon: <ScanLine {...ic} /> },
+              { value: "scan", label: "Report scan", icon: <ScanLine {...ic} /> },
             ]}
           />
         }

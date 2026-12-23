@@ -6,7 +6,7 @@ import { useHealth } from "@/lib/health/store";
 import { ic } from "./styles";
 
 export function ExportPdfButton({ className }: { className?: string }) {
-  const { entries } = useHealth();
+  const { entries, profile } = useHealth();
   return (
     <ProgressButton
       {...(className ? { className } : {})}
@@ -15,7 +15,7 @@ export function ExportPdfButton({ className }: { className?: string }) {
       icon={<FileDown {...ic} />}
       onRun={async (setProgress) => {
         const { buildDoctorPdf, downloadBlob } = await import("@/lib/health/pdf");
-        const blob = await buildDoctorPdf(entries, setProgress);
+        const blob = await buildDoctorPdf(entries, profile, setProgress);
         downloadBlob(blob, `ArogyaSync-30-day-summary-${format(new Date(), "yyyy-MM-dd")}.pdf`);
       }}
       onError={() => toast.error("The summary could not be created. Please try again.")}

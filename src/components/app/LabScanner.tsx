@@ -1,136 +1,181 @@
-import { Camera, FileText, ScanLine, Upload, X } from "lucide-react";
+import { Camera, FileText, PenLine, Plus, ScanLine, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bone, Handoff } from "@/components/craft/Handoff";
 import { ProgressButton } from "@/components/craft/ProgressButton";
 import { SquashToggle } from "@/components/craft/SquashToggle";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SAMPLE_LAB_TEXT, parseLabText, type ParsedLab } from "@/lib/health/lab-parser";
+import { isReadableReport } from "@/lib/health/report-reader";
 import { newId, useHealth } from "@/lib/health/store";
-import type { DocEntry, LabMetric, MetricKey } from "@/lib/health/types";
-import { METRICS, METRIC_ORDER, systolicZone } from "@/lib/health/zones";
+import type { DocEntry, LabMetric, MetricKey, Sex, Zone } from "@/lib/health/types";
+import { GROUPS, GROUP_METRICS, METRICS, systolicZone } from "@/lib/health/zones";
 import { cn } from "@/lib/utils";
-import { zoneText } from "./ZoneBadge";
+import { ZoneBadge, zoneText } from "./ZoneBadge";
 import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
 
-type FieldKey = "systolic" | "diastolic" | MetricKey;
-type Source = { type: "sample" } | { type: "file"; file: File; url: string };
-type Phase = "empty" | "loading" | "ready";
+export type FieldKey = "systolic" | "diastolic" | MetricKey;
+type Source = { type: "sample" } | { type: "manual" } | { type: "file"; file: File; url: string | null };
+type Phase = "empty" | "loading" | "review";
+interface Row {
+  id: number;
+  key: FieldKey;
+  value: string;
+}
 
-const FIELDS: { key: FieldKey; label: string; unit: string }[] = [
-  { key: "systolic", label: "BP systolic", unit: "mmHg" },
-  { key: "diastolic", label: "BP diastolic", unit: "mmHg" },
-  ...METRIC_ORDER.map((key) => ({ key, label: METRICS[key].label, unit: METRICS[key].unit })),
-];
+const BP_FIELDS = {
+  systolic: { label: "BP systolic", unit: "mmHg", range: "below 125", min: 60, max: 260, panel: "Core vitals" },
+  diastolic: { label: "BP diastolic", unit: "mmHg", range: "recorded with systolic", min: 30, max: 160, panel: "Core vitals" },
+} as const;
+
+function fieldInfo(key: FieldKey, sex: Sex | undefined) {
+  if (key === "systolic" || key === "diastolic") return BP_FIELDS[key];
+  const ref = METRICS[key];
+  return { label: ref.label, unit: ref.unit, range: ref.targetFor(sex), min: ref.min, max: ref.max, panel: GROUPS.find((g) => g.key === ref.group)?.label ?? "" };
+}
+
+/** Status of one reviewed value: a band, or null when the number is missing or implausible. */
+export function reviewStatus(key: FieldKey, raw: string, sex?: Sex): Zone | "check" | "plain" | null {
+  if (raw.trim() === "") return null;
+  const n = Number(raw);
+  const { min, max } = fieldInfo(key, sex);
+  if (!Number.isFinite(n) || n < min || n > max) return "check";
+  if (key === "systolic") return systolicZone(n);
+  // The app bands blood pressure on the systolic value only.
+  if (key === "diastolic") return "plain";
+  return METRICS[key].zone(n, sex);
+}
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function LabScanner() {
-  const { addEntry } = useHealth();
+  const { addEntry, profile } = useHealth();
+  const sex = profile.sex;
   const [source, setSource] = useState<Source | null>(null);
   const [phase, setPhase] = useState<Phase>("empty");
-  const [values, setValues] = useState<Partial<Record<FieldKey, string>>>({});
+  const [rows, setRows] = useState<Row[]>([]);
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<DocEntry["kind"]>("lab");
   const [dragging, setDragging] = useState(false);
+  const [showProblems, setShowProblems] = useState(false);
+  const nextId = useRef(1);
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
 
   useEffect(
     () => () => {
-      if (source?.type === "file") URL.revokeObjectURL(source.url);
+      if (source?.type === "file" && source.url) URL.revokeObjectURL(source.url);
     },
     [source],
   );
 
+  const row = (key: FieldKey, value: string): Row => ({ id: nextId.current++, key, value });
+
+  const start = (next: Source, name: string, review = false) => {
+    setSource(next);
+    setPhase(review ? "review" : "empty");
+    setRows([]);
+    setShowProblems(false);
+    setTitle(name);
+  };
+
   const pick = (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please choose a photo or image of the report (JPG or PNG).");
+    if (!isReadableReport(file)) {
+      toast.error("Choose a PDF, or a JPG or PNG photo of the report.");
       return;
     }
-    setSource({ type: "file", file, url: URL.createObjectURL(file) });
-    setPhase("empty");
-    setValues({});
-    setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 60));
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("That file is larger than 20 MB. Choose a smaller one.");
+      return;
+    }
+    start({ type: "file", file, url: file.type.startsWith("image/") ? URL.createObjectURL(file) : null }, file.name.replace(/\.[^.]+$/, "").slice(0, 60));
   };
 
   const clear = () => {
     setSource(null);
     setPhase("empty");
-    setValues({});
+    setRows([]);
     setTitle("");
+    setShowProblems(false);
   };
 
   const apply = (parsed: ParsedLab) => {
-    const next: Partial<Record<FieldKey, string>> = {};
-    if (parsed.systolic !== undefined) next.systolic = String(parsed.systolic);
-    if (parsed.diastolic !== undefined) next.diastolic = String(parsed.diastolic);
-    for (const m of parsed.metrics) next[m.key] = String(m.value);
-    setValues(next);
-    setPhase("ready");
-    if (!Object.keys(next).length) {
-      toast("No values could be read from this image", { description: "You can type them into the fields by hand." });
+    const next: Row[] = [];
+    if (parsed.systolic !== undefined) next.push(row("systolic", String(parsed.systolic)));
+    if (parsed.diastolic !== undefined) next.push(row("diastolic", String(parsed.diastolic)));
+    for (const m of parsed.metrics) next.push(row(m.key, String(m.value)));
+    setRows(next);
+    setPhase("review");
+    if (!next.length) {
+      toast("No values could be read from this report", { description: "Add them by hand with the menu below the table." });
     }
   };
 
   const extract = async (setProgress: (pct: number) => void) => {
-    if (!source) return;
+    if (!source || source.type === "manual") return;
     setPhase("loading");
     try {
       if (source.type === "sample") {
         for (const pct of [12, 31, 48, 67, 84, 96]) {
           setProgress(pct);
-          await pause(230);
+          await pause(200);
         }
         apply(parseLabText(SAMPLE_LAB_TEXT));
         return;
       }
-      setProgress(4);
-      const { recognize } = await import("tesseract.js");
-      const result = await recognize(source.file, "eng", {
-        logger: (m: { status: string; progress: number }) => {
-          setProgress(m.status === "recognizing text" ? 20 + m.progress * 78 : Math.min(18, 4 + m.progress * 14));
-        },
-      });
-      apply(parseLabText(result.data.text));
+      const { readReportText } = await import("@/lib/health/report-reader");
+      apply(parseLabText(await readReportText(source.file, setProgress)));
     } catch (error) {
+      console.error("Reading the report failed:", error);
       setPhase("empty");
       throw error;
     }
   };
 
   const save = () => {
-    const number = (key: FieldKey) => {
-      const raw = values[key];
-      const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
-      return Number.isFinite(n) ? n : undefined;
-    };
-    const metrics: LabMetric[] = METRIC_ORDER.flatMap((key) => {
-      const value = number(key);
-      return value !== undefined ? [{ key, value }] : [];
-    });
-    const systolic = number("systolic");
-    const diastolic = number("diastolic");
-    if (!metrics.length && systolic === undefined) {
+    if (!rows.length) {
       toast.error("Add at least one value before saving.");
       return;
     }
+    const bad = rows.filter((r) => {
+      const status = reviewStatus(r.key, r.value, sex);
+      return status === null || status === "check";
+    });
+    if (bad.length) {
+      setShowProblems(true);
+      toast.error(`${bad.length === 1 ? "One value needs" : `${bad.length} values need`} a correction before saving.`);
+      return;
+    }
+    const value = (key: FieldKey) => {
+      const found = rows.find((r) => r.key === key);
+      return found ? Number(found.value) : undefined;
+    };
+    const metrics: LabMetric[] = rows.flatMap((r) => (r.key === "systolic" || r.key === "diastolic" ? [] : [{ key: r.key, value: Number(r.value) }]));
+    const systolic = value("systolic");
+    const diastolic = value("diastolic");
     addEntry({
       id: newId(),
       kind,
       at: new Date().toISOString(),
       title: title.trim() || (kind === "lab" ? "Lab report" : "Prescription"),
-      source: source?.type === "sample" ? "Niramay Diagnostics, Pune (sample)" : "Scanned on this device",
+      source: source?.type === "sample" ? "Niramay Diagnostics, Pune (sample)" : source?.type === "file" ? "Read from an uploaded report" : "Entered by hand",
       metrics,
       ...(systolic !== undefined ? { systolic } : {}),
       ...(diastolic !== undefined ? { diastolic } : {}),
     });
-    toast("Report saved", { description: "It now appears in your history and in KayaSaiyam AI." });
+    toast("Saved to your profile", { description: `${rows.length} ${rows.length === 1 ? "value is" : "values are"} now in your history and overview.` });
     clear();
   };
 
+  const used = new Set(rows.map((r) => r.key));
+  const flagged = rows.filter((r) => {
+    const status = reviewStatus(r.key, r.value, sex);
+    return status === "borderline" || status === "danger";
+  }).length;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
       <div className="grid content-start gap-4">
         <div
           onDragOver={(e) => {
@@ -148,18 +193,18 @@ export function LabScanner() {
             dragging && "border-primary bg-zone-normal-tint",
           )}
         >
-          {!source && (
+          {(!source || source.type === "manual") && (
             <div className="grid justify-items-center gap-3 px-6 text-center">
               <ScanLine size={28} strokeWidth={1.5} className="text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
-                Drop a photo of a lab report or prescription here.
+                Drop a lab report PDF or a photo here.
                 <br />
-                It is read on this device and never uploaded.
+                It is read on this device and the file is never uploaded.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 <button type="button" className={btnQuiet} onClick={() => fileInput.current?.click()}>
                   <Upload {...ic} />
-                  Choose image
+                  Choose PDF or image
                 </button>
                 <button type="button" className={btnQuiet} onClick={() => cameraInput.current?.click()}>
                   <Camera {...ic} />
@@ -168,18 +213,25 @@ export function LabScanner() {
               </div>
             </div>
           )}
-          {source?.type === "file" && <img src={source.url} alt="Uploaded report preview" className="h-full w-full object-contain" />}
+          {source?.type === "file" && source.url && <img src={source.url} alt="Uploaded report preview" className="h-full w-full object-contain" />}
+          {source?.type === "file" && !source.url && (
+            <div className="grid justify-items-center gap-2 px-6 text-center">
+              <FileText size={28} strokeWidth={1.5} className="text-muted-foreground" />
+              <p className="max-w-full truncate text-sm font-medium">{source.file.name}</p>
+              <p className="num text-xs text-muted-foreground">PDF · {(source.file.size / 1024 / 1024).toFixed(2)} MB</p>
+            </div>
+          )}
           {source?.type === "sample" && (
             <pre className="num h-full w-full overflow-auto bg-card p-4 text-[9.5px] leading-[1.55] text-foreground/80" aria-label="Sample lab report">
               {SAMPLE_LAB_TEXT}
             </pre>
           )}
-          {source && (
+          {source && source.type !== "manual" && (
             <button type="button" aria-label="Remove report" onClick={clear} className="absolute right-2 top-2 grid size-8 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground">
               <X size={14} strokeWidth={1.5} />
             </button>
           )}
-          <input ref={fileInput} type="file" accept="image/*" className="sr-only" aria-label="Choose report image" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+          <input ref={fileInput} type="file" accept="application/pdf,image/*" className="sr-only" aria-label="Choose report file" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
           <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take a photo of the report" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
 
@@ -187,70 +239,155 @@ export function LabScanner() {
           label="Extract Lab Report"
           doneLabel="Values extracted"
           icon={<ScanLine {...ic} />}
-          disabled={!source}
+          disabled={!source || source.type === "manual"}
           onRun={extract}
-          onError={() => toast.error("The report could not be read. Try a sharper, well-lit photo.")}
+          onError={() => toast.error("The report could not be read. Try a sharper photo, or a PDF downloaded from the lab.")}
         />
-        <button
-          type="button"
-          className={btnQuiet}
-          onClick={() => {
-            setSource({ type: "sample" });
-            setPhase("empty");
-            setValues({});
-            setTitle("Diabetes, lipid and kidney profile");
-          }}
-        >
-          <FileText {...ic} />
-          Load Sample Indian Lab Report
-        </button>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <button type="button" className={btnQuiet} onClick={() => start({ type: "sample" }, "Full body checkup")}>
+            <FileText {...ic} />
+            Load sample report
+          </button>
+          <button type="button" className={btnQuiet} onClick={() => start({ type: "manual" }, "", true)}>
+            <PenLine {...ic} />
+            Enter values by hand
+          </button>
+        </div>
       </div>
 
-      <div className="grid content-start gap-5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-sm font-medium">Extracted values</div>
-            <p className="text-xs text-muted-foreground">
-              {phase === "ready" ? "Check each value against the report and correct it if needed." : phase === "loading" ? "Reading the report." : "Values appear here after extraction."}
-            </p>
-          </div>
+      <div className="grid min-w-0 content-start gap-5">
+        <div>
+          <div className="text-sm font-medium">Review detected values</div>
+          <p className="mt-0.5 text-xs text-muted-foreground" aria-live="polite">
+            {phase === "review"
+              ? rows.length
+                ? `${rows.length} ${rows.length === 1 ? "value" : "values"} found, ${flagged} outside range. Check each one against the report, then correct, add or remove before saving.`
+                : "Nothing detected yet. Add each value from the report with the menu below."
+              : phase === "loading"
+                ? "Reading the report."
+                : "Detected values appear here for you to check. Nothing is saved until you confirm."}
+          </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
-          {FIELDS.map((field) => {
-            const raw = values[field.key] ?? "";
-            const n = raw === "" ? NaN : Number(raw);
-            const zone = !Number.isFinite(n) ? null : field.key === "systolic" ? systolicZone(n) : field.key === "diastolic" ? null : METRICS[field.key].zone(n);
-            return (
-              <div key={field.key} className="grid gap-1.5">
-                <label htmlFor={`lab-${field.key}`} className="truncate text-xs text-muted-foreground">
-                  {field.label}
-                </label>
-                <Handoff loading={phase === "loading"} skeleton={<Bone className="h-11 rounded-[10px]" />}>
-                  <div className="relative">
-                    <input
-                      id={`lab-${field.key}`}
-                      inputMode="decimal"
-                      disabled={phase !== "ready"}
-                      value={raw}
-                      placeholder="–"
-                      onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value.replace(/[^\d.]/g, "").slice(0, 6) }))}
-                      className={cn(inputCls, "num pr-14", zone && zone !== "normal" && zoneText(zone))}
-                    />
-                    <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">{field.unit}</span>
-                  </div>
-                </Handoff>
+        <Handoff
+          loading={phase === "loading"}
+          skeleton={
+            <div className="grid gap-2">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <Bone key={i} className="h-12 rounded-[10px]" />
+              ))}
+            </div>
+          }
+        >
+          {phase !== "review" ? (
+            <div className="rounded-xl border border-dashed px-5 py-12 text-center text-sm text-muted-foreground">Choose a report and extract it, or enter values by hand.</div>
+          ) : (
+            <div className="overflow-hidden rounded-xl border">
+              <div className="eyebrow hidden grid-cols-[minmax(0,1fr)_7.5rem_5rem_7.5rem_2.25rem] gap-3 border-b bg-secondary/50 px-4 py-2.5 text-[10px] sm:grid">
+                <span>Metric name</span>
+                <span>Detected value</span>
+                <span>Unit</span>
+                <span>Auto-status</span>
+                <span className="sr-only">Remove</span>
               </div>
-            );
-          })}
-        </div>
+              <ul>
+                {rows.map((r) => {
+                  const info = fieldInfo(r.key, sex);
+                  const status = reviewStatus(r.key, r.value, sex);
+                  const problem = status === "check" || (status === null && showProblems);
+                  return (
+                    <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b px-4 py-2.5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_7.5rem_5rem_7.5rem_2.25rem]">
+                      <label htmlFor={`lab-${r.id}`} className="min-w-0">
+                        <span className="block truncate text-sm">{info.label}</span>
+                        <span className="num block text-[11px] leading-snug text-muted-foreground">
+                          {info.panel} · ref. {info.range}
+                        </span>
+                      </label>
+                      <input
+                        id={`lab-${r.id}`}
+                        inputMode="decimal"
+                        value={r.value}
+                        placeholder="–"
+                        aria-invalid={problem || undefined}
+                        onChange={(e) => {
+                          const value = e.target.value.replace(/[^\d.]/g, "").slice(0, 8);
+                          setRows((list) => list.map((x) => (x.id === r.id ? { ...x, value } : x)));
+                        }}
+                        className={cn(
+                          inputCls,
+                          "num h-10 w-28 justify-self-end sm:w-full",
+                          problem && "border-zone-danger",
+                          (status === "borderline" || status === "danger") && zoneText(status),
+                        )}
+                      />
+                      <span className="num hidden truncate text-xs text-muted-foreground sm:block">{info.unit}</span>
+                      <span className="col-span-1 sm:col-span-1">
+                        {status === "check" ? (
+                          <span className="text-xs text-zone-danger">
+                            Expected {info.min}–{info.max}
+                          </span>
+                        ) : status === "plain" ? (
+                          <span className="text-xs text-muted-foreground">No band</span>
+                        ) : status ? (
+                          <ZoneBadge zone={status} className="h-5 px-2 text-[11px]" />
+                        ) : (
+                          <span className={cn("text-xs", showProblems ? "text-zone-danger" : "text-muted-foreground")}>Enter a value</span>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${info.label}`}
+                        onClick={() => setRows((list) => list.filter((x) => x.id !== r.id))}
+                        className="grid size-9 place-items-center justify-self-end rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <X size={14} strokeWidth={1.5} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className={cn("bg-secondary/40 px-4 py-3", rows.length > 0 && "border-t")}>
+                <Select
+                  value=""
+                  onValueChange={(key) => {
+                    setRows((list) => [...list, row(key as FieldKey, "")]);
+                    setShowProblems(false);
+                  }}
+                >
+                  <SelectTrigger aria-label="Add a missed value" className="h-10 w-full rounded-[10px] bg-card sm:w-72">
+                    <div className="flex items-center gap-2 text-sm">
+                      <Plus {...ic} />
+                      <SelectValue placeholder="Add a missed value" />
+                    </div>
+                  </SelectTrigger>
+                  <SelectContent className="max-h-80">
+                    {GROUPS.map((g) => {
+                      const keys: FieldKey[] = [...(g.key === "vitals" ? (["systolic", "diastolic"] as const) : []), ...GROUP_METRICS[g.key]].filter((k) => !used.has(k));
+                      if (!keys.length) return null;
+                      return (
+                        <SelectGroup key={g.key}>
+                          <SelectLabel className="eyebrow">{g.label}</SelectLabel>
+                          {keys.map((k) => (
+                            <SelectItem key={k} value={k}>
+                              {fieldInfo(k, sex).label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+        </Handoff>
 
         <div className="grid gap-3 border-t pt-5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
           <div className="grid gap-1.5">
             <label htmlFor="lab-title" className="text-xs text-muted-foreground">
               Name this record
             </label>
-            <input id="lab-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} disabled={phase !== "ready"} placeholder="Quarterly sugar profile" className={inputCls} />
+            <input id="lab-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} disabled={phase !== "review"} placeholder="Annual full body checkup" className={inputCls} />
           </div>
           <SquashToggle
             size="sm"
@@ -263,8 +400,8 @@ export function LabScanner() {
             ]}
             className="h-11 items-center self-end"
           />
-          <button type="button" className={btnPrimary} disabled={phase !== "ready"} onClick={save}>
-            Save to history
+          <button type="button" className={btnPrimary} disabled={phase !== "review"} onClick={save}>
+            Save to Profile
           </button>
         </div>
       </div>

@@ -1,63 +1,130 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
+import { entryFromRow, rowFromEntry } from "./rows";
 import { buildSeed } from "./seed";
 import { buildSnapshot, sortDesc, type Snapshot } from "./snapshot";
-import type { Entry } from "./types";
-
-const KEY = "arogyasync.records.v1";
+import type { Entry, Profile } from "./types";
 
 interface HealthStore {
-  /** False during server render and the first client frame, while records load from this device. */
+  /** False until this account's records and profile have loaded. */
   ready: boolean;
+  /** True when the records could not be loaded. */
+  failed: boolean;
   entries: Entry[];
   snapshot: Snapshot;
+  profile: Profile;
   addEntry: (entry: Entry) => void;
   removeEntry: (id: string) => void;
-  resetDemo: () => void;
+  /** Adds the sample 30 days of readings and three lab reports to this account. */
+  loadSample: () => Promise<boolean>;
 }
 
 const Ctx = createContext<HealthStore | null>(null);
+const EMPTY: Entry[] = [];
 
 export function newId() {
-  return `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  return crypto.randomUUID();
 }
 
-function load(): Entry[] | null {
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as Entry[]) : null;
-  } catch {
-    return null;
-  }
+async function fetchEntries(): Promise<Entry[]> {
+  const { data, error } = await supabase
+    .from("health_entries")
+    .select("id, kind, recorded_at, data")
+    .order("recorded_at", { ascending: false })
+    .limit(1000);
+  if (error) throw error;
+  return sortDesc(data.flatMap((row) => entryFromRow(row) ?? []));
 }
 
-export function HealthProvider({ children }: { children: ReactNode }) {
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [ready, setReady] = useState(false);
+async function fetchProfile(userId: string) {
+  const { data, error } = await supabase.from("profiles").select("full_name, age, sex").eq("id", userId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
 
-  useEffect(() => {
-    setEntries(sortDesc(load() ?? buildSeed(new Date())));
-    setReady(true);
-  }, []);
+export function HealthProvider({ userId, email, fallbackName, children }: { userId: string; email: string; fallbackName: string; children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const entriesKey = useMemo(() => ["health-entries", userId] as const, [userId]);
+  const entriesQuery = useQuery({ queryKey: entriesKey, queryFn: fetchEntries, staleTime: 60_000 });
+  const profileQuery = useQuery({ queryKey: ["profile", userId], queryFn: () => fetchProfile(userId), staleTime: 300_000 });
 
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(entries));
-    } catch {
-      // Storage can be unavailable in private windows; the session still works in memory.
+  const entries = entriesQuery.data ?? EMPTY;
+  const row = profileQuery.data;
+  const profile = useMemo<Profile>(
+    () => ({
+      name: row?.full_name?.trim() || fallbackName || email.split("@")[0] || "Your account",
+      email,
+      ...(row?.age ? { age: row.age } : {}),
+      ...(row?.sex === "female" || row?.sex === "male" ? { sex: row.sex } : {}),
+    }),
+    [row, email, fallbackName],
+  );
+
+  const setEntries = useCallback(
+    (update: (list: Entry[]) => Entry[]) => queryClient.setQueryData<Entry[]>(entriesKey, (list) => update(list ?? [])),
+    [queryClient, entriesKey],
+  );
+
+  const addEntry = useCallback(
+    (entry: Entry) => {
+      setEntries((list) => sortDesc([entry, ...list]));
+      const r = rowFromEntry(entry);
+      void supabase
+        .from("health_entries")
+        .insert({ ...r, data: r.data as NonNullable<Json> })
+        .then(({ error }) => {
+          if (!error) return;
+          console.error("Saving a record failed:", error.message);
+          setEntries((list) => list.filter((e) => e.id !== entry.id));
+          toast.error("That record could not be saved. Check your connection and try again.");
+        });
+    },
+    [setEntries],
+  );
+
+  const removeEntry = useCallback(
+    (id: string) => {
+      const removed = queryClient.getQueryData<Entry[]>(entriesKey)?.find((e) => e.id === id);
+      setEntries((list) => list.filter((e) => e.id !== id));
+      void supabase
+        .from("health_entries")
+        .delete()
+        .eq("id", id)
+        .then(({ error }) => {
+          if (!error) return;
+          console.error("Deleting a record failed:", error.message);
+          if (removed) setEntries((list) => sortDesc([removed, ...list]));
+          toast.error("That record could not be deleted. Try again.");
+        });
+    },
+    [queryClient, entriesKey, setEntries],
+  );
+
+  const loadSample = useCallback(async () => {
+    const sample = buildSeed(new Date());
+    const { error } = await supabase.from("health_entries").insert(
+      sample.map((e) => {
+        const r = rowFromEntry(e);
+        return { ...r, data: r.data as NonNullable<Json> };
+      }),
+    );
+    if (error) {
+      console.error("Loading sample records failed:", error.message);
+      return false;
     }
-  }, [entries, ready]);
+    setEntries((list) => sortDesc([...sample, ...list]));
+    return true;
+  }, [setEntries]);
 
-  const addEntry = useCallback((entry: Entry) => setEntries((list) => sortDesc([entry, ...list])), []);
-  const removeEntry = useCallback((id: string) => setEntries((list) => list.filter((e) => e.id !== id)), []);
-  const resetDemo = useCallback(() => setEntries(sortDesc(buildSeed(new Date()))), []);
-
-  const snapshot = useMemo(() => buildSnapshot(entries), [entries]);
+  const snapshot = useMemo(() => buildSnapshot(entries, Date.now(), profile.sex), [entries, profile.sex]);
+  const ready = !entriesQuery.isPending && !profileQuery.isPending;
+  const failed = entriesQuery.isError;
   const value = useMemo(
-    () => ({ ready, entries, snapshot, addEntry, removeEntry, resetDemo }),
-    [ready, entries, snapshot, addEntry, removeEntry, resetDemo],
+    () => ({ ready, failed, entries, snapshot, profile, addEntry, removeEntry, loadSample }),
+    [ready, failed, entries, snapshot, profile, addEntry, removeEntry, loadSample],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

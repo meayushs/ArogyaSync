@@ -1,10 +1,12 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { MoreHorizontal, RotateCcw } from "lucide-react";
+import { FlaskConical, LogOut, MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { OriginMenu } from "@/components/craft/OriginMenu";
-import { PATIENT } from "@/lib/health/seed";
+import { ThemeToggle } from "@/components/craft/ThemeToggle";
+import { supabase } from "@/integrations/supabase/client";
 import { useHealth } from "@/lib/health/store";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -22,7 +24,16 @@ const TEAM = ["Ayush Bhoopesh Singh", "Devang Tayade", "Jainil Mahaveer Mutha", 
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { resetDemo } = useHealth();
+  const { profile, loadSample } = useHealth();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  const signOut = async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    void navigate({ to: "/auth", replace: true });
+  };
   const current = TABS.find((t) => (t.to === "/" ? pathname === "/" : pathname.startsWith(t.to)))?.to;
 
   return (
@@ -42,10 +53,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="ml-auto flex items-center gap-2 md:ml-0">
-            <div className="hidden text-right sm:block">
-              <div className="text-sm font-medium leading-tight">{PATIENT.name}</div>
-              <div className="num text-[11px] text-muted-foreground">
-                {PATIENT.age} y · {PATIENT.city}
+            <ThemeToggle />
+            <div className="hidden max-w-40 text-right lg:block">
+              <div className="truncate text-sm font-medium leading-tight">{profile.name}</div>
+              <div className="num truncate text-[11px] text-muted-foreground">
+                {[profile.age ? `${profile.age} y` : null, profile.sex === "female" ? "Female" : profile.sex === "male" ? "Male" : null].filter(Boolean).join(" · ") || profile.email}
               </div>
             </div>
             <OriginMenu
@@ -57,13 +69,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               }
               items={[
                 {
-                  label: "Reset demo data",
-                  icon: <RotateCcw {...ic} />,
+                  label: "Load sample records",
+                  icon: <FlaskConical {...ic} />,
                   onSelect: () => {
-                    resetDemo();
-                    toast("Demo data restored", { description: "The sample 30 days of readings are back." });
+                    void loadSample().then((ok) =>
+                      ok
+                        ? toast("Sample records added", { description: "30 days of readings and three lab reports are now in your history." })
+                        : toast.error("The sample records could not be added. Try again."),
+                    );
                   },
                 },
+                { label: "Sign out", icon: <LogOut {...ic} />, onSelect: () => void signOut() },
               ]}
             />
           </div>

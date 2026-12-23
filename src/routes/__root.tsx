@@ -11,9 +11,9 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { AppShell } from "../components/app/AppShell";
 import { Toaster } from "../components/ui/sonner";
-import { HealthProvider } from "../lib/health/store";
+import { supabase } from "../integrations/supabase/client";
+import { THEME_BOOT_SCRIPT } from "../lib/theme";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -84,11 +84,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ArogyaSync — chronic care tracking for Indian households" },
-      { name: "description", content: "Track blood pressure and glucose against WHO benchmarks, scan lab reports, and get practical Indian home-diet guidance from KayaSaiyam AI." },
+      { title: "ArogyaSync — full-body health record for Indian households" },
+      { name: "description", content: "Keep a full-body checkup record against WHO and clinical ranges, read lab report PDFs, and get Indian home-diet guidance from KayaSaiyam AI." },
       { name: "author", content: "ByteForce" },
       { property: "og:title", content: "ArogyaSync" },
-      { property: "og:description", content: "Track blood pressure and glucose against WHO benchmarks, scan lab reports, and get practical Indian home-diet guidance from KayaSaiyam AI." },
+      { property: "og:description", content: "Keep a full-body checkup record against WHO and clinical ranges, read lab report PDFs, and get Indian home-diet guidance from KayaSaiyam AI." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -114,8 +114,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Applies the saved theme before first paint so the page never flashes the wrong one. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
@@ -128,16 +130,23 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+
+  // The one auth listener: re-run route guards when the signed-in identity changes.
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      void router.invalidate();
+      if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
+    });
+    return () => data.subscription.unsubscribe();
+  }, [router, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <HealthProvider>
-        <AppShell>
-          <Outlet />
-        </AppShell>
-        <Toaster position="bottom-center" />
-      </HealthProvider>
+      <Outlet />
+      <Toaster position="bottom-center" />
     </QueryClientProvider>
   );
 }

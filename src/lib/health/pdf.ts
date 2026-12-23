@@ -1,5 +1,4 @@
-import type { Entry } from "./types";
-import { PATIENT } from "./seed";
+import type { Entry, Profile } from "./types";
 import { isDoc, isVitals, sortDesc, withinDays } from "./snapshot";
 import { METRICS, ZONE_LABEL, glucoseZone, systolicZone } from "./zones";
 import type { Zone } from "./types";
@@ -18,7 +17,7 @@ const ZONE_RGB: Record<Zone, [number, number, number]> = {
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function buildDoctorPdf(entries: Entry[], onProgress: (pct: number) => void): Promise<Blob> {
+export async function buildDoctorPdf(entries: Entry[], profile: Profile, onProgress: (pct: number) => void): Promise<Blob> {
   onProgress(6);
   const { jsPDF } = await import("jspdf");
   onProgress(22);
@@ -39,7 +38,7 @@ export async function buildDoctorPdf(entries: Entry[], onProgress: (pct: number)
       doc.setPage(p);
       doc.setDrawColor(...LINE).setLineWidth(0.2).line(M, 284, W - M, 284);
       doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(...STONE);
-      doc.text("ArogyaSync by ByteForce. Bands: systolic under 125 normal, 125-140 borderline, above 140 danger zone. Not a diagnosis.", M, 289);
+      doc.text("ArogyaSync by ByteForce. Systolic under 125 normal, 125-140 borderline, above 140 danger zone. Not a diagnosis.", M, 289);
       doc.text(`Page ${p} of ${pages}`, W - M, 289, { align: "right" });
     }
   };
@@ -60,10 +59,10 @@ export async function buildDoctorPdf(entries: Entry[], onProgress: (pct: number)
   // Header
   doc.setFont("courier", "normal").setFontSize(8).setTextColor(...GREEN).text("AROGYASYNC  /  DOCTOR VISIT SUMMARY", M, y);
   y += 9;
-  doc.setFont("times", "normal").setFontSize(24).setTextColor(...INK).text("30-day vitals and lab summary", M, y);
+  doc.setFont("times", "normal").setFontSize(24).setTextColor(...INK).text("30-day full-body summary", M, y);
   y += 8;
   doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(...STONE);
-  doc.text(`${PATIENT.name}, ${PATIENT.age} years, ${PATIENT.city}. ${PATIENT.conditions}.`, M, y);
+  doc.text([profile.name, profile.age ? `${profile.age} years` : null, profile.sex === "female" ? "Female" : profile.sex === "male" ? "Male" : null].filter(Boolean).join(", "), M, y);
   y += 5;
   const from = new Date(now.getTime() - 30 * 86_400_000);
   doc.setFont("courier", "normal").setFontSize(9);
@@ -170,10 +169,10 @@ export async function buildDoctorPdf(entries: Entry[], onProgress: (pct: number)
     }
     for (const m of lab.metrics) {
       const ref = METRICS[m.key];
-      const z = ref.zone(m.value);
+      const z = ref.zone(m.value, profile.sex);
       doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...INK).text(ref.label, M + 2, y);
-      doc.setFont("courier", "normal").text(`${m.value} ${ref.unit}`, M + 62, y);
-      doc.setFont("helvetica", "normal").setTextColor(...STONE).text(`target ${ref.target}`, M + 96, y);
+      doc.setFont("courier", "normal").text(`${m.value} ${ref.unit}`.replace("²", "2"), M + 62, y);
+      doc.setFont("helvetica", "normal").setTextColor(...STONE).text(`ref. ${ref.targetFor(profile.sex)}`.replace(/–/g, "-"), M + 96, y);
       doc.setTextColor(...ZONE_RGB[z]).text(ZONE_LABEL[z], M + 136, y);
       y += 5.2;
     }

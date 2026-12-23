@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Bone, Handoff } from "@/components/craft/Handoff";
 import { OriginMenu } from "@/components/craft/OriginMenu";
 import { fmtDate } from "@/lib/health/format";
-import { fallbackExplain, type LabExplanation } from "@/lib/health/kaya";
+import { FAILURE_TEXT, failureFrom, type KayaFailure, type LabExplanation } from "@/lib/health/kaya";
 import { isDoc } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
 import { METRICS, systolicZone } from "@/lib/health/zones";
@@ -16,11 +16,12 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Turns the out-of-range values on a saved report into plain-language notes. */
 export function LabExplainer() {
-  const { entries } = useHealth();
+  const { entries, profile } = useHealth();
+  const sex = profile.sex;
   const explain = useServerFn(explainLab);
   const docs = useMemo(() => entries.filter(isDoc), [entries]);
   const [docId, setDocId] = useState<string | null>(null);
-  const [state, setState] = useState<{ id: string; loading: boolean; result: LabExplanation | null; live: boolean } | null>(null);
+  const [state, setState] = useState<{ id: string; loading: boolean; result: LabExplanation | null; failure: KayaFailure | null } | null>(null);
   const doc = docs.find((d) => d.id === docId) ?? docs[0];
 
   if (!doc) {
@@ -35,20 +36,22 @@ export function LabExplainer() {
   const flagged = [
     ...(doc.systolic !== undefined && systolicZone(doc.systolic) !== "normal" ? [{ label: "Systolic BP", value: `${doc.systolic} mmHg`, zone: systolicZone(doc.systolic) }] : []),
     ...doc.metrics
-      .map((m) => ({ label: METRICS[m.key].label, value: `${m.value} ${METRICS[m.key].unit}`, zone: METRICS[m.key].zone(m.value) }))
+      .map((m) => ({ label: METRICS[m.key].label, value: `${m.value} ${METRICS[m.key].unit}`, zone: METRICS[m.key].zone(m.value, sex) }))
       .filter((m) => m.zone !== "normal"),
   ];
   const current = state?.id === doc.id ? state : null;
 
   const run = async () => {
-    setState({ id: doc.id, loading: true, result: null, live: false });
+    setState({ id: doc.id, loading: true, result: null, failure: null });
     const values = [
       ...(doc.systolic !== undefined ? [`Systolic BP ${doc.systolic} mmHg (${systolicZone(doc.systolic)})`] : []),
-      ...doc.metrics.map((m) => `${METRICS[m.key].label} ${m.value} ${METRICS[m.key].unit} (${METRICS[m.key].zone(m.value)}, target ${METRICS[m.key].target})`),
+      ...doc.metrics.map((m) => `${METRICS[m.key].label} ${m.value} ${METRICS[m.key].unit} (${METRICS[m.key].zone(m.value, sex)}, reference ${METRICS[m.key].targetFor(sex)})`),
     ].join("; ");
-    const [res] = await Promise.all([explain({ data: { values } }).catch(() => null), pause(800)]);
-    const result = res?.ok ? res.explanation : fallbackExplain(doc.metrics, doc.systolic);
-    setState({ id: doc.id, loading: false, result, live: Boolean(res?.ok) });
+    const [res] = await Promise.all([
+      explain({ data: { values } }).catch((error: unknown) => ({ ok: false, reason: failureFrom(error) }) as const),
+      pause(500),
+    ]);
+    setState(res.ok ? { id: doc.id, loading: false, result: res.explanation, failure: null } : { id: doc.id, loading: false, result: null, failure: res.reason });
   };
 
   return (
@@ -78,13 +81,14 @@ export function LabExplainer() {
 
         <ul className="flex flex-wrap gap-2">
           {flagged.length === 0 && <li className="text-sm text-muted-foreground">All values on this report are within range.</li>}
-          {flagged.map((f) => (
+          {flagged.slice(0, 8).map((f) => (
             <li key={f.label} className="flex items-center gap-2 rounded-full border bg-background py-1 pl-3 pr-1 text-xs">
               <span className="text-muted-foreground">{f.label}</span>
               <span className="num">{f.value}</span>
               <ZoneBadge zone={f.zone} className="h-5 px-2 text-[11px]" />
             </li>
           ))}
+          {flagged.length > 8 && <li className="num self-center text-xs text-muted-foreground">and {flagged.length - 8} more</li>}
         </ul>
 
         {!current && (
@@ -104,7 +108,7 @@ export function LabExplainer() {
                 <Bone className="w-full" />
                 <Bone className="w-4/5" />
               </div>
-              {flagged.map((f) => (
+              {flagged.slice(0, 4).map((f) => (
                 <div key={f.label} className="grid gap-2 border-l-2 border-border pl-4">
                   <Bone className="h-3 w-40" />
                   <Bone className="w-full" />
@@ -114,6 +118,14 @@ export function LabExplainer() {
             </div>
           }
         >
+          {current.failure && (
+            <div role="alert" className="grid gap-3 rounded-lg border border-zone-danger/30 bg-zone-danger-tint px-4 py-3 text-sm">
+              <p className="text-zone-danger">{FAILURE_TEXT[current.failure]}</p>
+              <button type="button" className={`${btnQuiet} h-9 justify-self-start`} onClick={() => void run()}>
+                Try again
+              </button>
+            </div>
+          )}
           {current.result && (
             <div className="grid gap-5 text-[15px] leading-relaxed">
               <p>{current.result.summary}</p>
@@ -124,7 +136,7 @@ export function LabExplainer() {
                 </div>
               ))}
               <p className="text-xs text-muted-foreground">
-                {current.live ? "Explained by KayaSaiyam AI." : "Explained from KayaSaiyam's reference notes."} Take the report itself to your doctor.
+                Explained by KayaSaiyam AI. Take the report itself to your doctor.
               </p>
             </div>
           )}

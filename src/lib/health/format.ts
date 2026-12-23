@@ -24,6 +24,8 @@ export function entryTitle(e: Entry): string {
   if (e.systolic !== undefined) parts.push(`BP ${e.systolic}/${e.diastolic ?? "–"}`);
   if (e.glucose !== undefined) parts.push(`Glucose ${e.glucose} ${e.glucoseType === "post" ? "post-meal" : "fasting"}`);
   if (e.heartRate !== undefined && parts.length < 2) parts.push(`HR ${e.heartRate}`);
+  if (e.spo2 !== undefined && parts.length < 2) parts.push(`SpO2 ${e.spo2}%`);
+  if (e.bmi !== undefined && parts.length < 2) parts.push(`BMI ${e.bmi}`);
   return parts.join(" · ") || "Vitals";
 }
 
@@ -31,6 +33,8 @@ export function entrySummary(e: Entry): string {
   if (e.kind === "vitals") {
     const bits = [entryTitle(e)];
     if (e.heartRate !== undefined) bits.push(`Heart rate ${e.heartRate} bpm`);
+    if (e.spo2 !== undefined) bits.push(`SpO2 ${e.spo2}%`);
+    if (e.bmi !== undefined) bits.push(`BMI ${e.bmi}`);
     if (e.note) bits.push(e.note);
     return `${fmtDate(e.at)} ${fmtTime(e.at)} — ${bits.join(", ")}`;
   }

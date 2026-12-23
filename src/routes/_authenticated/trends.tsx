@@ -11,7 +11,7 @@ import type { GlucoseType, Zone } from "@/lib/health/types";
 import { GLUCOSE_THRESHOLDS, ZONE_LABEL, glucoseZone, systolicZone } from "@/lib/health/zones";
 import { zoneText } from "@/components/app/ZoneBadge";
 
-export const Route = createFileRoute("/trends")({
+export const Route = createFileRoute("/_authenticated/trends")({
   validateSearch: (search: Record<string, unknown>): { range?: "30d" } => (search["range"] === "30d" ? { range: "30d" } : {}),
   head: () => ({
     meta: [

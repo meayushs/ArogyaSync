@@ -7,7 +7,7 @@ import { OriginMenu } from "@/components/craft/OriginMenu";
 import { SearchExpand } from "@/components/craft/SearchExpand";
 import { entrySearchText, entrySummary, entryTitle, fmtDate, fmtTime } from "@/lib/health/format";
 import { useHealth } from "@/lib/health/store";
-import type { Entry, Zone } from "@/lib/health/types";
+import type { Entry, Sex, Zone } from "@/lib/health/types";
 import { METRICS, glucoseZone, systolicZone, worstZone } from "@/lib/health/zones";
 import { spring } from "@/lib/motion";
 import { ZoneBadge, zoneText } from "./ZoneBadge";
@@ -21,13 +21,15 @@ const FILTERS: { value: HistoryFilter; label: string }[] = [
   { value: "prescription", label: "Prescriptions" },
 ];
 
-function entryZone(e: Entry): Zone | null {
+function entryZone(e: Entry, sex?: Sex): Zone | null {
   const zones: Zone[] = [];
   if (e.systolic !== undefined) zones.push(systolicZone(e.systolic));
   if (e.kind === "vitals") {
     if (e.glucose !== undefined) zones.push(glucoseZone(e.glucose, e.glucoseType ?? "fasting"));
+    if (e.spo2 !== undefined) zones.push(METRICS.spo2.zone(e.spo2));
+    if (e.bmi !== undefined) zones.push(METRICS.bmi.zone(e.bmi));
   } else {
-    for (const m of e.metrics) zones.push(METRICS[m.key].zone(m.value));
+    for (const m of e.metrics) zones.push(METRICS[m.key].zone(m.value, sex));
   }
   return zones.length ? worstZone(zones) : null;
 }
@@ -46,7 +48,7 @@ export function HistoryLedger({
   onQuery: (q: string) => void;
   onFilter: (f: HistoryFilter) => void;
 }) {
-  const { entries, removeEntry } = useHealth();
+  const { entries, removeEntry, profile } = useHealth();
   const [openId, setOpenId] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
 
@@ -100,7 +102,7 @@ export function HistoryLedger({
           <AnimatePresence initial={false}>
             {rows.slice(0, limit).map((e) => {
               const Icon = KIND_ICON[e.kind];
-              const zone = entryZone(e);
+              const zone = entryZone(e, profile.sex);
               const open = openId === e.id;
               const title = entryTitle(e);
               return (
@@ -167,7 +169,7 @@ export function HistoryLedger({
                   <AnimatePresence initial={false}>
                     {open && (
                       <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring} className="overflow-hidden">
-                        <Details entry={e} />
+                        <Details entry={e} sex={profile.sex} />
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -189,7 +191,7 @@ export function HistoryLedger({
   );
 }
 
-function Details({ entry }: { entry: Entry }) {
+function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
   const cells: { label: string; value: string; zone?: Zone }[] = [];
   if (entry.systolic !== undefined) {
     cells.push({ label: "Blood pressure", value: `${entry.systolic}/${entry.diastolic ?? "–"} mmHg`, zone: systolicZone(entry.systolic) });
@@ -200,9 +202,11 @@ function Details({ entry }: { entry: Entry }) {
       cells.push({ label: type === "post" ? "Post-meal glucose" : "Fasting glucose", value: `${entry.glucose} mg/dL`, zone: glucoseZone(entry.glucose, type) });
     }
     if (entry.heartRate !== undefined) cells.push({ label: "Heart rate", value: `${entry.heartRate} bpm` });
+    if (entry.spo2 !== undefined) cells.push({ label: "SpO2", value: `${entry.spo2} %`, zone: METRICS.spo2.zone(entry.spo2) });
+    if (entry.bmi !== undefined) cells.push({ label: "BMI", value: `${entry.bmi} kg/m²`, zone: METRICS.bmi.zone(entry.bmi) });
   } else {
     for (const m of entry.metrics) {
-      cells.push({ label: METRICS[m.key].label, value: `${m.value} ${METRICS[m.key].unit}`, zone: METRICS[m.key].zone(m.value) });
+      cells.push({ label: METRICS[m.key].label, value: `${m.value} ${METRICS[m.key].unit}`, zone: METRICS[m.key].zone(m.value, sex) });
     }
   }
   return (

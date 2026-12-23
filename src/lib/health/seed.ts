@@ -1,12 +1,5 @@
 import type { Entry } from "./types";
 
-export const PATIENT = {
-  name: "Sunita Deshmukh",
-  age: 58,
-  city: "Pune",
-  conditions: "Type 2 diabetes, Stage 1 hypertension",
-} as const;
-
 // Oldest first. One morning reading a day for 30 days; the last 7 days also carry an evening reading.
 const MORNING: [sys: number, dia: number, fasting: number, hr: number][] = [
   [148, 94, 151, 84], [144, 92, 146, 82], [150, 95, 158, 86], [143, 90, 149, 81], [139, 88, 142, 80],
@@ -50,7 +43,7 @@ export function buildSeed(now: Date): Entry[] {
   MORNING.forEach(([systolic, diastolic, glucose, heartRate], i) => {
     const daysAgo = total - 1 - i;
     entries.push({
-      id: `seed-m-${i}`,
+      id: crypto.randomUUID(),
       kind: "vitals",
       at: at(now, daysAgo, 7, 20 + (i % 4) * 5),
       systolic,
@@ -58,6 +51,7 @@ export function buildSeed(now: Date): Entry[] {
       glucose,
       glucoseType: "fasting",
       heartRate,
+      ...(i % 6 === 5 ? { spo2: 96 + (i % 3), bmi: 27.4 } : {}),
       note: MORNING_NOTES[i % MORNING_NOTES.length] ?? "Fasting",
     });
   });
@@ -67,11 +61,11 @@ export function buildSeed(now: Date): Entry[] {
     const iso = at(now, daysAgo, 20, 30 + (i % 3) * 10);
     // Never seed a reading in the future.
     if (new Date(iso).getTime() > now.getTime()) return;
-    entries.push({ id: `seed-e-${i}`, kind: "vitals", at: iso, systolic, diastolic, glucose, glucoseType: "post", heartRate, note });
+    entries.push({ id: crypto.randomUUID(), kind: "vitals", at: iso, systolic, diastolic, glucose, glucoseType: "post", heartRate, note });
   });
 
   entries.push({
-    id: "seed-lab-1",
+    id: crypto.randomUUID(),
     kind: "lab",
     at: at(now, 11, 9, 15),
     title: "Diabetes and lipid profile",
@@ -86,11 +80,13 @@ export function buildSeed(now: Date): Entry[] {
       { key: "ldl", value: 137 },
       { key: "hdl", value: 42 },
       { key: "triglycerides", value: 176 },
+      { key: "vldl", value: 35 },
+      { key: "chol_hdl_ratio", value: 5.1 },
     ],
   });
 
   entries.push({
-    id: "seed-lab-2",
+    id: crypto.randomUUID(),
     kind: "lab",
     at: at(now, 26, 10, 5),
     title: "Kidney function test",
@@ -98,7 +94,41 @@ export function buildSeed(now: Date): Entry[] {
     metrics: [
       { key: "creatinine", value: 1.1 },
       { key: "urea", value: 34 },
+      { key: "bun", value: 16 },
+      { key: "uric_acid", value: 6.4 },
       { key: "egfr", value: 71 },
+      { key: "sodium", value: 139 },
+      { key: "potassium", value: 4.3 },
+    ],
+  });
+
+  entries.push({
+    id: crypto.randomUUID(),
+    kind: "lab",
+    at: at(now, 4, 8, 40),
+    title: "Liver, blood count, thyroid and vitamins",
+    source: "Niramay Diagnostics, Pune",
+    metrics: [
+      { key: "sgpt", value: 52 },
+      { key: "sgot", value: 38 },
+      { key: "alp", value: 96 },
+      { key: "ggt", value: 44 },
+      { key: "bilirubin_total", value: 0.8 },
+      { key: "bilirubin_direct", value: 0.2 },
+      { key: "total_protein", value: 7.1 },
+      { key: "albumin", value: 4.2 },
+      { key: "hemoglobin", value: 11.4 },
+      { key: "rbc", value: 4.1 },
+      { key: "wbc", value: 7800 },
+      { key: "platelets", value: 2.45 },
+      { key: "pcv", value: 35.2 },
+      { key: "tsh", value: 5.6 },
+      { key: "ft3", value: 2.9 },
+      { key: "ft4", value: 1.1 },
+      { key: "vitamin_d", value: 18.6 },
+      { key: "vitamin_b12", value: 248 },
+      { key: "calcium", value: 9.1 },
+      { key: "iron", value: 58 },
     ],
   });
 

@@ -1,44 +1,51 @@
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
-import { CornerDownLeft } from "lucide-react";
+import { CornerDownLeft, RotateCcw } from "lucide-react";
 import { useRef, useState } from "react";
 import { Bone, Handoff } from "@/components/craft/Handoff";
 import { fmtStamp } from "@/lib/health/format";
-import { fallbackAnswer, type KayaAnswer } from "@/lib/health/kaya";
-import { snapshotSummary } from "@/lib/health/snapshot";
-import { useHealth } from "@/lib/health/store";
+import { FAILURE_TEXT, failureFrom, type KayaAnswer, type KayaFailure } from "@/lib/health/kaya";
 import { askKaya } from "@/lib/kaya.functions";
 import { spring } from "@/lib/motion";
-import { btnPrimary, ic } from "./styles";
+import { btnPrimary, btnQuiet, ic } from "./styles";
 
 interface NoteEntry {
   id: number;
   at: string;
   question: string;
   answer: KayaAnswer | null;
-  live: boolean;
+  failure: KayaFailure | null;
 }
 
 const SUGGESTIONS = [
+  "Which of my values need attention first?",
+  "What does my SGPT number mean?",
+  "How can home food raise my Vitamin D and B12?",
   "Can I eat rice at dinner?",
-  "Why is my morning BP higher?",
-  "What does my HbA1c mean?",
-  "I missed my evening tablet",
 ];
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Question and answer log laid out as a consultation notebook, newest entry first. */
 export function Notebook() {
-  const { snapshot } = useHealth();
   const ask = useServerFn(askKaya);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const counter = useRef(1);
-  const [notes, setNotes] = useState<NoteEntry[]>(() => {
-    const question = "What do my blood pressure numbers mean?";
-    return [{ id: 1, at: new Date().toISOString(), question, answer: fallbackAnswer("bp pressure", snapshot), live: false }];
-  });
+  const counter = useRef(0);
+  const [notes, setNotes] = useState<NoteEntry[]>([]);
+
+  const run = async (id: number, question: string) => {
+    setBusy(true);
+    setNotes((list) => list.map((n) => (n.id === id ? { ...n, answer: null, failure: null } : n)));
+    const [result] = await Promise.all([
+      ask({ data: { question } }).catch((error: unknown) => ({ ok: false, reason: failureFrom(error) }) as const),
+      pause(500),
+    ]);
+    setNotes((list) =>
+      list.map((n) => (n.id === id ? (result.ok ? { ...n, answer: result.answer, failure: null } : { ...n, answer: null, failure: result.reason }) : n)),
+    );
+    setBusy(false);
+  };
 
   const submit = async (raw: string) => {
     const question = raw.trim().slice(0, 500);
@@ -46,19 +53,8 @@ export function Notebook() {
     counter.current += 1;
     const id = counter.current;
     setText("");
-    setBusy(true);
-    setNotes((list) => [{ id, at: new Date().toISOString(), question, answer: null, live: false }, ...list]);
-
-    let answer: KayaAnswer | null = null;
-    const [result] = await Promise.all([
-      ask({ data: { question, context: snapshotSummary(snapshot) } }).catch(() => null),
-      pause(700),
-    ]);
-    if (result?.ok) answer = result.answer;
-    const live = answer !== null;
-    const final = answer ?? fallbackAnswer(question, snapshot);
-    setNotes((list) => list.map((n) => (n.id === id ? { ...n, answer: final, live } : n)));
-    setBusy(false);
+    setNotes((list) => [{ id, at: new Date().toISOString(), question, answer: null, failure: null }, ...list]);
+    await run(id, question);
   };
 
   return (
@@ -115,6 +111,11 @@ export function Notebook() {
         </div>
       </header>
 
+      {notes.length === 0 && (
+        <p className="px-5 py-10 text-sm leading-relaxed text-muted-foreground sm:px-7">
+          No questions yet. Every answer is written by KayaSaiyam AI from the latest values in your own record, across all seven panels.
+        </p>
+      )}
       <ol className="divide-y">
         <AnimatePresence initial={false}>
           {notes.map((note) => (
@@ -125,8 +126,17 @@ export function Notebook() {
               </div>
               <div className="min-w-0">
                 <p className="font-serif text-2xl italic leading-snug">{note.question}</p>
-                <Handoff loading={note.answer === null} skeleton={<AnswerSkeleton />} className="mt-4">
-                  {note.answer && <Answer answer={note.answer} live={note.live} />}
+                <Handoff loading={note.answer === null && note.failure === null} skeleton={<AnswerSkeleton />} className="mt-4">
+                  {note.answer && <Answer answer={note.answer} />}
+                  {note.failure && (
+                    <div role="alert" className="grid gap-3 rounded-lg border border-zone-danger/30 bg-zone-danger-tint px-4 py-3 text-sm">
+                      <p className="text-zone-danger">{FAILURE_TEXT[note.failure]}</p>
+                      <button type="button" disabled={busy} className={`${btnQuiet} h-9 justify-self-start`} onClick={() => void run(note.id, note.question)}>
+                        <RotateCcw {...ic} />
+                        Ask again
+                      </button>
+                    </div>
+                  )}
                 </Handoff>
               </div>
             </motion.li>
@@ -146,7 +156,7 @@ function Block({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function Answer({ answer, live }: { answer: KayaAnswer; live: boolean }) {
+function Answer({ answer }: { answer: KayaAnswer }) {
   return (
     <div className="grid gap-5 text-[15px] leading-relaxed">
       <Block label="What this means">
@@ -166,7 +176,7 @@ function Answer({ answer, live }: { answer: KayaAnswer; live: boolean }) {
         <p>{answer.doctor}</p>
       </Block>
       <p className="text-xs text-muted-foreground">
-        {live ? "Answered by KayaSaiyam AI using your logged readings." : "Answered from KayaSaiyam's reference notes using your logged readings."} Not a diagnosis.
+        Answered by KayaSaiyam AI using your recorded values. Not a diagnosis.
       </p>
     </div>
   );

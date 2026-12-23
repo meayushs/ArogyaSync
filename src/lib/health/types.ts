@@ -1,5 +1,58 @@
 export type Zone = "normal" | "borderline" | "danger";
 export type GlucoseType = "fasting" | "post";
+export type Sex = "female" | "male";
+
+export interface Profile {
+  name: string;
+  age?: number;
+  sex?: Sex;
+  email: string;
+}
+
+export const METRIC_KEYS = [
+  "spo2",
+  "bmi",
+  "fasting_glucose",
+  "pp_glucose",
+  "hba1c",
+  "total_cholesterol",
+  "ldl",
+  "hdl",
+  "triglycerides",
+  "vldl",
+  "chol_hdl_ratio",
+  "sgpt",
+  "sgot",
+  "alp",
+  "ggt",
+  "bilirubin_total",
+  "bilirubin_direct",
+  "total_protein",
+  "albumin",
+  "creatinine",
+  "urea",
+  "bun",
+  "uric_acid",
+  "egfr",
+  "sodium",
+  "potassium",
+  "hemoglobin",
+  "rbc",
+  "wbc",
+  "platelets",
+  "pcv",
+  "tsh",
+  "ft3",
+  "ft4",
+  "vitamin_d",
+  "vitamin_b12",
+  "calcium",
+  "iron",
+] as const;
+
+export type MetricKey = (typeof METRIC_KEYS)[number];
+
+export type MetricGroup = "vitals" | "glycemic" | "lipid" | "liver" | "kidney" | "cbc" | "thyroid";
 
 export interface VitalsEntry {
   id: string;
@@ -10,20 +63,10 @@ export interface VitalsEntry {
   glucose?: number;
   glucoseType?: GlucoseType;
   heartRate?: number;
+  spo2?: number;
+  bmi?: number;
   note?: string;
 }
-
-export type MetricKey =
-  | "hba1c"
-  | "fasting_glucose"
-  | "pp_glucose"
-  | "total_cholesterol"
-  | "ldl"
-  | "hdl"
-  | "triglycerides"
-  | "creatinine"
-  | "urea"
-  | "egfr";
 
 export interface LabMetric {
   key: MetricKey;

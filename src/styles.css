@@ -119,6 +119,8 @@
   --shadow-card: 0 1px 0 oklch(0.222 0.006 91.6 / 0.03), 0 1px 2px oklch(0.222 0.006 91.6 / 0.04);
   --shadow-pop: 0 1px 0 oklch(0.222 0.006 91.6 / 0.04), 0 8px 24px -8px oklch(0.222 0.006 91.6 / 0.14);
 
+  --shimmer-peak: oklch(0.975 0.004 88);
+
   --chart-1: var(--zone-normal);
   --chart-2: var(--zone-borderline);
   --chart-3: var(--zone-danger);
@@ -132,6 +134,37 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+}
+
+/* Warm editorial dark theme: obsidian canvas, charcoal paper, sage accent. Never neon or slate. */
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.191 0.002 106.6); /* #141413 warm obsidian */
+  --foreground: oklch(0.953 0.009 84.6); /* #F2EFE9 warm alabaster */
+  --card: oklch(0.222 0.004 84.6); /* #1C1B19 charcoal paper */
+  --primary: oklch(0.579 0.092 164.7); /* #3D8B6C refined sage */
+  --primary-foreground: oklch(0.187 0.012 167); /* #0E1512 */
+  --secondary: oklch(0.253 0.006 78.2); /* #24221F */
+  --muted: oklch(0.253 0.006 78.2);
+  --muted-foreground: oklch(0.671 0.014 82.4); /* #9A958C muted stone */
+  --accent: oklch(0.276 0.02 163.1); /* #1F2B25 */
+  --accent-foreground: oklch(0.69 0.095 163.5);
+  --destructive: oklch(0.672 0.143 30.6);
+  --destructive-foreground: oklch(0.187 0.012 167);
+  --border: oklch(0.286 0.008 84.6); /* #2C2A26 hairline */
+  --input: oklch(0.286 0.008 84.6);
+  --ring: oklch(0.579 0.092 164.7);
+
+  --zone-normal: oklch(0.69 0.095 163.5); /* #5FAE8B */
+  --zone-normal-tint: oklch(0.269 0.024 164.2); /* #1B2A23 */
+  --zone-borderline: oklch(0.729 0.124 73); /* #D69A45 */
+  --zone-borderline-tint: oklch(0.268 0.028 75.4); /* #2E2416 */
+  --zone-danger: oklch(0.672 0.143 30.6); /* #E0705E */
+  --zone-danger-tint: oklch(0.266 0.031 32.3); /* #33201C */
+
+  --shadow-card: 0 1px 0 oklch(0 0 0 / 0.2);
+  --shadow-pop: 0 1px 0 oklch(0 0 0 / 0.3), 0 12px 28px -10px oklch(0 0 0 / 0.6);
+  --shimmer-peak: oklch(0.286 0.008 84.6);
 }
 
 @layer base {
@@ -153,7 +186,7 @@
 
   ::selection {
     background-color: var(--zone-normal-tint);
-    color: var(--primary);
+    color: var(--zone-normal);
   }
 }
 
@@ -184,7 +217,7 @@
   background-image: linear-gradient(
     100deg,
     var(--muted) 20%,
-    oklch(0.975 0.004 88) 40%,
+    var(--shimmer-peak) 40%,
     var(--muted) 60%
   );
   background-size: 220% 100%;

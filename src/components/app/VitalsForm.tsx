@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { newId, useHealth } from "@/lib/health/store";
 import type { GlucoseType, VitalsEntry } from "@/lib/health/types";
-import { glucoseZone, systolicZone } from "@/lib/health/zones";
+import { METRICS, glucoseZone, heartRateZone, systolicZone } from "@/lib/health/zones";
 import { ZoneBadge } from "./ZoneBadge";
 import { btnPrimary, inputCls } from "./styles";
 
@@ -12,8 +12,8 @@ const num = (s: string) => (s.trim() === "" ? undefined : Number(s));
 const inRange = (v: number | undefined, min: number, max: number) => v === undefined || (Number.isFinite(v) && v >= min && v <= max);
 
 /** Returns the first problem with a manual reading, or null when it can be saved. */
-export function validateVitals(v: { systolic?: number | undefined; diastolic?: number | undefined; glucose?: number | undefined; heartRate?: number | undefined }): string | null {
-  if (v.systolic === undefined && v.diastolic === undefined && v.glucose === undefined && v.heartRate === undefined) {
+export function validateVitals(v: { systolic?: number | undefined; diastolic?: number | undefined; glucose?: number | undefined; heartRate?: number | undefined; spo2?: number | undefined; bmi?: number | undefined }): string | null {
+  if (v.systolic === undefined && v.diastolic === undefined && v.glucose === undefined && v.heartRate === undefined && v.spo2 === undefined && v.bmi === undefined) {
     return "Enter at least one reading.";
   }
   if ((v.systolic === undefined) !== (v.diastolic === undefined)) return "Enter both systolic and diastolic pressure.";
@@ -22,6 +22,8 @@ export function validateVitals(v: { systolic?: number | undefined; diastolic?: n
   if (v.systolic !== undefined && v.diastolic !== undefined && v.diastolic >= v.systolic) return "Diastolic should be lower than systolic.";
   if (!inRange(v.glucose, 20, 600)) return "Glucose should be between 20 and 600 mg/dL.";
   if (!inRange(v.heartRate, 30, 220)) return "Heart rate should be between 30 and 220 bpm.";
+  if (!inRange(v.spo2, 50, 100)) return "SpO2 should be between 50 and 100 percent.";
+  if (!inRange(v.bmi, 10, 70)) return "BMI should be between 10 and 70.";
   return null;
 }
 
@@ -32,15 +34,20 @@ export function VitalsForm() {
   const [glucose, setGlucose] = useState("");
   const [glucoseType, setGlucoseType] = useState<GlucoseType>("fasting");
   const [heartRate, setHeartRate] = useState("");
+  const [spo2, setSpo2] = useState("");
+  const [bmi, setBmi] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const s = num(systolic);
   const g = num(glucose);
+  const h = num(heartRate);
+  const o = num(spo2);
+  const b = num(bmi);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const values = { systolic: s, diastolic: num(diastolic), glucose: g, heartRate: num(heartRate) };
+    const values = { systolic: s, diastolic: num(diastolic), glucose: g, heartRate: h, spo2: o, bmi: b };
     const problem = validateVitals(values);
     setError(problem);
     if (problem) return;
@@ -52,6 +59,8 @@ export function VitalsForm() {
       ...(values.diastolic !== undefined ? { diastolic: values.diastolic } : {}),
       ...(values.glucose !== undefined ? { glucose: values.glucose, glucoseType } : {}),
       ...(values.heartRate !== undefined ? { heartRate: values.heartRate } : {}),
+      ...(values.spo2 !== undefined ? { spo2: values.spo2 } : {}),
+      ...(values.bmi !== undefined ? { bmi: values.bmi } : {}),
       ...(note.trim() ? { note: note.trim().slice(0, 160) } : {}),
     };
     addEntry(entry);
@@ -60,6 +69,8 @@ export function VitalsForm() {
     setDiastolic("");
     setGlucose("");
     setHeartRate("");
+    setSpo2("");
+    setBmi("");
     setNote("");
   };
 
@@ -93,9 +104,24 @@ export function VitalsForm() {
             />
           </span>
         </legend>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3">
           <Field id="glu" label={glucoseType === "fasting" ? "Fasting glucose" : "2 hours after meal"} unit="mg/dL" value={glucose} onChange={setGlucose} placeholder="100" />
+        </div>
+      </fieldset>
+
+      <fieldset className="grid gap-3">
+        <legend className="mb-3 flex w-full flex-wrap items-center justify-between gap-3">
+          <span className="text-sm font-medium">Heart, oxygen and body mass</span>
+          <span className="flex h-6 items-center gap-2">
+            {h !== undefined && h >= 30 && h <= 220 && heartRateZone(h) !== "normal" && <ZoneBadge zone={heartRateZone(h)} />}
+            {o !== undefined && o >= 50 && o <= 100 && METRICS.spo2.zone(o) !== "normal" && <ZoneBadge zone={METRICS.spo2.zone(o)} />}
+            {b !== undefined && b >= 10 && b <= 70 && METRICS.bmi.zone(b) !== "normal" && <ZoneBadge zone={METRICS.bmi.zone(b)} />}
+          </span>
+        </legend>
+        <div className="grid grid-cols-3 gap-3">
           <Field id="hr" label="Heart rate" unit="bpm" value={heartRate} onChange={setHeartRate} placeholder="72" />
+          <Field id="spo2" label="SpO2" unit="%" value={spo2} onChange={setSpo2} placeholder="98" />
+          <Field id="bmi" label="BMI" unit="" value={bmi} onChange={setBmi} placeholder="23.5" />
         </div>
       </fieldset>
 

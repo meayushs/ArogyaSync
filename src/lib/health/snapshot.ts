@@ -1,5 +1,5 @@
-import type { DocEntry, Entry, MetricKey, VitalsEntry, Zone } from "./types";
-import { METRICS, glucoseZone, systolicZone, worstZone } from "./zones";
+import type { DocEntry, Entry, MetricGroup, MetricKey, Sex, VitalsEntry, Zone } from "./types";
+import { GROUPS, GROUP_METRICS, METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "./zones";
 
 export function isVitals(e: Entry): e is VitalsEntry {
   return e.kind === "vitals";
@@ -9,14 +9,15 @@ export function isDoc(e: Entry): e is DocEntry {
 }
 
 export function sortDesc<T extends { at: string }>(list: T[]): T[] {
-  return [...list].sort((a, b) => b.at.localeCompare(a.at));
+  return [...list].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 }
 
 export interface Snapshot {
   bp?: { systolic: number; diastolic?: number; at: string; zone: Zone };
   fasting?: { value: number; at: string; zone: Zone };
   post?: { value: number; at: string; zone: Zone };
-  heartRate?: { value: number; at: string };
+  heartRate?: { value: number; at: string; zone: Zone };
+  /** Latest value of every metric, from lab reports and from logged SpO2 and BMI. */
   labs: Partial<Record<MetricKey, { value: number; at: string; zone: Zone }>>;
   /** Share of systolic readings in the last 7 days that were in the normal band. */
   normalShare7d: number;
@@ -25,7 +26,6 @@ export interface Snapshot {
   avgFasting7d?: number;
   avgPost7d?: number;
   avgHeartRate7d?: number;
-  overall: Zone;
 }
 
 function avg(values: number[]) {
@@ -37,10 +37,9 @@ export function withinDays(entries: Entry[], days: number, now = Date.now()) {
   return entries.filter((e) => new Date(e.at).getTime() >= from);
 }
 
-export function buildSnapshot(entries: Entry[], now = Date.now()): Snapshot {
+export function buildSnapshot(entries: Entry[], now = Date.now(), sex?: Sex): Snapshot {
   const vitals = sortDesc(entries.filter(isVitals));
-  const docs = sortDesc(entries.filter(isDoc));
-  const snap: Snapshot = { labs: {}, normalShare7d: 0, bpCount7d: 0, overall: "normal" };
+  const snap: Snapshot = { labs: {}, normalShare7d: 0, bpCount7d: 0 };
 
   const bp = vitals.find((v) => v.systolic !== undefined);
   if (bp?.systolic !== undefined) {
@@ -60,13 +59,19 @@ export function buildSnapshot(entries: Entry[], now = Date.now()): Snapshot {
     snap.post = { value: post.glucose, at: post.at, zone: glucoseZone(post.glucose, "post") };
   }
   const hr = vitals.find((v) => v.heartRate !== undefined);
-  if (hr?.heartRate !== undefined) snap.heartRate = { value: hr.heartRate, at: hr.at };
+  if (hr?.heartRate !== undefined) snap.heartRate = { value: hr.heartRate, at: hr.at, zone: heartRateZone(hr.heartRate) };
 
-  for (const doc of docs) {
-    for (const m of doc.metrics) {
-      if (!snap.labs[m.key]) {
-        snap.labs[m.key] = { value: m.value, at: doc.at, zone: METRICS[m.key].zone(m.value) };
-      }
+  // Newest first across every record, so the latest value of each metric wins.
+  for (const e of sortDesc(entries)) {
+    const found: { key: MetricKey; value: number }[] = isVitals(e)
+      ? [
+          ...(e.spo2 !== undefined ? [{ key: "spo2" as const, value: e.spo2 }] : []),
+          ...(e.bmi !== undefined ? [{ key: "bmi" as const, value: e.bmi }] : []),
+        ]
+      : e.metrics;
+    for (const m of found) {
+      const ref = METRICS[m.key];
+      if (ref && !snap.labs[m.key]) snap.labs[m.key] = { value: m.value, at: e.at, zone: ref.zone(m.value, sex) };
     }
   }
 
@@ -83,19 +88,97 @@ export function buildSnapshot(entries: Entry[], now = Date.now()): Snapshot {
   const a4 = avg(week.flatMap((v) => (v.heartRate !== undefined ? [v.heartRate] : [])));
   if (a4 !== undefined) snap.avgHeartRate7d = a4;
 
-  snap.overall = snap.bp ? snap.bp.zone : worstZone([snap.fasting?.zone ?? "normal", snap.post?.zone ?? "normal"]);
   return snap;
 }
 
-/** Compact, non-identifying context line sent with a question. */
-export function snapshotSummary(s: Snapshot): string {
-  const parts: string[] = [];
-  if (s.bp) parts.push(`Latest BP ${s.bp.systolic}/${s.bp.diastolic ?? "?"} mmHg (${s.bp.zone})`);
-  if (s.fasting) parts.push(`fasting glucose ${s.fasting.value} mg/dL (${s.fasting.zone})`);
-  if (s.post) parts.push(`post-meal glucose ${s.post.value} mg/dL (${s.post.zone})`);
-  if (s.heartRate) parts.push(`heart rate ${s.heartRate.value} bpm`);
-  for (const [key, v] of Object.entries(s.labs)) {
-    if (v) parts.push(`${METRICS[key as MetricKey].label} ${v.value} ${METRICS[key as MetricKey].unit} (${v.zone})`);
+export interface PanelRow {
+  id: string;
+  label: string;
+  short: string;
+  unit: string;
+  range: string;
+  value?: string;
+  zone?: Zone;
+  at?: string;
+}
+
+/** Every metric of a panel with its latest value, in display order. Rows without a value stay in the list. */
+export function panelRows(s: Snapshot, group: MetricGroup, sex?: Sex): PanelRow[] {
+  const rows: PanelRow[] = [];
+  if (group === "vitals") {
+    rows.push({
+      id: "bp",
+      label: "Blood pressure",
+      short: "BP",
+      unit: "mmHg",
+      range: "systolic below 125",
+      ...(s.bp ? { value: `${s.bp.systolic}/${s.bp.diastolic ?? "–"}`, zone: s.bp.zone, at: s.bp.at } : {}),
+    });
+    rows.push({
+      id: "heart_rate",
+      label: "Heart rate",
+      short: "HR",
+      unit: "bpm",
+      range: "60–100",
+      ...(s.heartRate ? { value: String(s.heartRate.value), zone: s.heartRate.zone, at: s.heartRate.at } : {}),
+    });
   }
-  return parts.join("; ");
+  for (const key of GROUP_METRICS[group]) {
+    const ref = METRICS[key];
+    let latest = s.labs[key];
+    // Home glucose readings count toward the glycemic panel when they are newer than the last report.
+    const home = key === "fasting_glucose" ? s.fasting : key === "pp_glucose" ? s.post : undefined;
+    if (home && (!latest || new Date(home.at).getTime() > new Date(latest.at).getTime())) latest = home;
+    rows.push({
+      id: key,
+      label: ref.label,
+      short: ref.short,
+      unit: ref.unit,
+      range: ref.targetFor(sex),
+      ...(latest ? { value: String(latest.value), zone: latest.zone, at: latest.at } : {}),
+    });
+  }
+  return rows;
+}
+
+export interface PanelSummary {
+  group: MetricGroup;
+  label: string;
+  rows: PanelRow[];
+  measured: number;
+  inRange: number;
+  /** Worst band among measured values; absent when nothing in the panel has been recorded. */
+  zone?: Zone;
+  at?: string;
+}
+
+export function panelSummaries(s: Snapshot, sex?: Sex): PanelSummary[] {
+  return GROUPS.map((g) => {
+    const rows = panelRows(s, g.key, sex);
+    const measured = rows.filter((r) => r.zone !== undefined);
+    const at = measured.map((r) => r.at ?? "").sort().at(-1);
+    return {
+      group: g.key,
+      label: g.label,
+      rows,
+      measured: measured.length,
+      inRange: measured.filter((r) => r.zone === "normal").length,
+      ...(measured.length ? { zone: worstZone(measured.flatMap((r) => (r.zone ? [r.zone] : []))) } : {}),
+      ...(at ? { at } : {}),
+    };
+  });
+}
+
+/** Latest values by panel, sent to KayaSaiyam AI with every question. */
+export function snapshotSummary(s: Snapshot, sex?: Sex): string {
+  return panelSummaries(s, sex)
+    .filter((p) => p.measured > 0)
+    .map(
+      (p) =>
+        `${p.label}: ${p.rows
+          .filter((r) => r.value !== undefined)
+          .map((r) => `${r.label} ${r.value} ${r.unit} (${r.zone === "danger" ? "danger zone" : r.zone}, reference ${r.range})`)
+          .join("; ")}`,
+    )
+    .join("\n");
 }
