@@ -31,8 +31,10 @@ use the editor.
 
 ## Project rules
 
-- Health records live in the browser (`src/lib/health/store.tsx`, localStorage) and are empty during server render; every page waits for `ready` before showing dated content. Why: the demo has no sign-in and dates format in the visitor's timezone.
+- Health records live in the `health_entries` table (one row per entry, values in `data` jsonb) and are read and written from the browser through `src/lib/health/store.tsx` under row-level security; `src/lib/health/rows.ts` is the only mapping between rows and entries. Why: each account sees only its own records, and server code reuses the same mapping.
+- Signed-in pages live under `src/routes/_authenticated/` (client-only gate); `/auth` and `/reset-password` are the only public pages. Why: the session lives in the browser.
 - Clinical rules (bands, reference ranges, parsing, diet picks) are pure functions in `src/lib/health/`, tested in `src/test/health-rules.test.ts`. Why: one source of truth for chart, badges and PDF.
 - Micro-interactions are reusable pieces in `src/components/craft/`, all using the springs in `src/lib/motion.ts`. Why: consistent physics.
-- AI calls go through server functions in `src/lib/kaya.functions.ts` (Groq key read on the server only) and return `{ ok: false }` on any failure; the page then uses the local fallback in `src/lib/health/kaya.ts`. Why: the demo must work without a key.
-- `tesseract.js` and `jspdf` are imported dynamically inside click handlers only. Why: they are browser-only and heavy.
+- AI calls go through signed-in server functions in `src/lib/kaya.functions.ts`, not Supabase Edge Functions; the server reads the user's latest values itself, calls Groq with the key from `process.env`, and returns `{ ok: false, reason }` on failure, which the page shows as an error. There are no stock answers. Why: this stack does not run Edge Functions, and the user asked for no demo replies.
+- The theme is a `dark` class on `<html>`, set before paint by the script in `src/lib/theme.ts`; colours come only from the tokens in `src/styles.css`. Why: no flash, and charts follow the theme.
+- `tesseract.js`, `pdfjs-dist` and `jspdf` are imported dynamically inside click handlers only. Why: they are browser-only and heavy.
