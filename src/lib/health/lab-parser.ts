@@ -107,7 +107,7 @@ export function parseLabText(raw: string): ParsedLab {
 
   // Heart rate is read only when the report names it; a bare "HR" counts only with its bpm unit.
   const hr =
-    /(?:heart\s*rate|pulse(?:\s*rate)?(?!\s*pressure))[^\d\n]{0,20}(\d{2,3})(?![\d.]|\s*\/\s*\d)/i.exec(text) ??
+    /(?:heart\s*rate|pulse(?:\s*rate)?(?!\s*pressure))[^\d\n]{0,30}(\d{2,3})(?![\d.]|\s*\/\s*\d)/i.exec(text) ??
     /\bH\.?R\.?(?![a-z])[^\d\n]{0,12}(\d{2,3})\s*(?:bpm|beats)/i.exec(text);
   const heartRate = hr ? Number(hr[1]) : undefined;
   const hrValid = heartRate !== undefined && heartRate >= 30 && heartRate <= 220;
@@ -127,6 +127,7 @@ Patient : Mrs. Sunita Deshmukh        Age / Sex : 58 Y / F
 Ref. by : Dr. A. Kulkarni             Sample    : Fasting, 7:40 am
 
 Blood Pressure (at collection) : 138/88 mmHg
+Pulse Rate (at collection)     : 76 bpm
 
 DIABETES PROFILE                 RESULT   UNIT       REFERENCE
 Fasting Blood Sugar (FBS)        132      mg/dL      70 - 100

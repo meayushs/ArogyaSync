@@ -4,7 +4,7 @@ import { validateVitals } from "@/components/app/VitalsForm";
 import { signUpErrors } from "@/lib/auth-rules";
 import { isIndianHomeFood } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
-import { entryFromRow, rowFromEntry } from "@/lib/health/rows";
+import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
 import { buildSnapshot, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
 import { METRICS, systolicZone } from "@/lib/health/zones";
@@ -98,6 +98,7 @@ describe("lab report extraction", () => {
     const byKey = Object.fromEntries(parsed.metrics.map((m) => [m.key, m.value]));
     expect(parsed.systolic).toBe(138);
     expect(parsed.diastolic).toBe(88);
+    expect(parsed.heartRate).toBe(76);
     expect(byKey).toEqual({
       fasting_glucose: 132, pp_glucose: 188, hba1c: 7.4,
       total_cholesterol: 214, ldl: 137, hdl: 42, triglycerides: 176, vldl: 35, chol_hdl_ratio: 5.1,
@@ -112,6 +113,26 @@ describe("lab report extraction", () => {
       parseLabText("WBC Count 7.8 10^3/uL\nPlatelet Count 2,45,000 /cumm\nMean Platelet Volume 9.5 fL\nIndirect Bilirubin 0.6\nNon-HDL Cholesterol 172").metrics.map((m) => [m.key, m.value]),
     );
     expect(byKey).toEqual({ wbc: 7800, platelets: 2.45 });
+  });
+  it("reads blood pressure and heart rate only when the report carries them", () => {
+    expect(parseLabText("BP : 134/86 mmHg\nHeart Rate : 76 bpm\nSGPT 30")).toMatchObject({ systolic: 134, diastolic: 86, heartRate: 76 });
+    expect(parseLabText("Pulse 82 /min")).toMatchObject({ heartRate: 82 });
+    const none = parseLabText("SGPT (ALT) 30 U/L\nGlucose 2 HR PP 188 mg/dL\nPulse pressure 48");
+    expect(none).toEqual({ metrics: [{ key: "sgpt", value: 30 }] });
+    expect("systolic" in none || "diastolic" in none || "heartRate" in none).toBe(false);
+  });
+  it("reads the Total / HDL ratio with or without spaces around the slash", () => {
+    const ratio = (text: string) => parseLabText(text).metrics.find((m) => m.key === "chol_hdl_ratio")?.value;
+    expect(ratio("Total / HDL Ratio   4.6")).toBe(4.6);
+    expect(ratio("Total/HDL Ratio 4.6")).toBe(4.6);
+    expect(ratio("Total Cholesterol/HDL Ratio : 5.1")).toBe(5.1);
+    expect(ratio("TC / HDL 3.9")).toBe(3.9);
+  });
+  it("captures all six lipid profile values", () => {
+    const text = "Total Cholesterol 214 mg/dL\nTriglycerides 176 mg/dL\nHDL Cholesterol 42 mg/dL\nLDL Cholesterol 137 mg/dL\nVLDL Cholesterol 35 mg/dL\nTotal / HDL Ratio 5.1";
+    expect(Object.fromEntries(parseLabText(text).metrics.map((m) => [m.key, m.value]))).toEqual({ total_cholesterol: 214, ldl: 137, hdl: 42, triglycerides: 176, vldl: 35, chol_hdl_ratio: 5.1 });
+    // The ratio line comes first here, and its number must not be taken as HDL.
+    expect(parseLabText("Total/HDL Ratio 12\nHDL 42").metrics).toEqual([{ key: "hdl", value: 42 }, { key: "chol_hdl_ratio", value: 12 }]);
   });
   it("returns nothing for text without lab values", () => {
     expect(parseLabText("Take one tablet after breakfast").metrics).toEqual([]);
@@ -173,7 +194,16 @@ describe("sample data, summaries and diet rule", () => {
   });
   it("keeps a record intact through storage", () => {
     const lab = seed.find((e) => e.kind === "lab");
-    expect(lab && entryFromRow(rowFromEntry(lab))).toEqual(lab);
+    const back = lab && entryFromCheckup(checkupFromEntry(lab));
+    expect(back).toMatchObject({ ...lab, metrics: expect.arrayContaining(lab?.kind === "lab" ? lab.metrics : []) });
+    const vitals = seed.find((e) => e.kind === "vitals");
+    expect(vitals && entryFromCheckup(checkupFromEntry(vitals))).toEqual(vitals);
+  });
+  it("stores a report in MongoDB panels, with unmeasured values left out", () => {
+    const checkup = checkupFromEntry({ id: "0b0e6a52-1c6b-4c0e-9a55-2f1d6f1f3b10", kind: "lab", at: "2026-12-23T08:00:00.000Z", title: "Lipids", source: "Read from an uploaded report", via: "pdf_ocr", fileName: "lipids.pdf", metrics: [{ key: "hdl", value: 42 }, { key: "tsh", value: 5.6 }] });
+    expect(checkup).toMatchObject({ source: "pdf_ocr", rawFileName: "lipids.pdf", panels: { coreVitals: {}, lipid: { hdl: 42 }, thyroidVitamins: { tsh: 5.6 } } });
+    const back = entryFromCheckup(checkup);
+    expect(back && ("systolic" in back || "heartRate" in back)).toBe(false);
   });
   it("rejects quinoa and avocado as home food", () => {
     expect(isIndianHomeFood("Quinoa upma with avocado")).toBe(false);

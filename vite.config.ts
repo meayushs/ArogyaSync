@@ -7,12 +7,31 @@
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { createRequire } from "node:module";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+
+const punycodePath = createRequire(import.meta.url).resolve("punycode/punycode.js");
 
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+  },
+  vite: {
+    plugins: [
+      {
+        // The MongoDB driver's URL parser asks for the npm "punycode/" package by its trailing slash,
+        // which the server build cannot resolve; point it at the package file before other resolvers run.
+        name: "resolve-npm-punycode",
+        enforce: "pre",
+        resolveId: {
+          order: "pre",
+          handler(source) {
+            return source === "punycode/" ? punycodePath : null;
+          },
+        },
+      },
+    ],
   },
 });

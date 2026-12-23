@@ -8,7 +8,7 @@ import { SearchExpand } from "@/components/craft/SearchExpand";
 import { entrySearchText, entrySummary, entryTitle, fmtDate, fmtTime } from "@/lib/health/format";
 import { useHealth } from "@/lib/health/store";
 import type { Entry, Sex, Zone } from "@/lib/health/types";
-import { METRICS, glucoseZone, systolicZone, worstZone } from "@/lib/health/zones";
+import { METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "@/lib/health/zones";
 import { spring } from "@/lib/motion";
 import { ZoneBadge, zoneText } from "./ZoneBadge";
 import { btnQuiet, ic, iconBtn } from "./styles";

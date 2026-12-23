@@ -18,7 +18,7 @@ export interface MealSwap {
 }
 
 /** Why a KayaSaiyam AI request failed. */
-export type KayaFailure = "no_key" | "key_rejected" | "rate_limit" | "timeout" | "upstream" | "bad_output" | "signed_out";
+export type KayaFailure = "no_key" | "key_rejected" | "rate_limit" | "timeout" | "upstream" | "bad_output" | "signed_out" | "records";
 
 export const FAILURE_TEXT: Record<KayaFailure, string> = {
   no_key: "KayaSaiyam AI is not connected. The Groq key is missing on the server.",
@@ -28,6 +28,7 @@ export const FAILURE_TEXT: Record<KayaFailure, string> = {
   upstream: "Groq returned an error. Try again in a moment.",
   bad_output: "The reply could not be read. Ask again, or rephrase the question.",
   signed_out: "Your session has ended. Sign in again to ask KayaSaiyam AI.",
+  records: "Your saved records could not be read from the database, so KayaSaiyam AI cannot answer yet. Try again in a moment.",
 };
 
 // Diet guidance is Indian home food only; Western diet-plan staples are never shown.

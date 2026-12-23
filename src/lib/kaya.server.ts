@@ -1,10 +1,16 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import type { Database } from "@/integrations/supabase/types";
 import { isIndianHomeFood, type KayaAnswer, type KayaFailure, type LabExplanation, type MealSwap } from "./health/kaya";
-import { entryFromRow } from "./health/rows";
+import { entryFromCheckup } from "./health/rows";
 import { buildSnapshot, snapshotSummary } from "./health/snapshot";
 import type { Sex } from "./health/types";
+import { MongoError, withDb } from "./mongo.server";
+import { readCheckups, readProfile, saveConsultation } from "./records.server";
+
+/** The signed-in user, as verified from their token. */
+export interface Caller {
+  userId: string;
+  claims: { email?: unknown; user_metadata?: unknown };
+}
 
 const RULES = `You are KayaSaiyam AI, a calm care companion inside ArogyaSync, an app Indian households use to track a full-body checkup: blood pressure, sugar, lipids, liver, kidney, blood count, thyroid and vitamins.
 Write like a trusted family physician: plain words, short sentences, no jargon, no exclamation marks, no marketing language.
@@ -82,28 +88,43 @@ async function callGroq(system: string, user: string): Promise<Result<unknown>> 
   }
 }
 
-/** Builds the system prompt from the signed-in user's own profile and latest values. */
-async function systemFor(supabase: SupabaseClient<Database>, userId: string) {
-  const [entriesRes, profileRes] = await Promise.all([
-    supabase.from("health_entries").select("id, kind, recorded_at, data").order("recorded_at", { ascending: false }).limit(400),
-    supabase.from("profiles").select("age, sex").eq("id", userId).maybeSingle(),
-  ]);
-  if (entriesRes.error) console.error("[KayaSaiyam] Could not load health entries:", entriesRes.error.message);
-  const entries = (entriesRes.data ?? []).flatMap((row) => entryFromRow(row) ?? []);
-  const sex: Sex | undefined = profileRes.data?.sex === "female" || profileRes.data?.sex === "male" ? profileRes.data.sex : undefined;
+/** Builds the system prompt from the signed-in user's own profile and latest values, read from MongoDB. */
+async function systemFor({ userId, claims }: Caller): Promise<Result<string>> {
+  let loaded;
+  try {
+    loaded = await withDb((db) => Promise.all([readCheckups(db, userId, 400), readProfile(db, userId, claims)]));
+  } catch (error) {
+    if (error instanceof MongoError) return { ok: false, reason: "records" };
+    throw error;
+  }
+  const [checkups, profile] = loaded;
+  const entries = checkups.flatMap((c) => entryFromCheckup(c) ?? []);
+  const sex: Sex | undefined = profile.sex ?? undefined;
   const snapshot = buildSnapshot(entries, Date.now(), sex);
   const summary = snapshotSummary(snapshot, sex);
-  const who = [profileRes.data?.age ? `${profileRes.data.age} years old` : null, sex ?? null].filter(Boolean).join(", ");
+  const who = [profile.age ? `${profile.age} years old` : null, sex ?? null].filter(Boolean).join(", ");
   const week = [
     snapshot.avgSystolic7d !== undefined ? `average systolic ${snapshot.avgSystolic7d} mmHg` : null,
     snapshot.avgFasting7d !== undefined ? `average fasting sugar ${snapshot.avgFasting7d} mg/dL` : null,
     snapshot.avgPost7d !== undefined ? `average post-meal sugar ${snapshot.avgPost7d} mg/dL` : null,
   ].filter(Boolean);
-  return `${RULES}
+  return {
+    ok: true,
+    data: `${RULES}
 
 PATIENT${who ? ` (${who})` : ""}
 Latest recorded values, by panel:
-${summary || "Nothing has been recorded yet. Say so, and give general guidance only."}${week.length ? `\nLast 7 days at home: ${week.join(", ")}.` : ""}`;
+${summary || "Nothing has been recorded yet. Say so, and give general guidance only."}${week.length ? `\nLast 7 days at home: ${week.join(", ")}.` : ""}`,
+  };
+}
+
+/** Asks Groq about this user, and keeps the exchange in the ai_consultations collection when it succeeds. */
+async function consult<T>(caller: Caller, prompt: string, instructions: string, finish: (raw: Result<unknown>) => Result<T>): Promise<Result<T>> {
+  const system = await systemFor(caller);
+  if (!system.ok) return system;
+  const result = finish(await callGroq(system.data, instructions));
+  if (result.ok) await saveConsultation(caller.userId, prompt, result.data);
+  return result;
 }
 
 const text = (max: number) => z.string().trim().min(1).transform((s) => s.slice(0, max));
@@ -131,30 +152,34 @@ function shape<T>(raw: Result<unknown>, schema: z.ZodType<T>, what: string): Res
   return { ok: false, reason: "bad_output" };
 }
 
-export async function groqAnswer(supabase: SupabaseClient<Database>, userId: string, question: string): Promise<Result<KayaAnswer>> {
-  const raw = await callGroq(
-    await systemFor(supabase, userId),
+export function groqAnswer(caller: Caller, question: string): Promise<Result<KayaAnswer>> {
+  return consult(
+    caller,
+    question,
     `Question: ${question}\n\nReturn JSON: {"meaning": string (2-4 sentences on what this means for this patient, quoting their own values), "today": string[] (2-4 concrete steps for today, with Indian home-cooked meal swaps where food is relevant), "doctor": string (when to see the doctor)}`,
+    (raw) => shape(raw, answerSchema, "Answer"),
   );
-  return shape(raw, answerSchema, "Answer");
 }
 
-export async function groqExplain(supabase: SupabaseClient<Database>, userId: string, values: string): Promise<Result<LabExplanation>> {
-  const raw = await callGroq(
-    await systemFor(supabase, userId),
+export function groqExplain(caller: Caller, values: string): Promise<Result<LabExplanation>> {
+  return consult(
+    caller,
+    `Explain this report: ${values}`,
     `Explain this one report to the patient in plain language. Values on the report with their band: ${values}.\n\nReturn JSON: {"summary": string (2-3 sentences overall), "items": [{"label": string (metric name with value and unit), "text": string (1-2 plain sentences: what it means, the usual reference range, and one Indian home-food or daily-habit step)}]} with one item for each value that is not normal, and no items for normal values.`,
+    (raw) => shape(raw, explainSchema, "Report"),
   );
-  return shape(raw, explainSchema, "Report");
 }
 
-export async function groqMeals(supabase: SupabaseClient<Database>, userId: string): Promise<Result<MealSwap[]>> {
-  const raw = await callGroq(
-    await systemFor(supabase, userId),
+export function groqMeals(caller: Caller): Promise<Result<MealSwap[]>> {
+  return consult(
+    caller,
+    "Suggest Indian home-cooked meal swaps for my values",
     `Suggest 6 Indian home-cooked meal swaps chosen for this patient's out-of-range values across all panels (sugar, lipids, liver, kidney, blood count, thyroid, vitamins, blood pressure). Each swap changes one item on the thali.\n\nReturn JSON: {"swaps": [{"meal": "Breakfast" | "Lunch" | "Dinner" | "Chai time" | "Snack" | "Every meal", "from": string (the usual item), "to": string (the home-cooked replacement), "how": string (1-2 sentences on how to make it and why it helps), "reason": string (the patient's value it addresses, e.g. "LDL 137 mg/dL")}]}`,
+    (raw): Result<MealSwap[]> => {
+      const shaped = shape(raw, mealsSchema, "Meal");
+      if (!shaped.ok) return shaped;
+      const swaps = shaped.data.swaps.filter((s) => isIndianHomeFood(`${s.from} ${s.to} ${s.how}`)).slice(0, 6);
+      return swaps.length ? { ok: true, data: swaps } : { ok: false, reason: "bad_output" };
+    },
   );
-  const shaped = shape(raw, mealsSchema, "Meal");
-  if (!shaped.ok) return shaped;
-  const swaps = shaped.data.swaps.filter((s) => isIndianHomeFood(`${s.from} ${s.to} ${s.how}`)).slice(0, 6);
-  if (!swaps.length) return { ok: false, reason: "bad_output" };
-  return { ok: true, data: swaps };
 }

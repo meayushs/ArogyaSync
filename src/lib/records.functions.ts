@@ -1,0 +1,70 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { PANEL_NAMES, checkupSchema } from "./health/rows";
+import {
+  insertCheckups,
+  latestCheckup,
+  listCheckups,
+  loadProfile,
+  patchCheckup,
+  removeCheckup,
+} from "./records.server";
+
+// The MongoDB API. Every function needs a signed-in user and only ever touches that user's documents.
+// Each returns { ok: false, reason } when the database cannot be reached, so the page can say so.
+
+const id = z.object({ id: z.string().uuid() });
+const field = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/);
+const edits = z.record(field, z.number().finite().nullable());
+
+export const getProfile = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => loadProfile(context.userId, context.claims));
+
+export const getCheckups = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => listCheckups(context.userId));
+
+export const getLatestCheckup = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => latestCheckup(context.userId));
+
+export const saveCheckups = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ checkups: z.array(checkupSchema).min(1).max(200) }).parse(d))
+  .handler(({ data, context }) => insertCheckups(context.userId, data.checkups));
+
+export const editCheckup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    id
+      .extend({
+        panels: z
+          .object(
+            Object.fromEntries(PANEL_NAMES.map((p) => [p, edits.optional()])) as Record<
+              (typeof PANEL_NAMES)[number],
+              z.ZodOptional<typeof edits>
+            >,
+          )
+          .optional(),
+        recordedAt: z.string().datetime().optional(),
+        title: z.string().max(120).optional(),
+        note: z.string().max(200).optional(),
+      })
+      .refine(
+        (p) =>
+          p.panels !== undefined ||
+          p.recordedAt !== undefined ||
+          p.title !== undefined ||
+          p.note !== undefined,
+        "Nothing to change",
+      )
+      .parse(d),
+  )
+  .handler(({ data, context }) => patchCheckup(context.userId, data));
+
+export const deleteCheckup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => id.parse(d))
+  .handler(({ data, context }) => removeCheckup(context.userId, data.id));

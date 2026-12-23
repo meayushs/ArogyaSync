@@ -7,3 +7,6 @@
 - [x] KayaSaiyam AI live answers with full metrics, no stock replies
 - [x] Bug sweep
 - [ ] Sign up with a real email once to confirm accounts and live AI end to end (needs the owner's inbox)
+- [x] Report reader: blood pressure and heart rate only when present, Total / HDL ratio with or without spaces
+- [x] Records, profile and AI exchanges stored in MongoDB Atlas
+- [ ] Sign in once and confirm records load and save on the preview and on the published site (signed-in checks are not available to the agent on this project)
