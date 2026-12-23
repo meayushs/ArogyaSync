@@ -1,0 +1,184 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
+import { ReadingInspector } from "@/components/app/ReadingInspector";
+import { BandLegend, TrendChart, type TrendPoint } from "@/components/app/TrendChart";
+import { SquashToggle } from "@/components/craft/SquashToggle";
+import { fmtStamp } from "@/lib/health/format";
+import { isVitals, withinDays } from "@/lib/health/snapshot";
+import { useHealth } from "@/lib/health/store";
+import type { GlucoseType, Zone } from "@/lib/health/types";
+import { GLUCOSE_THRESHOLDS, ZONE_LABEL, glucoseZone, systolicZone } from "@/lib/health/zones";
+import { zoneText } from "@/components/app/ZoneBadge";
+
+export const Route = createFileRoute("/trends")({
+  validateSearch: (search: Record<string, unknown>): { range?: "30" } => (String(search["range"]) === "30" ? { range: "30" } : {}),
+  head: () => ({
+    meta: [
+      { title: "Vitals Trends — ArogyaSync" },
+      { name: "description", content: "See blood pressure and glucose over 7 or 30 days against WHO threshold bands, and inspect any single reading." },
+      { property: "og:title", content: "Vitals Trends — ArogyaSync" },
+      { property: "og:description", content: "Blood pressure and glucose trends against WHO threshold bands." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: TrendsPage,
+});
+
+function TrendsPage() {
+  const { ready, entries } = useHealth();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const days = search.range === "30" ? 30 : 7;
+  const [bpId, setBpId] = useState<string>();
+  const [gluId, setGluId] = useState<string>();
+  const [gluType, setGluType] = useState<GlucoseType>("fasting");
+
+  const vitals = useMemo(() => entries.filter(isVitals), [entries]);
+  const bpPoints = useMemo<TrendPoint[]>(
+    () =>
+      vitals.flatMap((v) =>
+        v.systolic !== undefined
+          ? [{
+              id: v.id,
+              t: new Date(v.at).getTime(),
+              value: v.systolic,
+              ...(v.diastolic !== undefined ? { secondary: v.diastolic } : {}),
+              label: `${v.systolic}/${v.diastolic ?? "–"} mmHg, ${fmtStamp(v.at)}, ${ZONE_LABEL[systolicZone(v.systolic)]}`,
+            }]
+          : [],
+      ),
+    [vitals],
+  );
+  const gluPoints = useMemo<TrendPoint[]>(
+    () =>
+      vitals.flatMap((v) =>
+        v.glucose !== undefined && (v.glucoseType ?? "fasting") === gluType
+          ? [{ id: v.id, t: new Date(v.at).getTime(), value: v.glucose, label: `${v.glucose} mg/dL, ${fmtStamp(v.at)}, ${ZONE_LABEL[glucoseZone(v.glucose, gluType)]}` }]
+          : [],
+      ),
+    [vitals, gluType],
+  );
+
+  if (!ready) return <PageSkeleton />;
+
+  const inRange = withinDays(vitals, days).filter(isVitals);
+  const sys = inRange.flatMap((v) => (v.systolic !== undefined ? [v.systolic] : []));
+  const count = (z: Zone) => sys.filter((s) => systolicZone(s) === z).length;
+  const stats: { label: string; value: string; unit: string; zone?: Zone }[] = [
+    { label: "Average systolic", value: sys.length ? String(Math.round(sys.reduce((a, b) => a + b, 0) / sys.length)) : "–", unit: "mmHg" },
+    { label: "Highest", value: sys.length ? String(Math.max(...sys)) : "–", unit: "mmHg" },
+    { label: "Normal readings", value: String(count("normal")), unit: `of ${sys.length}`, zone: "normal" },
+    { label: "Borderline", value: String(count("borderline")), unit: `of ${sys.length}`, zone: "borderline" },
+    { label: "Danger zone", value: String(count("danger")), unit: `of ${sys.length}`, zone: "danger" },
+  ];
+  const gt = GLUCOSE_THRESHOLDS[gluType];
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Spot risky trends early"
+        title="Vitals trends"
+        lead="Each point is one reading, coloured by the band it falls in. Click a point to see what was happening that day."
+        aside={
+          <SquashToggle
+            label="Time range"
+            value={days === 30 ? "30" : "7"}
+            onChange={(next) => void navigate({ to: ".", search: next === "30" ? { range: "30" } : {}, replace: true })}
+            options={[
+              { value: "7", label: "Mon–Sun" },
+              { value: "30", label: "30 days" },
+            ]}
+          />
+        }
+      />
+
+      <dl className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-5">
+        {stats.map((s) => (
+          <div key={s.label} className="bg-card px-4 py-4">
+            <dt className="text-xs text-muted-foreground">{s.label}</dt>
+            <dd className="mt-2 flex items-baseline gap-1.5">
+              <span className={`num text-2xl leading-none ${s.zone ? zoneText(s.zone) : ""}`}>{s.value}</span>
+              <span className="num text-[11px] text-muted-foreground">{s.unit}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <section className="surface p-5 sm:p-6" aria-labelledby="bp-chart-title">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="eyebrow">Blood pressure · last {days} days</div>
+            <h2 id="bp-chart-title" className="mt-1.5 font-serif text-3xl leading-tight">
+              Systolic against WHO bands
+            </h2>
+          </div>
+          <BandLegend
+            items={[
+              { zone: "normal", range: "< 125" },
+              { zone: "borderline", range: "125–140" },
+              { zone: "danger", range: "> 140" },
+            ]}
+          />
+        </div>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <div className="min-w-0">
+            <TrendChart points={bpPoints} thresholds={[125, 140]} zoneOf={systolicZone} days={days} floor={100} ceiling={160} selectedId={bpId} onSelect={setBpId} height={340} />
+            <p className="mt-3 text-xs text-muted-foreground">Dark line: systolic. Faint line: diastolic.</p>
+          </div>
+          <ReadingInspector entry={vitals.find((v) => v.id === bpId)} focus="bp" />
+        </div>
+      </section>
+
+      <section className="surface mt-6 p-5 sm:p-6" aria-labelledby="glu-chart-title">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="eyebrow">Blood glucose · last {days} days</div>
+            <h2 id="glu-chart-title" className="mt-1.5 font-serif text-3xl leading-tight">
+              {gluType === "fasting" ? "Fasting glucose" : "Glucose two hours after meals"}
+            </h2>
+          </div>
+          <SquashToggle
+            size="sm"
+            label="Glucose timing"
+            value={gluType}
+            onChange={(next) => {
+              setGluType(next);
+              setGluId(undefined);
+            }}
+            options={[
+              { value: "fasting", label: "Fasting" },
+              { value: "post", label: "Post-Meal" },
+            ]}
+          />
+        </div>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <div className="min-w-0">
+            <TrendChart
+              points={gluPoints}
+              thresholds={[gt.borderlineFrom, gt.dangerFrom]}
+              zoneOf={(v) => glucoseZone(v, gluType)}
+              days={days}
+              floor={gt.borderlineFrom - 20}
+              ceiling={gt.dangerFrom + 20}
+              selectedId={gluId}
+              onSelect={setGluId}
+              height={280}
+            />
+            <div className="mt-4">
+              <BandLegend
+                items={[
+                  { zone: "normal", range: `< ${gt.borderlineFrom} mg/dL` },
+                  { zone: "borderline", range: `${gt.borderlineFrom}–${gt.dangerFrom - 1} mg/dL` },
+                  { zone: "danger", range: `≥ ${gt.dangerFrom} mg/dL` },
+                ]}
+              />
+            </div>
+          </div>
+          <ReadingInspector entry={vitals.find((v) => v.id === gluId)} focus="glucose" />
+        </div>
+      </section>
+    </div>
+  );
+}

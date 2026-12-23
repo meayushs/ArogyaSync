@@ -1,0 +1,70 @@
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { spring } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+
+export interface OriginMenuItem {
+  label: string;
+  icon?: ReactNode;
+  onSelect: () => void;
+  checked?: boolean;
+  hint?: string;
+}
+
+/** Menu that grows out of the exact button that opened it. */
+export function OriginMenu({
+  trigger,
+  items,
+  align = "end",
+  label,
+}: {
+  trigger: ReactNode;
+  items: OriginMenuItem[];
+  align?: "start" | "center" | "end";
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selectable = items.some((i) => i.checked !== undefined);
+  return (
+    <Menu.Root open={open} onOpenChange={setOpen} modal={false}>
+      <Menu.Trigger asChild>{trigger}</Menu.Trigger>
+      <AnimatePresence>
+        {open && (
+          <Menu.Portal forceMount>
+            <Menu.Content forceMount asChild align={align} sideOffset={6} collisionPadding={12} aria-label={label}>
+              <motion.div
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                transition={spring}
+                style={{ transformOrigin: "var(--radix-dropdown-menu-content-transform-origin)" }}
+                className="z-50 min-w-48 rounded-xl border bg-popover p-1 text-popover-foreground shadow-pop outline-hidden"
+              >
+                {items.map((item) => (
+                  <Menu.Item
+                    key={item.label}
+                    onSelect={item.onSelect}
+                    className={cn(
+                      "flex cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-hidden data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
+                    )}
+                  >
+                    {selectable && (
+                      <span className="grid size-4 place-items-center">
+                        {item.checked && <Check size={14} strokeWidth={1.5} />}
+                      </span>
+                    )}
+                    {item.icon}
+                    <span className="flex-1">{item.label}</span>
+                    {item.hint && <span className="num text-xs text-muted-foreground">{item.hint}</span>}
+                  </Menu.Item>
+                ))}
+              </motion.div>
+            </Menu.Content>
+          </Menu.Portal>
+        )}
+      </AnimatePresence>
+    </Menu.Root>
+  );
+}

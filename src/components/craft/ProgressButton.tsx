@@ -1,0 +1,111 @@
+import { AnimatePresence, motion } from "framer-motion";
+import { Check } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { spring } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+
+type Phase = "idle" | "running" | "done";
+
+/** A button that narrows into a pill progress bar while it works, then settles on a green check. */
+export function ProgressButton({
+  label,
+  doneLabel,
+  icon,
+  onRun,
+  onError,
+  disabled,
+  className,
+}: {
+  label: string;
+  doneLabel: string;
+  icon?: ReactNode;
+  /** Report progress 0–100 through the callback; reject to fail. */
+  onRun: (setProgress: (pct: number) => void) => Promise<void>;
+  onError?: (error: unknown) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [pct, setPct] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+
+  const run = async () => {
+    if (phase !== "idle") return;
+    setPct(0);
+    setPhase("running");
+    try {
+      await onRun((value) => setPct(Math.max(0, Math.min(100, Math.round(value)))));
+      setPct(100);
+      setPhase("done");
+      timer.current = setTimeout(() => setPhase("idle"), 2600);
+    } catch (error) {
+      setPhase("idle");
+      onError?.(error);
+    }
+  };
+
+  const running = phase === "running";
+  return (
+    <div className={cn("flex h-11 items-center gap-3", className)}>
+      <motion.button
+        type="button"
+        onClick={run}
+        disabled={disabled || phase !== "idle"}
+        aria-busy={running}
+        initial={false}
+        animate={{ height: running ? 14 : 44, borderRadius: running ? 999 : 10 }}
+        transition={spring}
+        className={cn(
+          "relative min-w-0 flex-1 overflow-hidden text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          phase === "idle" && "bg-primary text-primary-foreground hover:bg-primary/92",
+          phase === "running" && "bg-secondary",
+          phase === "done" && "bg-zone-normal-tint text-zone-normal",
+          disabled && phase === "idle" && "cursor-not-allowed opacity-45",
+        )}
+      >
+        {running && (
+          <motion.span
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+            aria-label={label}
+            className="absolute inset-y-0 left-0 rounded-full bg-primary"
+            initial={{ width: "0%" }}
+            animate={{ width: `${pct}%` }}
+            transition={spring}
+          />
+        )}
+        <AnimatePresence mode="wait" initial={false}>
+          {phase === "idle" && (
+            <motion.span key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex items-center justify-center gap-2 px-4">
+              {icon}
+              <span className="truncate">{label}</span>
+            </motion.span>
+          )}
+          {phase === "done" && (
+            <motion.span key="done" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={spring} className="flex items-center justify-center gap-2 px-4">
+              <Check size={16} strokeWidth={1.5} />
+              <span className="truncate">{doneLabel}</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </motion.button>
+      <AnimatePresence initial={false}>
+        {running && (
+          <motion.span
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 40, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={spring}
+            className="num overflow-hidden text-right text-xs text-foreground"
+          >
+            {pct}%
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

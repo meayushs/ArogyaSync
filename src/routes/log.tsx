@@ -1,0 +1,92 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { AnimatePresence, motion } from "framer-motion";
+import { PenLine, ScanLine } from "lucide-react";
+import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
+import { HistoryLedger, type HistoryFilter } from "@/components/app/HistoryLedger";
+import { LabScanner } from "@/components/app/LabScanner";
+import { VitalsForm } from "@/components/app/VitalsForm";
+import { ic } from "@/components/app/styles";
+import { SquashToggle } from "@/components/craft/SquashToggle";
+import { useHealth } from "@/lib/health/store";
+
+type Mode = "manual" | "scan";
+const FILTERS: HistoryFilter[] = ["all", "vitals", "lab", "prescription"];
+
+export const Route = createFileRoute("/log")({
+  validateSearch: (search: Record<string, unknown>): { mode?: Mode; q?: string; type?: HistoryFilter } => {
+    const mode = search["mode"];
+    const q = search["q"];
+    const type = search["type"];
+    return {
+      ...(mode === "scan" ? { mode: "scan" as const } : {}),
+      ...(typeof q === "string" && q ? { q: q.slice(0, 80) } : {}),
+      ...(typeof type === "string" && type !== "all" && (FILTERS as string[]).includes(type) ? { type: type as HistoryFilter } : {}),
+    };
+  },
+  head: () => ({
+    meta: [
+      { title: "Scan & Log — ArogyaSync" },
+      { name: "description", content: "Log blood pressure, glucose and heart rate by hand, or scan a lab report and let ArogyaSync read the values for you." },
+      { property: "og:title", content: "Scan & Log — ArogyaSync" },
+      { property: "og:description", content: "Log vitals by hand or scan a lab report. Every record lands in one searchable history." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: LogPage,
+});
+
+function LogPage() {
+  const { ready } = useHealth();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const mode: Mode = search.mode ?? "manual";
+
+  if (!ready) return <PageSkeleton />;
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Scan, don't type"
+        title="Log today's readings"
+        lead="Enter a reading in a few seconds, or photograph a lab report and review the values it finds."
+        aside={
+          <SquashToggle
+            label="Logging mode"
+            value={mode}
+            onChange={(next) =>
+              void navigate({ to: ".", search: (prev) => ({ ...prev, mode: next === "scan" ? ("scan" as const) : undefined }), replace: true })
+            }
+            options={[
+              { value: "manual", label: "Manual", icon: <PenLine {...ic} /> },
+              { value: "scan", label: "OCR Scan", icon: <ScanLine {...ic} /> },
+            ]}
+          />
+        }
+      />
+
+      <section className="surface p-5 sm:p-7">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={mode} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }}>
+            {mode === "manual" ? (
+              <div className="mx-auto max-w-xl">
+                <VitalsForm />
+              </div>
+            ) : (
+              <LabScanner />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </section>
+
+      <div className="mt-10">
+        <HistoryLedger
+          query={search.q ?? ""}
+          filter={search.type ?? "all"}
+          onQuery={(q) => void navigate({ to: ".", search: (prev) => ({ ...prev, q: q || undefined }), replace: true })}
+          onFilter={(type) => void navigate({ to: ".", search: (prev) => ({ ...prev, type: type === "all" ? undefined : type }), replace: true })}
+        />
+      </div>
+    </div>
+  );
+}

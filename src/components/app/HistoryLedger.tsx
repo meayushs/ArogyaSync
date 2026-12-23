@@ -1,0 +1,221 @@
+import { AnimatePresence, motion } from "framer-motion";
+import { Activity, ChevronDown, Copy, Eye, EyeOff, FlaskConical, ListFilter, MoreHorizontal, Pill } from "lucide-react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { HoldToDelete } from "@/components/craft/HoldToDelete";
+import { OriginMenu } from "@/components/craft/OriginMenu";
+import { SearchExpand } from "@/components/craft/SearchExpand";
+import { entrySearchText, entrySummary, entryTitle, fmtDate, fmtTime } from "@/lib/health/format";
+import { useHealth } from "@/lib/health/store";
+import type { Entry, Zone } from "@/lib/health/types";
+import { METRICS, glucoseZone, systolicZone, worstZone } from "@/lib/health/zones";
+import { spring } from "@/lib/motion";
+import { ZoneBadge, zoneText } from "./ZoneBadge";
+import { btnQuiet, ic, iconBtn } from "./styles";
+
+export type HistoryFilter = "all" | "vitals" | "lab" | "prescription";
+const FILTERS: { value: HistoryFilter; label: string }[] = [
+  { value: "all", label: "All records" },
+  { value: "vitals", label: "Vitals" },
+  { value: "lab", label: "Lab reports" },
+  { value: "prescription", label: "Prescriptions" },
+];
+
+function entryZone(e: Entry): Zone | null {
+  const zones: Zone[] = [];
+  if (e.systolic !== undefined) zones.push(systolicZone(e.systolic));
+  if (e.kind === "vitals") {
+    if (e.glucose !== undefined) zones.push(glucoseZone(e.glucose, e.glucoseType ?? "fasting"));
+  } else {
+    for (const m of e.metrics) zones.push(METRICS[m.key].zone(m.value));
+  }
+  return zones.length ? worstZone(zones) : null;
+}
+
+const KIND_ICON = { vitals: Activity, lab: FlaskConical, prescription: Pill } as const;
+const PAGE = 12;
+
+export function HistoryLedger({
+  query,
+  filter,
+  onQuery,
+  onFilter,
+}: {
+  query: string;
+  filter: HistoryFilter;
+  onQuery: (q: string) => void;
+  onFilter: (f: HistoryFilter) => void;
+}) {
+  const { entries, removeEntry } = useHealth();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [limit, setLimit] = useState(PAGE);
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return entries.filter((e) => (filter === "all" || e.kind === filter) && (!q || entrySearchText(e).includes(q)));
+  }, [entries, query, filter]);
+  const counts = useMemo(() => {
+    const c: Record<HistoryFilter, number> = { all: entries.length, vitals: 0, lab: 0, prescription: 0 };
+    for (const e of entries) c[e.kind] += 1;
+    return c;
+  }, [entries]);
+  const active = FILTERS.find((f) => f.value === filter) ?? FILTERS[0];
+
+  return (
+    <section aria-labelledby="history-title" className="surface">
+      <header className="flex flex-wrap items-center gap-3 border-b px-4 py-4 sm:px-6">
+        <div className="mr-auto min-w-0">
+          <h2 id="history-title" className="font-serif text-2xl leading-none">
+            Unified history
+          </h2>
+          <p className="num mt-1.5 text-xs text-muted-foreground">
+            {rows.length} of {entries.length} records
+          </p>
+        </div>
+        <SearchExpand value={query} onChange={onQuery} label="Search history" placeholder="Search readings, notes, labs" width={232} />
+        <OriginMenu
+          label="Filter records"
+          trigger={
+            <button type="button" className={btnQuiet}>
+              <ListFilter {...ic} />
+              <span className="hidden sm:inline">{active?.label}</span>
+              <ChevronDown size={14} strokeWidth={1.5} className="text-muted-foreground" />
+            </button>
+          }
+          items={FILTERS.map((f) => ({
+            label: f.label,
+            checked: f.value === filter,
+            hint: String(counts[f.value]),
+            onSelect: () => onFilter(f.value),
+          }))}
+        />
+      </header>
+
+      {rows.length === 0 ? (
+        <div className="px-6 py-14 text-center text-sm text-muted-foreground">
+          {entries.length === 0 ? "No records yet. Log a reading or scan a report above." : "No records match this search."}
+        </div>
+      ) : (
+        <ul>
+          <AnimatePresence initial={false}>
+            {rows.slice(0, limit).map((e) => {
+              const Icon = KIND_ICON[e.kind];
+              const zone = entryZone(e);
+              const open = openId === e.id;
+              const title = entryTitle(e);
+              return (
+                <motion.li
+                  key={e.id}
+                  layout="position"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={spring}
+                  className="overflow-hidden border-b last:border-b-0"
+                >
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6">
+                    <span className="grid size-9 place-items-center rounded-full border bg-background text-muted-foreground">
+                      <Icon {...ic} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <span className={e.kind === "vitals" ? "num truncate text-sm font-medium" : "truncate text-sm font-medium"}>{title}</span>
+                        {zone && <ZoneBadge zone={zone} className="h-5 px-2 text-[11px]" />}
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                        <span className="num">
+                          {fmtDate(e.at)} · {fmtTime(e.at)}
+                        </span>
+                        {e.kind === "vitals" ? e.note && <span> · {e.note}</span> : <span> · {e.source}</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-0.5">
+                      <OriginMenu
+                        label={`Actions for ${title}`}
+                        trigger={
+                          <button type="button" aria-label={`Actions for ${title}`} className={iconBtn}>
+                            <MoreHorizontal {...ic} />
+                          </button>
+                        }
+                        items={[
+                          {
+                            label: open ? "Hide details" : "View details",
+                            icon: open ? <EyeOff {...ic} /> : <Eye {...ic} />,
+                            onSelect: () => setOpenId(open ? null : e.id),
+                          },
+                          {
+                            label: "Copy summary",
+                            icon: <Copy {...ic} />,
+                            onSelect: () => {
+                              void navigator.clipboard?.writeText(entrySummary(e)).then(
+                                () => toast("Summary copied"),
+                                () => toast.error("Copying is not available in this browser."),
+                              );
+                            },
+                          },
+                        ]}
+                      />
+                      <HoldToDelete
+                        label={title}
+                        onConfirm={() => {
+                          removeEntry(e.id);
+                          toast("Record deleted");
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <AnimatePresence initial={false}>
+                    {open && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring} className="overflow-hidden">
+                        <Details entry={e} />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
+        </ul>
+      )}
+
+      {rows.length > limit && (
+        <div className="border-t px-4 py-3 text-center sm:px-6">
+          <button type="button" className={btnQuiet} onClick={() => setLimit((l) => l + PAGE)}>
+            Show {Math.min(PAGE, rows.length - limit)} more
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Details({ entry }: { entry: Entry }) {
+  const cells: { label: string; value: string; zone?: Zone }[] = [];
+  if (entry.systolic !== undefined) {
+    cells.push({ label: "Blood pressure", value: `${entry.systolic}/${entry.diastolic ?? "–"} mmHg`, zone: systolicZone(entry.systolic) });
+  }
+  if (entry.kind === "vitals") {
+    if (entry.glucose !== undefined) {
+      const type = entry.glucoseType ?? "fasting";
+      cells.push({ label: type === "post" ? "Post-meal glucose" : "Fasting glucose", value: `${entry.glucose} mg/dL`, zone: glucoseZone(entry.glucose, type) });
+    }
+    if (entry.heartRate !== undefined) cells.push({ label: "Heart rate", value: `${entry.heartRate} bpm` });
+  } else {
+    for (const m of entry.metrics) {
+      cells.push({ label: METRICS[m.key].label, value: `${m.value} ${METRICS[m.key].unit}`, zone: METRICS[m.key].zone(m.value) });
+    }
+  }
+  return (
+    <div className="mx-4 mb-4 rounded-lg border bg-background px-4 py-3 sm:mx-6 sm:ml-[4.5rem]">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+        {cells.map((c) => (
+          <div key={c.label}>
+            <dt className="text-[11px] text-muted-foreground">{c.label}</dt>
+            <dd className={`num text-sm ${c.zone && c.zone !== "normal" ? zoneText(c.zone) : ""}`}>{c.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {entry.kind === "vitals" && entry.note && <p className="mt-3 border-t pt-3 text-sm text-muted-foreground">{entry.note}</p>}
+    </div>
+  );
+}
