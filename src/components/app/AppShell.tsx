@@ -27,7 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b bg-background/95">
+      <header className="sticky top-0 z-40 border-b bg-background">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-4 sm:px-6">
           <Link to="/" className="flex min-w-0 items-center gap-2.5 rounded-lg outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             <BrandMark />
@@ -92,7 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function TabRow({ current, group }: { current: string | undefined; group: string }) {
   return (
-    <div className="inline-flex gap-1 rounded-full">
+    <div className="inline-flex gap-0.5 rounded-full sm:gap-1">
       {TABS.map((tab) => {
         const active = tab.to === current;
         return (
@@ -101,7 +101,7 @@ function TabRow({ current, group }: { current: string | undefined; group: string
             to={tab.to}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
+              "relative whitespace-nowrap rounded-full px-2.5 py-2 text-[12.5px] sm:px-3.5 font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
               active ? "text-primary" : "text-muted-foreground hover:text-foreground",
             )}
           >

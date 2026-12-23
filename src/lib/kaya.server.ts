@@ -26,9 +26,10 @@ async function callGroq(user: string): Promise<unknown> {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
+        model: "openai/gpt-oss-120b",
         temperature: 0.3,
-        max_tokens: 700,
+        reasoning_effort: "low",
+        max_completion_tokens: 1500,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: SYSTEM },

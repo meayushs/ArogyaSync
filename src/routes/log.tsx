@@ -36,6 +36,18 @@ export const Route = createFileRoute("/log")({
   component: LogPage,
 });
 
+type LogSearch = { mode?: Mode; q?: string; type?: HistoryFilter };
+
+/** Next search state with empty values left out, so the URL stays clean. */
+function nextSearch(prev: LogSearch, patch: { mode?: Mode; q?: string; type?: HistoryFilter }): LogSearch {
+  const merged = { ...prev, ...patch };
+  return {
+    ...(merged.mode === "scan" ? { mode: "scan" as const } : {}),
+    ...(merged.q ? { q: merged.q } : {}),
+    ...(merged.type && merged.type !== "all" ? { type: merged.type } : {}),
+  };
+}
+
 function LogPage() {
   const { ready } = useHealth();
   const search = Route.useSearch();
@@ -55,7 +67,7 @@ function LogPage() {
             label="Logging mode"
             value={mode}
             onChange={(next) =>
-              void navigate({ to: ".", search: (prev) => ({ ...prev, mode: next === "scan" ? ("scan" as const) : undefined }), replace: true })
+              void navigate({ to: ".", search: (prev) => nextSearch(prev, { mode: next }), replace: true })
             }
             options={[
               { value: "manual", label: "Manual", icon: <PenLine {...ic} /> },
@@ -83,8 +95,8 @@ function LogPage() {
         <HistoryLedger
           query={search.q ?? ""}
           filter={search.type ?? "all"}
-          onQuery={(q) => void navigate({ to: ".", search: (prev) => ({ ...prev, q: q || undefined }), replace: true })}
-          onFilter={(type) => void navigate({ to: ".", search: (prev) => ({ ...prev, type: type === "all" ? undefined : type }), replace: true })}
+          onQuery={(q) => void navigate({ to: ".", search: (prev) => nextSearch(prev, { q }), replace: true })}
+          onFilter={(type) => void navigate({ to: ".", search: (prev) => nextSearch(prev, { type }), replace: true })}
         />
       </div>
     </div>

@@ -60,15 +60,6 @@ export function TrendChart({
   const yMin = Math.floor(Math.min(floor, ...values) / 10) * 10;
   const yMax = Math.ceil(Math.max(ceiling, ...values) / 10) * 10;
   const [t1, t2] = thresholds;
-  const bandLabel = (zone: Zone) => ({
-    value: ZONE_LABEL[zone].toUpperCase(),
-    position: "insideTopRight" as const,
-    fontSize: 10,
-    fontFamily: MONO,
-    letterSpacing: 1,
-    fill: ZONE_COLOR[zone],
-    offset: 8,
-  });
 
   if (!data.length) {
     return (
@@ -103,9 +94,9 @@ export function TrendChart({
             width={44}
             allowDataOverflow
           />
-          <ReferenceArea y1={yMin} y2={t1} fill={ZONE_TINT.normal} fillOpacity={1} stroke="none" label={bandLabel("normal")} />
-          <ReferenceArea y1={t1} y2={t2} fill={ZONE_TINT.borderline} fillOpacity={1} stroke="none" label={bandLabel("borderline")} />
-          <ReferenceArea y1={t2} y2={yMax} fill={ZONE_TINT.danger} fillOpacity={1} stroke="none" label={bandLabel("danger")} />
+          <ReferenceArea y1={yMin} y2={t1} fill={ZONE_TINT.normal} fillOpacity={1} stroke="none" />
+          <ReferenceArea y1={t1} y2={t2} fill={ZONE_TINT.borderline} fillOpacity={1} stroke="none" />
+          <ReferenceArea y1={t2} y2={yMax} fill={ZONE_TINT.danger} fillOpacity={1} stroke="none" />
           <ReferenceLine y={t1} stroke={ZONE_COLOR.borderline} strokeDasharray="5 5" strokeWidth={1} />
           <ReferenceLine y={t2} stroke={ZONE_COLOR.danger} strokeDasharray="5 5" strokeWidth={1} />
           <Line dataKey="secondary" type="monotone" stroke="var(--muted-foreground)" strokeOpacity={0.45} strokeWidth={1} dot={false} activeDot={false} isAnimationActive={false} connectNulls />

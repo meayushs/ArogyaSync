@@ -1,4 +1,5 @@
 import type { Snapshot } from "./snapshot";
+import { systolicZone } from "./zones";
 
 export type DietTarget = "glucose" | "bp" | "lipid";
 
@@ -37,6 +38,10 @@ export function tailorSwaps(snapshot: Snapshot, limit = 6): TailoredSwap[] {
   if (snapshot.bp) {
     weight.bp = score[snapshot.bp.zone];
     reasons.bp = `Latest BP ${snapshot.bp.systolic}/${snapshot.bp.diastolic ?? "–"} mmHg`;
+  }
+  if (snapshot.avgSystolic7d !== undefined && score[systolicZone(snapshot.avgSystolic7d)] > weight.bp) {
+    weight.bp = score[systolicZone(snapshot.avgSystolic7d)];
+    reasons.bp = `7-day average BP ${snapshot.avgSystolic7d} systolic`;
   }
   const g = snapshot.post && snapshot.post.zone !== "normal" ? snapshot.post : snapshot.fasting;
   if (g) {

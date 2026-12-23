@@ -107,7 +107,7 @@ function Overview() {
           )}
           <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,17rem)_auto] sm:items-center">
             <ExportPdfButton />
-            <Link to="/log" className={`${btnQuiet} h-11`}>
+            <Link to="/log" className={`${btnQuiet} h-11 sm:justify-self-start`}>
               Log a reading
               <ArrowRight {...ic} />
             </Link>
@@ -168,7 +168,7 @@ function Overview() {
           </h2>
           <p className="num mt-2 text-xs text-muted-foreground">BHMS · Senior Homeopathic Consultant</p>
           <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-            Eight years of clinical experience in diabetes, high blood pressure, cancer and autoimmune support. The thresholds, wording and diet guidance in ArogyaSync were reviewed against that practice.
+            Eight years of clinical experience in diabetes, high blood pressure, cancer and autoimmune support.
           </p>
         </article>
         <article className="surface p-6 sm:p-7">

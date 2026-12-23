@@ -36,7 +36,7 @@ export function Notebook() {
   const [busy, setBusy] = useState(false);
   const counter = useRef(1);
   const [notes, setNotes] = useState<NoteEntry[]>(() => {
-    const question = "Is my blood pressure improving this month?";
+    const question = "What do my blood pressure numbers mean?";
     return [{ id: 1, at: new Date().toISOString(), question, answer: fallbackAnswer("bp pressure", snapshot), live: false }];
   });
 

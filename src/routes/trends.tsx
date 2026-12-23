@@ -12,7 +12,7 @@ import { GLUCOSE_THRESHOLDS, ZONE_LABEL, glucoseZone, systolicZone } from "@/lib
 import { zoneText } from "@/components/app/ZoneBadge";
 
 export const Route = createFileRoute("/trends")({
-  validateSearch: (search: Record<string, unknown>): { range?: "30" } => (String(search["range"]) === "30" ? { range: "30" } : {}),
+  validateSearch: (search: Record<string, unknown>): { range?: "30d" } => (search["range"] === "30d" ? { range: "30d" } : {}),
   head: () => ({
     meta: [
       { title: "Vitals Trends — ArogyaSync" },
@@ -30,7 +30,7 @@ function TrendsPage() {
   const { ready, entries } = useHealth();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const days = search.range === "30" ? 30 : 7;
+  const days = search.range === "30d" ? 30 : 7;
   const [bpId, setBpId] = useState<string>();
   const [gluId, setGluId] = useState<string>();
   const [gluType, setGluType] = useState<GlucoseType>("fasting");
@@ -44,7 +44,6 @@ function TrendsPage() {
               id: v.id,
               t: new Date(v.at).getTime(),
               value: v.systolic,
-              ...(v.diastolic !== undefined ? { secondary: v.diastolic } : {}),
               label: `${v.systolic}/${v.diastolic ?? "–"} mmHg, ${fmtStamp(v.at)}, ${ZONE_LABEL[systolicZone(v.systolic)]}`,
             }]
           : [],
@@ -85,7 +84,7 @@ function TrendsPage() {
           <SquashToggle
             label="Time range"
             value={days === 30 ? "30" : "7"}
-            onChange={(next) => void navigate({ to: ".", search: next === "30" ? { range: "30" } : {}, replace: true })}
+            onChange={(next) => void navigate({ to: ".", search: next === "30" ? { range: "30d" as const } : {}, replace: true })}
             options={[
               { value: "7", label: "Mon–Sun" },
               { value: "30", label: "30 days" },
@@ -125,7 +124,6 @@ function TrendsPage() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <div className="min-w-0">
             <TrendChart points={bpPoints} thresholds={[125, 140]} zoneOf={systolicZone} days={days} floor={100} ceiling={160} selectedId={bpId} onSelect={setBpId} height={340} />
-            <p className="mt-3 text-xs text-muted-foreground">Dark line: systolic. Faint line: diastolic.</p>
           </div>
           <ReadingInspector entry={vitals.find((v) => v.id === bpId)} focus="bp" />
         </div>
