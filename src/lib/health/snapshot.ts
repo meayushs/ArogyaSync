@@ -58,7 +58,8 @@ export function buildSnapshot(entries: Entry[], now = Date.now(), sex?: Sex): Sn
   if (post?.glucose !== undefined) {
     snap.post = { value: post.glucose, at: post.at, zone: glucoseZone(post.glucose, "post") };
   }
-  const hr = vitals.find((v) => v.heartRate !== undefined);
+  // Heart rate can come from a home reading or from a lab report.
+  const hr = sortDesc(entries).find((v) => v.heartRate !== undefined);
   if (hr?.heartRate !== undefined) snap.heartRate = { value: hr.heartRate, at: hr.at, zone: heartRateZone(hr.heartRate) };
 
   // Newest first across every record, so the latest value of each metric wins.

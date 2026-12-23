@@ -196,6 +196,7 @@ function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
   if (entry.systolic !== undefined) {
     cells.push({ label: "Blood pressure", value: `${entry.systolic}/${entry.diastolic ?? "–"} mmHg`, zone: systolicZone(entry.systolic) });
   }
+  if (entry.kind !== "vitals" && entry.heartRate !== undefined) cells.push({ label: "Heart rate", value: `${entry.heartRate} bpm`, zone: heartRateZone(entry.heartRate) });
   if (entry.kind === "vitals") {
     if (entry.glucose !== undefined) {
       const type = entry.glucoseType ?? "fasting";

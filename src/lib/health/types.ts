@@ -82,6 +82,11 @@ export interface DocEntry {
   metrics: LabMetric[];
   systolic?: number;
   diastolic?: number;
+  heartRate?: number;
+  /** How the values arrived: typed in, or read from an uploaded PDF or photo. */
+  via?: "manual" | "pdf_ocr";
+  /** Name of the uploaded file, when there was one. */
+  fileName?: string;
 }
 
 export type Entry = VitalsEntry | DocEntry;

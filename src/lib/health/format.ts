@@ -39,6 +39,7 @@ export function entrySummary(e: Entry): string {
     return `${fmtDate(e.at)} ${fmtTime(e.at)} — ${bits.join(", ")}`;
   }
   const metrics = e.metrics.map((m) => `${METRICS[m.key].label} ${m.value} ${METRICS[m.key].unit}`);
+  if (e.heartRate !== undefined) metrics.unshift(`Heart rate ${e.heartRate} bpm`);
   if (e.systolic !== undefined) metrics.unshift(`BP ${e.systolic}/${e.diastolic ?? "–"} mmHg`);
   return `${fmtDate(e.at)} — ${e.title} (${e.source}): ${metrics.join(", ")}`;
 }

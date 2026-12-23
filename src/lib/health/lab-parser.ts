@@ -5,6 +5,7 @@ export interface ParsedLab {
   metrics: LabMetric[];
   systolic?: number;
   diastolic?: number;
+  heartRate?: number;
 }
 
 const NUMBER = "(\\d{1,6}(?:\\.\\d{1,3})?)";
@@ -31,10 +32,11 @@ const LABELS: Record<MetricKey, string> = {
   pp_glucose: "post[\\s-]*prandial\\s*(?:blood|plasma)?\\s*(?:sugar|glucose)?|(?:sugar|glucose)[\\s,(-]*(?:PP|post)|\\bPPBS\\b|\\bPP2BS\\b",
   total_cholesterol: "total\\s+cholesterol|cholesterol[\\s,(-]*total",
   ldl: "\\bLDL(?:\\s*cholesterol)?",
-  hdl: "(?<!non[\\s-])\\bHDL(?:\\s*cholesterol)?",
+  hdl: "(?<!non[\\s-])(?<![/:]\\s{0,3})\\bHDL(?:\\s*cholesterol)?",
   triglycerides: "triglycerides?",
   vldl: "\\bVLDL(?:\\s*cholesterol)?",
-  chol_hdl_ratio: "(?:total\\s+)?chol(?:esterol)?\\.?\\s*/\\s*HDL(?:\\s*(?:cholesterol|c))?(?:\\s*ratio)?|\\bTC\\s*/\\s*HDL(?:\\s*ratio)?",
+  // "Total / HDL Ratio", "Total/HDL Ratio", "Total Cholesterol / HDL", "Chol : HDL ratio", "TC/HDL".
+  chol_hdl_ratio: "(?:\\btotal(?:\\s+chol(?:esterol)?\\.?)?|\\bchol(?:esterol)?\\.?|\\bTC)\\s*[/:]\\s*HDL(?:[\\s-]*(?:cholesterol|c)\\b)?(?:\\s*ratio)?",
   sgpt: "\\bSGPT\\b|\\bALT\\b|alanine\\s+(?:amino)?trans(?:aminase|ferase)",
   sgot: "\\bSGOT\\b|\\bAST\\b|aspartate\\s+(?:amino)?trans(?:aminase|ferase)",
   alp: "alkaline\\s+phosphatase|\\bALP\\b",
@@ -103,7 +105,19 @@ export function parseLabText(raw: string): ParsedLab {
     diastolic >= 30 &&
     diastolic <= 160;
 
-  return bpValid ? { metrics, systolic, diastolic } : { metrics };
+  // Heart rate is read only when the report names it; a bare "HR" counts only with its bpm unit.
+  const hr =
+    /(?:heart\s*rate|pulse(?:\s*rate)?(?!\s*pressure))[^\d\n]{0,20}(\d{2,3})(?![\d.]|\s*\/\s*\d)/i.exec(text) ??
+    /\bH\.?R\.?(?![a-z])[^\d\n]{0,12}(\d{2,3})\s*(?:bpm|beats)/i.exec(text);
+  const heartRate = hr ? Number(hr[1]) : undefined;
+  const hrValid = heartRate !== undefined && heartRate >= 30 && heartRate <= 220;
+
+  // Blood pressure and heart rate are left out entirely when the report does not carry them.
+  return {
+    metrics,
+    ...(bpValid ? { systolic, diastolic } : {}),
+    ...(hrValid ? { heartRate } : {}),
+  };
 }
 
 export const SAMPLE_LAB_TEXT = `NIRAMAY DIAGNOSTICS

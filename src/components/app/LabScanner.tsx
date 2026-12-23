@@ -9,12 +9,15 @@ import { SAMPLE_LAB_TEXT, parseLabText, type ParsedLab } from "@/lib/health/lab-
 import { isReadableReport } from "@/lib/health/report-reader";
 import { newId, useHealth } from "@/lib/health/store";
 import type { DocEntry, LabMetric, MetricKey, Sex, Zone } from "@/lib/health/types";
-import { GROUPS, GROUP_METRICS, METRICS, systolicZone } from "@/lib/health/zones";
+import { GROUPS, GROUP_METRICS, METRICS, heartRateZone, systolicZone } from "@/lib/health/zones";
 import { cn } from "@/lib/utils";
 import { ZoneBadge, zoneText } from "./ZoneBadge";
 import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
 
-export type FieldKey = "systolic" | "diastolic" | MetricKey;
+const VITAL_FIELDS = ["systolic", "diastolic", "heartRate"] as const;
+type VitalField = (typeof VITAL_FIELDS)[number];
+export type FieldKey = VitalField | MetricKey;
+const isVitalField = (key: FieldKey): key is VitalField => (VITAL_FIELDS as readonly string[]).includes(key);
 type Source = { type: "sample" } | { type: "manual" } | { type: "file"; file: File; url: string | null };
 type Phase = "empty" | "loading" | "review";
 interface Row {
@@ -26,10 +29,11 @@ interface Row {
 const BP_FIELDS = {
   systolic: { label: "BP systolic", unit: "mmHg", range: "below 125", min: 60, max: 260, panel: "Core vitals" },
   diastolic: { label: "BP diastolic", unit: "mmHg", range: "recorded with systolic", min: 30, max: 160, panel: "Core vitals" },
+  heartRate: { label: "Heart rate", unit: "bpm", range: "60–100", min: 30, max: 220, panel: "Core vitals" },
 } as const;
 
 function fieldInfo(key: FieldKey, sex: Sex | undefined) {
-  if (key === "systolic" || key === "diastolic") return BP_FIELDS[key];
+  if (isVitalField(key)) return BP_FIELDS[key];
   const ref = METRICS[key];
   return { label: ref.label, unit: ref.unit, range: ref.targetFor(sex), min: ref.min, max: ref.max, panel: GROUPS.find((g) => g.key === ref.group)?.label ?? "" };
 }
@@ -43,6 +47,7 @@ export function reviewStatus(key: FieldKey, raw: string, sex?: Sex): Zone | "che
   if (key === "systolic") return systolicZone(n);
   // The app bands blood pressure on the systolic value only.
   if (key === "diastolic") return "plain";
+  if (key === "heartRate") return heartRateZone(n);
   return METRICS[key].zone(n, sex);
 }
 
@@ -104,6 +109,7 @@ export function LabScanner() {
     const next: Row[] = [];
     if (parsed.systolic !== undefined) next.push(row("systolic", String(parsed.systolic)));
     if (parsed.diastolic !== undefined) next.push(row("diastolic", String(parsed.diastolic)));
+    if (parsed.heartRate !== undefined) next.push(row("heartRate", String(parsed.heartRate)));
     for (const m of parsed.metrics) next.push(row(m.key, String(m.value)));
     setRows(next);
     setPhase("review");
@@ -151,9 +157,14 @@ export function LabScanner() {
       const found = rows.find((r) => r.key === key);
       return found ? Number(found.value) : undefined;
     };
-    const metrics: LabMetric[] = rows.flatMap((r) => (r.key === "systolic" || r.key === "diastolic" ? [] : [{ key: r.key, value: Number(r.value) }]));
+    const metrics: LabMetric[] = rows.flatMap((r) => (isVitalField(r.key) ? [] : [{ key: r.key, value: Number(r.value) }]));
     const systolic = value("systolic");
     const diastolic = value("diastolic");
+    const heartRate = value("heartRate");
+    if ((systolic === undefined) !== (diastolic === undefined)) {
+      toast.error("Blood pressure needs both systolic and diastolic. Add the missing one, or remove the other.");
+      return;
+    }
     addEntry({
       id: newId(),
       kind,
@@ -163,6 +174,9 @@ export function LabScanner() {
       metrics,
       ...(systolic !== undefined ? { systolic } : {}),
       ...(diastolic !== undefined ? { diastolic } : {}),
+      ...(heartRate !== undefined ? { heartRate } : {}),
+      via: source?.type === "manual" ? "manual" : "pdf_ocr",
+      ...(source?.type === "file" ? { fileName: source.file.name.slice(0, 160) } : {}),
     });
     toast("Saved to your profile", { description: `${rows.length} ${rows.length === 1 ? "value is" : "values are"} now in your history and overview.` });
     clear();
@@ -362,7 +376,7 @@ export function LabScanner() {
                   </SelectTrigger>
                   <SelectContent className="max-h-80">
                     {GROUPS.map((g) => {
-                      const keys: FieldKey[] = [...(g.key === "vitals" ? (["systolic", "diastolic"] as const) : []), ...GROUP_METRICS[g.key]].filter((k) => !used.has(k));
+                      const keys: FieldKey[] = [...(g.key === "vitals" ? VITAL_FIELDS : []), ...GROUP_METRICS[g.key]].filter((k) => !used.has(k));
                       if (!keys.length) return null;
                       return (
                         <SelectGroup key={g.key}>
