@@ -27,3 +27,5 @@
 - [ ] Owner to try the phone layout once on a real iPhone and Android phone (checked here in a simulated touch browser only)
 
 - [x] Subtle enter-only page and section reveals with reduced-motion support; navigation, scroll and form state checked with a stand-in session
+
+- [x] Opacity-only fades, stable scrollbar gutter, and supplied responsive header logo; checked at 320–1280px and with reduced motion using a stand-in session

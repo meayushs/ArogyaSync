@@ -214,9 +214,11 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
   }
 
   body {
+    scrollbar-gutter: stable;
     min-height: 100vh;
     background-color: var(--color-background);
     background-image: linear-gradient(to bottom, var(--canvas-top), var(--canvas-bottom));
@@ -230,6 +232,12 @@
   ::selection {
     background-color: var(--primary);
     color: var(--primary-foreground);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-content-reveal] {
+    opacity: 1 !important;
   }
 }
 

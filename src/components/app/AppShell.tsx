@@ -20,6 +20,7 @@ import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
 import { BrandMark } from "./BrandMark";
+import { BrandLogo } from "./BrandLogo";
 import { ic } from "./styles";
 
 const TABS = [
@@ -63,8 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             to="/"
             className="flex min-w-0 items-center gap-2.5 justify-self-start rounded-full outline-hidden max-md:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <BrandMark />
-            <span className="heading truncate text-lg leading-none">ArogyaSync</span>
+            <BrandLogo />
           </Link>
 
           <nav

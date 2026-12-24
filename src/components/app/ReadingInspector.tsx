@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { ContentReveal } from "@/components/craft/ContentReveal";
 import { fmtDate, fmtTime } from "@/lib/health/format";
 import { useGlucose } from "@/lib/health/store";
 import type { VitalsEntry } from "@/lib/health/types";
@@ -11,9 +11,8 @@ export function ReadingInspector({ entry, focus }: { entry: VitalsEntry | undefi
   return (
     <aside aria-live="polite" className="rounded-xl border bg-secondary p-5">
       <div className="eyebrow">Selected reading</div>
-      <AnimatePresence mode="wait" initial={false}>
         {entry ? (
-          <motion.div key={entry.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+          <ContentReveal key={entry.id}>
             <div className="mt-3 flex flex-wrap items-baseline gap-x-2">
               <span className="num text-4xl leading-none">
                 {focus === "bp" ? `${entry.systolic ?? "–"}/${entry.diastolic ?? "–"}` : entry.glucose !== undefined ? glu.show(entry.glucose) : "–"}
@@ -33,13 +32,14 @@ export function ReadingInspector({ entry, focus }: { entry: VitalsEntry | undefi
               {entry.heartRate !== undefined && <Row label="Heart rate" value={`${entry.heartRate} bpm`} mono />}
               <Row label="Meal or activity" value={entry.note ?? "No note added"} />
             </dl>
-          </motion.div>
+          </ContentReveal>
         ) : (
-          <motion.p key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          <ContentReveal key="none">
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             Click any point on the chart to see the exact reading, when it was taken and the note logged with it.
-          </motion.p>
+          </p>
+          </ContentReveal>
         )}
-      </AnimatePresence>
     </aside>
   );
 }

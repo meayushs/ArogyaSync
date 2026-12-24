@@ -2,7 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ContentReveal } from "@/components/craft/ContentReveal";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
-import { BrandMark } from "./BrandMark";
+import { BrandLogo } from "./BrandLogo";
 
 const FACTS: [string, string][] = [
   ["40", "checkup values tracked across seven panels, from lipids to thyroid"],
@@ -18,14 +18,10 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       <header>
         <div className="mx-auto flex h-18 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link
-            to="/auth"
+            to="/"
             className="flex items-center gap-2.5 rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11"
           >
-            <BrandMark />
-            <span>
-              <span className="heading block text-lg leading-none">ArogyaSync</span>
-              <span className="eyebrow mt-1 block text-[9.5px]">with KayaSaiyam AI</span>
-            </span>
+            <BrandLogo />
           </Link>
           <ThemeToggle />
         </div>
