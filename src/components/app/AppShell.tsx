@@ -50,17 +50,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
   const current = TABS.find((t) => shown === (t.to === "/" ? "/_authenticated/" : `/_authenticated${t.to}`))?.to;
 
-  // Phones have no hover, so the four main pages are fetched once the app is idle.
+  // Warm only the four main pages immediately; the first tap must not wait for idle time.
   useEffect(() => {
-    const warm = () => {
-      for (const tab of TABS) void router.preloadRoute({ to: tab.to }).catch(() => undefined);
-    };
-    if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(warm, { timeout: 1500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const timer = setTimeout(warm, 200);
-    return () => clearTimeout(timer);
+    for (const tab of TABS) void router.preloadRoute({ to: tab.to }).catch(() => undefined);
   }, [router]);
 
   return (
@@ -161,7 +153,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <ContentReveal page key={shown}>{children}</ContentReveal>
+        {current ? (
+          <div key={shown} data-content-reveal className="main-page-enter">{children}</div>
+        ) : (
+          <ContentReveal page key={shown}>{children}</ContentReveal>
+        )}
       </main>
 
       {/* Phones switch sections from a dock within reach of the thumb. layoutRoot keeps the sliding pill inside the dock while the page scrolls back to the top. */}

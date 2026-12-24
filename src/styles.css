@@ -363,6 +363,20 @@
   animation: shimmer-slide 1.4s linear infinite;
 }
 
+/* Main-tab fades run on the compositor, not a JavaScript animation on every frame. */
+.main-page-enter {
+  animation: main-page-enter 0.16s ease-out;
+}
+
+@keyframes main-page-enter {
+  from { opacity: 0.92; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-page-enter { animation: none; }
+}
+
 @utility ruled {
   background-image: repeating-linear-gradient(
     to bottom,
