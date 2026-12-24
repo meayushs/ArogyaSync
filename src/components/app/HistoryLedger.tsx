@@ -75,10 +75,10 @@ export function HistoryLedger({
     <section aria-labelledby="history-title" className="surface">
       <header className="flex flex-wrap items-center gap-3 border-b px-4 py-4 sm:px-6">
         <div className="mr-auto min-w-0">
-          <h2 id="history-title" className="heading text-2xl leading-none">
+          <h2 id="history-title" className="text-xl font-semibold leading-tight tracking-tight">
             Unified history
           </h2>
-          <p className="num mt-1.5 text-xs text-muted-foreground">
+          <p className="num mt-1 text-sm text-muted-foreground">
             {rows.length} of {entries.length} records
           </p>
         </div>

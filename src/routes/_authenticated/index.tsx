@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { PageSkeleton } from "@/components/app/AppShell";
 import { ExportPdfButton } from "@/components/app/ExportPdfButton";
 import { PanelCards, PanelTable } from "@/components/app/MetricPanels";
+import { SectionHeader } from "@/components/app/SectionHeader";
 import { ZoneBadge } from "@/components/app/ZoneBadge";
 import { btnInk, btnQuiet, ic } from "@/components/app/styles";
 import { LiquidHeart } from "@/components/craft/LiquidHeart";
@@ -73,7 +74,7 @@ function Overview() {
   const active = search.panel ?? "vitals";
 
   return (
-    <div className="grid gap-12 sm:gap-14">
+    <div className="space-y-8">
       <section className="mx-auto max-w-4xl pt-2 text-center sm:pt-6">
         <div className="eyebrow">{profile.name} · full-body overview</div>
         <h1 className="heading mt-4 text-4xl leading-[1.12] sm:text-[3rem] sm:font-medium">
@@ -129,24 +130,27 @@ function Overview() {
           <h2 className="heading text-center text-[clamp(2.5rem,8vw,7rem)] font-medium leading-[1.05] tracking-[-0.055em]">
             Full-body health
           </h2>
-          <div className="mx-auto mt-5 flex max-w-md items-center justify-center gap-4 sm:gap-5">
+          <div className="mt-6 flex items-center justify-center gap-3">
             <LiquidHeart
               zone={measured ? zone : "normal"}
               level={measured ? 0.2 + share * 0.66 : 0.12}
-              size={64}
             />
-            <div className="min-w-0">
-              <div className="num text-3xl leading-none sm:text-4xl">
+            <div className="flex h-11 min-w-0 items-center gap-2.5 rounded-full border bg-card pl-4 pr-2 shadow-card">
+              <span className="num text-lg font-semibold leading-none">
                 {measured ? `${Math.round(share * 100)}%` : "–"}
-              </div>
-              <p className="mt-2 max-w-60 text-xs leading-relaxed text-muted-foreground">
-                {measured
-                  ? "of your recorded values sit within their reference range"
-                  : "No values recorded yet"}
-              </p>
-              {measured > 0 && <ZoneBadge zone={zone} className="mt-3" />}
+              </span>
+              {measured > 0 ? (
+                <ZoneBadge zone={zone} />
+              ) : (
+                <span className="pr-2 text-xs text-muted-foreground">No values yet</span>
+              )}
             </div>
           </div>
+          <p className="mx-auto mt-3 max-w-xs text-center text-xs leading-relaxed text-muted-foreground">
+            {measured
+              ? "of your recorded values sit within their reference range"
+              : "Your balance appears here once a value is recorded"}
+          </p>
 
           <dl className="mt-8 grid grid-cols-2 gap-3 sm:mt-7 sm:grid-cols-[150px_150px_minmax(0,1fr)] lg:items-start lg:gap-4">
             <div className="rounded-2xl border bg-card p-4 shadow-pop lg:-rotate-2">
@@ -210,37 +214,39 @@ function Overview() {
       </section>
 
       <section aria-labelledby="panel-cards-title">
-        <div className="eyebrow text-center">Seven panels · latest values</div>
-        <h2
+        <SectionHeader
           id="panel-cards-title"
-          className="mb-7 mt-2 heading text-center text-3xl font-medium leading-tight sm:text-4xl"
-        >
-          Your checkup, panel by panel
-        </h2>
+          title="Your checkup, panel by panel"
+          subtitle="Seven panels with their latest values"
+          className="mb-5"
+          actions={
+            <Link to="/log" className={btnQuiet}>
+              Add a record
+            </Link>
+          }
+        />
         <PanelCards panels={panels} active={active} />
       </section>
 
       <PanelTable panels={panels} active={active} />
 
-      <section aria-labelledby="validation-title" className="grid gap-4 lg:grid-cols-2">
-        <article className="surface p-6 sm:p-7">
-          <div className="eyebrow">Clinical validation</div>
-          <h2 id="validation-title" className="mt-2 heading text-3xl leading-tight">
-            Certified by Dr. Prateek Jain
-          </h2>
-          <p className="num mt-2 text-xs text-muted-foreground">
-            BHMS · Senior Homeopathic Consultant
-          </p>
+      <section aria-labelledby="validation-title" className="grid gap-5 lg:grid-cols-2">
+        <article className="surface p-5 sm:p-6">
+          <SectionHeader
+            id="validation-title"
+            title="Certified by Dr. Prateek Jain"
+            subtitle="Clinical validation · BHMS, Senior Homeopathic Consultant"
+          />
           <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
             Eight years of clinical experience in diabetes, high blood pressure, cancer and
             autoimmune support.
           </p>
         </article>
-        <article className="surface p-6 sm:p-7">
-          <div className="eyebrow">Benchmarks</div>
-          <h2 className="mt-2 heading text-3xl leading-tight">
-            Aligned with World Health Organization guidelines
-          </h2>
+        <article className="surface p-5 sm:p-6">
+          <SectionHeader
+            title="Aligned with World Health Organization guidelines"
+            subtitle="The systolic bands every blood pressure reading is placed in"
+          />
           <dl className="mt-5 grid gap-px overflow-hidden rounded-lg border bg-border text-sm">
             {(
               [
@@ -261,10 +267,11 @@ function Overview() {
       </section>
 
       <section aria-labelledby="roadmap-title">
-        <div className="eyebrow">Roadmap</div>
-        <h2 id="roadmap-title" className="mt-1.5 heading text-3xl leading-tight">
-          In development
-        </h2>
+        <SectionHeader
+          id="roadmap-title"
+          title="In development"
+          subtitle="What the team is building next"
+        />
         <ul className="mt-5 grid gap-4 sm:grid-cols-2">
           <li className="surface flex gap-4 p-5">
             <span className="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-primary text-primary">

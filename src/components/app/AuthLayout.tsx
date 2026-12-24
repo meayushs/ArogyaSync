@@ -14,7 +14,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header>
-        <div className="mx-auto flex h-18 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-18 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link
             to="/auth"
             className="flex items-center gap-2.5 rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -28,7 +28,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <ThemeToggle />
         </div>
       </header>
-      <main className="mx-auto grid w-full max-w-6xl flex-1 items-start gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-16 lg:py-20">
+      <main className="mx-auto grid w-full max-w-7xl flex-1 items-start gap-10 px-4 py-10 sm:px-6 lg:px-8 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-16 lg:py-20">
         <div className="min-w-0">
           <div className="eyebrow">Full-body health record</div>
           <p className="mt-4 heading max-w-xl text-4xl leading-[1.08] sm:text-[3.5rem]">
@@ -54,7 +54,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           {children}
         </div>
       </main>
-      <footer className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+      <footer className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <p className="border-t border-foreground/10 py-6 text-xs leading-relaxed text-muted-foreground">
           Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports
           conversations with your doctor and does not diagnose.

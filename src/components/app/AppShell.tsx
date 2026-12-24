@@ -22,10 +22,10 @@ import { BrandMark } from "./BrandMark";
 import { ic } from "./styles";
 
 const TABS = [
-  { to: "/", label: "Overview", icon: LayoutGrid },
-  { to: "/log", label: "Scan & Log", icon: ScanLine },
-  { to: "/trends", label: "Vitals Trends", icon: LineChart },
-  { to: "/kaya", label: "KayaSaiyam AI", icon: NotebookPen },
+  { to: "/", label: "Overview", short: "Overview", icon: LayoutGrid },
+  { to: "/log", label: "Scan & Log", short: "Scan", icon: ScanLine },
+  { to: "/trends", label: "Vitals Trends", short: "Trends", icon: LineChart },
+  { to: "/kaya", label: "KayaSaiyam AI", short: "Kaya AI", icon: NotebookPen },
 ] as const;
 
 const menuItem =
@@ -56,25 +56,48 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      {/* Painted in the canvas colour so the bar reads as transparent while pages scroll beneath it. */}
-      <header className="sticky top-0 z-40 bg-canvas-top">
-        <div className="mx-auto flex h-20 w-full max-w-6xl items-center gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+      <header className="sticky top-0 z-40 bg-canvas-top/85 backdrop-blur-md">
+        <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
           <Link
             to="/"
-            className="flex min-w-0 items-center gap-2.5 rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-w-0 items-center gap-2.5 justify-self-start rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark />
-            <span className="min-w-0">
-              <span className="heading block text-lg leading-none">ArogyaSync</span>
-              <span className="eyebrow mt-1 block truncate text-[9.5px]">with KayaSaiyam AI</span>
-            </span>
+            <span className="heading truncate text-lg leading-none">ArogyaSync</span>
           </Link>
 
-          <nav aria-label="Main" className="mx-auto hidden md:block">
-            <TabRow current={current} group="desktop" />
+          <nav
+            aria-label="Main"
+            className="hidden rounded-full border bg-card/90 p-1 shadow-card backdrop-blur-md md:block"
+          >
+            <div className="flex items-center">
+              {TABS.map((tab) => {
+                const active = tab.to === current;
+                return (
+                  <Link
+                    key={tab.to}
+                    to={tab.to}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                      active ? "text-ink-foreground dark:text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="tab-pill-desktop"
+                        transition={spring}
+                        className="absolute inset-0 rounded-full bg-ink dark:bg-primary"
+                      />
+                    )}
+                    <span className="relative">{tab.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
           </nav>
 
-          <div className="ml-auto flex items-center gap-2 md:ml-0 lg:justify-self-end">
+          <div className="flex items-center gap-2.5 justify-self-end">
             <ThemeToggle />
             <HoverPopover
               label="Account"
@@ -127,15 +150,46 @@ export function AppShell({ children }: { children: ReactNode }) {
             </HoverPopover>
           </div>
         </div>
-        <nav aria-label="Main" className="overflow-x-auto px-3 pb-2 md:hidden">
-          <TabRow current={current} group="mobile" />
-        </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">{children}</main>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">{children}</main>
 
-      <footer className="mt-6">
-        <div className="mx-auto grid w-full max-w-6xl gap-10 border-t border-foreground/10 px-4 py-10 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:gap-0 lg:py-12">
+      {/* Phones switch sections from a dock within reach of the thumb. */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-4 bottom-4 z-40 rounded-full border bg-card/90 p-1 shadow-pop backdrop-blur-md md:hidden"
+      >
+        <div className="grid grid-cols-4">
+          {TABS.map((tab) => {
+            const active = tab.to === current;
+            return (
+              <Link
+                key={tab.to}
+                to={tab.to}
+                aria-label={tab.label}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative flex min-w-0 flex-col items-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  active ? "text-ink-foreground dark:text-primary-foreground" : "text-muted-foreground",
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="tab-pill-mobile"
+                    transition={spring}
+                    className="absolute inset-0 rounded-full bg-ink dark:bg-primary"
+                  />
+                )}
+                <tab.icon {...ic} className="relative" />
+                <span className="relative max-w-full truncate">{tab.short}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      <footer className="mt-6 pb-24 md:pb-0">
+        <div className="mx-auto grid w-full max-w-7xl gap-10 border-t border-foreground/10 px-4 py-10 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8 lg:gap-0 lg:py-12">
           <div>
             <div className="flex items-center gap-2.5">
               <BrandMark />
@@ -181,42 +235,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </p>
           </div>
         </div>
-        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="border-t border-foreground/10 py-5 text-xs text-muted-foreground">
             ArogyaSync with KayaSaiyam AI · a ByteForce project
           </p>
         </div>
       </footer>
-    </div>
-  );
-}
-
-function TabRow({ current, group }: { current: string | undefined; group: string }) {
-  return (
-    <div className="inline-flex gap-0.5 rounded-full sm:gap-1">
-      {TABS.map((tab) => {
-        const active = tab.to === current;
-        return (
-          <Link
-            key={tab.to}
-            to={tab.to}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative whitespace-nowrap rounded-full px-3 py-2 text-xs font-medium tracking-wide outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:px-4 sm:text-[13px]",
-              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {active && (
-              <motion.span
-                layoutId={`tab-pill-${group}`}
-                transition={spring}
-                className="absolute inset-0 rounded-full bg-card shadow-card"
-              />
-            )}
-            <span className="relative">{tab.label}</span>
-          </Link>
-        );
-      })}
     </div>
   );
 }
@@ -246,7 +270,7 @@ export function PageHeader({
 
 export function PageSkeleton() {
   return (
-    <div aria-busy className="space-y-6">
+    <div aria-busy className="space-y-8">
       <div className="shimmer h-4 w-32" />
       <div className="shimmer h-12 w-full max-w-md" />
       <div className="shimmer h-56 w-full rounded-[28px]" />

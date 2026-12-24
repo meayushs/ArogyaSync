@@ -22,6 +22,7 @@ import type { MetricGroup } from "@/lib/health/types";
 import { GROUPS } from "@/lib/health/zones";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { SectionHeader } from "./SectionHeader";
 import { ZoneBadge, zoneText } from "./ZoneBadge";
 
 const PANEL_ICON: Record<MetricGroup, LucideIcon> = {
@@ -54,10 +55,11 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                 aria-label={`${p.label}, open panel`}
                 onClick={() => setOpenGroup(p.group)}
                 className={cn(
-                  "surface flex h-full flex-col p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring",
+                  "surface flex h-full flex-col justify-between gap-4 p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring",
                   active === p.group && "border-primary/60",
                 )}
               >
+                <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-primary/60 bg-secondary text-primary">
                     <Icon size={15} strokeWidth={1.5} />
@@ -69,7 +71,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                     className={p.zone ? zoneText(p.zone) : "text-muted-foreground/50"}
                   />
                 </div>
-                <h3 className="mt-3 text-[15px] font-semibold tracking-tight">{p.label}</h3>
+                <h3 className="mt-3 truncate text-base font-semibold tracking-tight">{p.label}</h3>
                 <div className="mt-2">
                   {p.zone ? (
                     <ZoneBadge zone={p.zone} className="h-5 px-2 text-[11px]" />
@@ -77,17 +79,17 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                     <span className="text-[11px] text-muted-foreground">Not recorded</span>
                   )}
                 </div>
-                <dl className="mt-3 grid gap-2">
+                <dl className="mt-4 grid gap-2.5">
                   {shown.map((r) => (
                     <div
                       key={r.id}
                       className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3"
                     >
-                      <dt className="truncate text-[13px] text-muted-foreground">{r.label}</dt>
+                      <dt className="truncate text-sm text-muted-foreground">{r.label}</dt>
                       <dd className="flex items-baseline gap-1.5">
                         <span
                           className={cn(
-                            "num text-sm",
+                            "num whitespace-nowrap text-base font-semibold leading-none",
                             r.zone && r.zone !== "normal"
                               ? zoneText(r.zone)
                               : r.value
@@ -108,7 +110,8 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                     </div>
                   ))}
                 </dl>
-                <div className="mt-auto pt-4 text-[11px] text-muted-foreground">
+                </div>
+                <div className="text-xs text-muted-foreground">
                   <div className="grid gap-2.5 border-t pt-3">
                     <TickedBar
                       label={`${p.label}: values in range`}
@@ -116,7 +119,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                       tone={p.zone ?? "primary"}
                       className="h-3"
                     />
-                    <span className="num">
+                    <span className="num truncate">
                       {p.measured
                         ? `${p.inRange} of ${p.measured} in range · ${p.at ? fmtDate(p.at) : ""}`
                         : `${p.rows.length} values to record`}
@@ -196,10 +199,11 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
       className="surface scroll-mt-28 overflow-hidden"
     >
       <header className="border-b px-4 pt-5 sm:px-6">
-        <div className="eyebrow">Reference ranges · WHO and standard clinical</div>
-        <h2 id="panels-title" className="mt-1.5 heading text-3xl leading-tight">
-          {panel.label}
-        </h2>
+        <SectionHeader
+          id="panels-title"
+          title={panel.label}
+          subtitle="Every value against its WHO or standard clinical reference range"
+        />
         <nav aria-label="Checkup panels" className="-mx-1 mt-4 overflow-x-auto pb-3">
           <div className="inline-flex gap-1 px-1 py-1">
             {GROUPS.map((g) => {

@@ -8,6 +8,7 @@ import { snapshotSummary } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
 import { suggestMeals } from "@/lib/kaya.functions";
 import { btnQuiet, ic } from "./styles";
+import { SectionHeader } from "./SectionHeader";
 
 /** Home-kitchen swaps written by KayaSaiyam AI from the latest values across every panel. */
 export function MealSwaps() {
@@ -26,13 +27,11 @@ export function MealSwaps() {
 
   return (
     <section aria-labelledby="diet-title">
-      <div className="eyebrow">Indian home diet engine</div>
-      <h2 id="diet-title" className="mt-1.5 heading text-3xl leading-tight">
-        Swaps from your own kitchen
-      </h2>
-      <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
-        Chosen by KayaSaiyam AI from your latest values. Each one changes a single item on the thali, so the rest of the family meal stays the same.
-      </p>
+      <SectionHeader
+        id="diet-title"
+        title="Swaps from your own kitchen"
+        subtitle="Indian home food, chosen by KayaSaiyam AI from your latest values, one thali item at a time"
+      />
 
       {record.length === 0 && <p className="surface mt-6 p-5 text-sm text-muted-foreground">Record a reading or save a lab report first. Meal swaps are chosen from your own values.</p>}
 

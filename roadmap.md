@@ -17,6 +17,7 @@
 - [x] Health profile page saved to MongoDB and sent to KayaSaiyam AI
 - [x] Settings page: theme, units, AI style, password, data export, clear AI history, delete account
 - [ ] Owner to confirm with a real account: change password, and delete a throwaway account end to end (signed-in checks are not available to the agent on this project)
+- [x] Heart balance gauge, single sticky top bar with pill nav, phone bottom dock, wider container and section headers
 - [x] Restore email verification link, inbox state and 60-second resend cooldown
 - [x] Sync MongoDB profile on confirmed sign-in through the existing signed-in server function
 - [ ] Owner to restore ConfirmationURL in the Supabase Confirm signup email if changed to Token, and verify with a real inbox

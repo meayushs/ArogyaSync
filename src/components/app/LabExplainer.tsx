@@ -11,6 +11,7 @@ import { METRICS, systolicZone } from "@/lib/health/zones";
 import { explainLab } from "@/lib/kaya.functions";
 import { ZoneBadge } from "./ZoneBadge";
 import { btnPrimary, btnQuiet } from "./styles";
+import { SectionHeader } from "./SectionHeader";
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -26,9 +27,11 @@ export function LabExplainer() {
 
   if (!doc) {
     return (
-      <section className="surface p-6">
-        <div className="eyebrow">Lab report explainer</div>
-        <p className="mt-3 text-sm text-muted-foreground">Scan or save a lab report first. Its values will be explained here.</p>
+      <section className="surface p-5 sm:p-6">
+        <SectionHeader
+          title="Your report, in plain words"
+          subtitle="Scan or save a lab report first. Its values will be explained here."
+        />
       </section>
     );
   }
@@ -56,10 +59,11 @@ export function LabExplainer() {
 
   return (
     <section aria-labelledby="explainer-title" className="surface p-5 sm:p-6">
-      <div className="eyebrow">Lab report explainer</div>
-      <h2 id="explainer-title" className="mt-1.5 heading text-3xl leading-tight">
-        Your report, in plain words
-      </h2>
+      <SectionHeader
+        id="explainer-title"
+        title="Your report, in plain words"
+        subtitle="Lab report explainer"
+      />
 
       <div className="mt-5 grid gap-3">
         <OriginMenu

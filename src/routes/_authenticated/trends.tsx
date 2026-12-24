@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
+import { SectionHeader } from "@/components/app/SectionHeader";
 import { ReadingInspector } from "@/components/app/ReadingInspector";
 import { BandLegend, TrendChart, type TrendPoint } from "@/components/app/TrendChart";
 import { TactileRadio } from "@/components/craft/TactileRadio";
@@ -118,7 +119,7 @@ function TrendsPage() {
         }
       />
 
-      <dl className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-5">
+      <dl className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-5">
         {stats.map((s) => (
           <div key={s.label} className="bg-card px-4 py-4">
             <dt className="text-xs text-muted-foreground">{s.label}</dt>
@@ -131,13 +132,12 @@ function TrendsPage() {
       </dl>
 
       <section className="surface p-5 sm:p-6" aria-labelledby="bp-chart-title">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <div className="eyebrow">Blood pressure · last {days} days</div>
-            <h2 id="bp-chart-title" className="mt-1.5 heading text-3xl leading-tight">
-              Systolic against WHO bands
-            </h2>
-          </div>
+        <SectionHeader
+          id="bp-chart-title"
+          className="mb-5"
+          title="Systolic against WHO bands"
+          subtitle={`Blood pressure over the last ${days} days`}
+          actions={
           <BandLegend
             items={[
               { zone: "normal", range: "< 125" },
@@ -145,7 +145,8 @@ function TrendsPage() {
               { zone: "danger", range: "> 140" },
             ]}
           />
-        </div>
+          }
+        />
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <div className="min-w-0">
             <TrendChart points={bpPoints} thresholds={[125, 140]} zoneOf={systolicZone} days={days} floor={100} ceiling={160} selectedId={bpId} onSelect={setBpId} height={340} />
@@ -154,14 +155,13 @@ function TrendsPage() {
         </div>
       </section>
 
-      <section className="surface mt-6 p-5 sm:p-6" aria-labelledby="glu-chart-title">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <div className="eyebrow">Blood glucose · last {days} days</div>
-            <h2 id="glu-chart-title" className="mt-1.5 heading text-3xl leading-tight">
-              {gluType === "fasting" ? "Fasting glucose" : "Glucose two hours after meals"}
-            </h2>
-          </div>
+      <section className="surface mt-8 p-5 sm:p-6" aria-labelledby="glu-chart-title">
+        <SectionHeader
+          id="glu-chart-title"
+          className="mb-5"
+          title={gluType === "fasting" ? "Fasting glucose" : "Glucose two hours after meals"}
+          subtitle={`Blood glucose over the last ${days} days`}
+          actions={
           <TactileRadio
             label="Glucose timing"
             value={gluType}
@@ -174,7 +174,8 @@ function TrendsPage() {
               { value: "post", label: "Post-Meal" },
             ]}
           />
-        </div>
+          }
+        />
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <div className="min-w-0">
             <TrendChart

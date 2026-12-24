@@ -91,7 +91,7 @@ function LogPage() {
         </AnimatePresence>
       </section>
 
-      <div className="mt-10">
+      <div className="mt-8">
         <HistoryLedger
           query={search.q ?? ""}
           filter={search.type ?? "all"}

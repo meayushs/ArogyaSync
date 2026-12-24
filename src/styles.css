@@ -352,11 +352,11 @@
 }
 
 .wave-front {
-  animation: wave-left 3.4s linear infinite;
+  animation: wave-left 7s linear infinite;
 }
 
 .wave-back {
-  animation: wave-right 5.2s linear infinite;
+  animation: wave-right 11s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

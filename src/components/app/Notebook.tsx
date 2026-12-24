@@ -8,6 +8,7 @@ import { FAILURE_TEXT, failureFrom, type KayaAnswer, type KayaFailure } from "@/
 import { askKaya } from "@/lib/kaya.functions";
 import { spring } from "@/lib/motion";
 import { btnPrimary, btnQuiet, ic } from "./styles";
+import { SectionHeader } from "./SectionHeader";
 
 interface NoteEntry {
   id: number;
@@ -59,11 +60,12 @@ export function Notebook() {
 
   return (
     <section aria-labelledby="notebook-title" className="surface overflow-hidden">
-      <header className="border-b px-5 py-5 sm:px-7">
-        <div className="eyebrow">Consultation notebook</div>
-        <h2 id="notebook-title" className="mt-1.5 heading text-3xl leading-tight">
-          Ask about your day-to-day care
-        </h2>
+      <header className="border-b px-5 py-5 sm:px-6">
+        <SectionHeader
+          id="notebook-title"
+          title="Ask about your day-to-day care"
+          subtitle="Consultation notebook, answered from your own record"
+        />
         <form
           className="mt-5"
           onSubmit={(e) => {
