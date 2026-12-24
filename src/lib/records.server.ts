@@ -195,7 +195,7 @@ export async function saveConsultation(userId: string, prompt: string, response:
         .insertOne({
           userId,
           prompt: prompt.slice(0, 4000),
-          response: JSON.stringify(response).slice(0, 12000),
+          response: (typeof response === "string" ? response : JSON.stringify(response)).slice(0, 12000),
           createdAt: new Date(),
         }),
     );

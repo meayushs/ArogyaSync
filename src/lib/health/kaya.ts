@@ -1,7 +1,19 @@
-export interface KayaAnswer {
-  meaning: string;
-  today: string[];
-  doctor: string;
+/** One earlier message of a KayaSaiyam AI conversation. */
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/** How many earlier messages travel with each new one, so follow-up questions keep their context. */
+export const HISTORY_LIMIT = 12;
+export const TURN_MAX = 4000;
+
+/** The most recent messages of a conversation, oldest first, ready to send with the next question. */
+export function recentTurns(turns: ChatTurn[], limit = HISTORY_LIMIT): ChatTurn[] {
+  return turns
+    .filter((t) => t.content.trim().length > 0)
+    .slice(-limit)
+    .map((t) => ({ role: t.role, content: t.content.slice(0, TURN_MAX) }));
 }
 
 export interface LabExplanation {
@@ -38,7 +50,12 @@ export function isIndianHomeFood(text: string) {
   return !NOT_HOME_FOOD.test(text);
 }
 
-/** Reason for a request that threw before the server could answer. */
-export function failureFrom(error: unknown): KayaFailure {
-  return error instanceof Error && /unauthori[sz]ed/i.test(error.message) ? "signed_out" : "upstream";
+/** A request that threw before the server could answer, in the same shape as a server failure. */
+export function thrownFailure(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  return {
+    ok: false,
+    reason: (/unauthori[sz]ed/i.test(message) ? "signed_out" : "upstream") as KayaFailure,
+    detail: message ? message.slice(0, 300) : null,
+  } as const;
 }

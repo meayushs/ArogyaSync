@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isIndianHomeFood, type KayaAnswer, type KayaFailure, type LabExplanation, type MealSwap } from "./health/kaya";
+import { isIndianHomeFood, recentTurns, TURN_MAX, type ChatTurn, type KayaFailure, type LabExplanation, type MealSwap } from "./health/kaya";
 import { profileContext } from "./health/profile";
 import { entryFromCheckup } from "./health/rows";
 import { buildSnapshot, snapshotSummary } from "./health/snapshot";
@@ -13,89 +13,118 @@ export interface Caller {
   claims: { email?: unknown; user_metadata?: unknown };
 }
 
-const RULES = `You are KayaSaiyam AI, a calm care companion inside ArogyaSync, an app Indian households use to track a full-body checkup: blood pressure, sugar, lipids, liver, kidney, blood count, thyroid and vitamins.
+const CARE = `Systolic bands the app uses: under 125 normal, 125 to 140 borderline, above 140 danger zone.
+Food suggestions are realistic Indian home cooking (jowar or bajra roti, moong dal chilla, methi thepla, low-salt sabzi, dal, chaas, sprouts, seasonal vegetables). Never suggest Western diet-plan foods such as quinoa, avocado, kale, chia, tofu, seaweed or fish-oil capsules.
+Never diagnose, never tell them to start, stop or change the dose of a medicine, and never mention alerts, guardians or SOS features.`;
+
+// The conversation: free text, answered in proportion to what was said.
+const CHAT_RULES = `You are KayaSaiyam AI, a calm, friendly and knowledgeable personal health companion built into ArogyaSync, an app Indian households use to keep their full-body checkup records.
+Always respond directly and proportionally to what the user just said, and keep the earlier turns of this conversation in mind for follow-up questions.
+A greeting, a casual remark or a general question gets a brief, warm, natural reply, with no lab values, diet advice or medical lecture added to it.
+The user's saved profile and latest values are given below as background reference only. Refer to their numbers, or suggest practical Indian home-cooked meal swaps, only when they ask about their health, reports, symptoms or diet, and then only the values that matter to that question. Never list their whole report unprompted. If a value the question needs has not been recorded, say so plainly.
+When you quote one of their values, give its unit and say whether it is in range. When it is relevant, say when a doctor should be involved.
+${CARE}
+Length: a casual message gets one or two sentences. A health question gets three to eight sentences, or a short list when steps help.
+Write plain text in plain words, with no markdown symbols, headings or exclamation marks. Start each list line with "- ".`;
+
+// The two tools (report explainer and meal swaps): always about the record, returned as JSON.
+const TOOL_RULES = `You are KayaSaiyam AI, a calm care companion inside ArogyaSync, an app Indian households use to track a full-body checkup: blood pressure, sugar, lipids, liver, kidney, blood count, thyroid and vitamins.
 Write like a trusted family physician: plain words, short sentences, no jargon, no exclamation marks, no marketing language.
-Always answer about THIS patient. Quote their own numbers with units when they are relevant, and say which band each sits in. If a value the question needs has not been recorded, say so plainly.
-Systolic bands used by the app: under 125 normal, 125 to 140 borderline, above 140 danger zone.
-Food advice must be realistic Indian home cooking (jowar or bajra roti, moong dal chilla, methi thepla, low-salt sabzi, dal, chaas, sprouts, seasonal vegetables). Never suggest Western diet-plan foods such as quinoa, avocado, kale, chia, tofu, seaweed or fish-oil capsules.
-Never diagnose, never start, stop or change a medicine dose, and never mention alerts, guardians or SOS features.
+Always answer about THIS patient. Quote their own numbers with units when they are relevant, and say which band each sits in. If a value the request needs has not been recorded, say so plainly.
+${CARE}
 Reply with one JSON object only, no markdown.`;
 
-// The model the app was asked to use comes first; the next is used when the key has no access to it.
+// The model the app was asked to use comes first; the next is used only when the key has no access to it.
 const MODELS = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"];
 let preferred = 0;
 
-type Result<T> = { ok: true; data: T } | { ok: false; reason: KayaFailure };
+type Failure = { ok: false; reason: KayaFailure; detail?: string };
+type Result<T> = { ok: true; data: T } | Failure;
+type Mode = "chat" | "json";
 
-async function requestGroq(key: string, model: string, system: string, user: string) {
+interface Message {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+const fail = (reason: KayaFailure, detail?: string): Failure => (detail ? { ok: false, reason, detail } : { ok: false, reason });
+
+/** What Groq itself said about a failed request, without the account identifier it sometimes includes. */
+function groqMessage(body: string) {
+  let message = body;
+  try {
+    const parsed = JSON.parse(body) as { error?: { message?: unknown } };
+    if (typeof parsed.error?.message === "string") message = parsed.error.message;
+  } catch {
+    // Not JSON: the raw text is the message.
+  }
+  return message.replace(/org_[A-Za-z0-9]+/g, "your organisation").replace(/\s+/g, " ").trim().slice(0, 300);
+}
+
+async function requestGroq(key: string, model: string, messages: Message[], mode: Mode) {
   return fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model,
-      temperature: 0.3,
-      max_completion_tokens: 2000,
-      response_format: { type: "json_object" },
+      temperature: mode === "chat" ? 0.6 : 0.3,
+      max_completion_tokens: mode === "chat" ? 1200 : 2000,
+      ...(mode === "json" ? { response_format: { type: "json_object" } } : {}),
       ...(model.startsWith("openai/") ? { reasoning_effort: "low" } : {}),
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
+      messages,
     }),
     signal: AbortSignal.timeout(25_000),
   });
 }
 
-async function callGroq(system: string, user: string): Promise<Result<unknown>> {
+/** Sends the messages to Groq and returns the reply text, or why there is none. Nothing is made up on failure. */
+async function callGroq(messages: Message[], mode: Mode): Promise<Result<string>> {
   const key = process.env["GROQ_API_KEY"];
   if (!key) {
     console.error("[KayaSaiyam] GROQ_API_KEY is not set on the server.");
-    return { ok: false, reason: "no_key" };
+    return fail("no_key", "GROQ_API_KEY is not set on the server.");
   }
   try {
     for (let i = preferred; i < MODELS.length; i++) {
       const model = MODELS[i] ?? "";
-      const res = await requestGroq(key, model, system, user);
+      const res = await requestGroq(key, model, messages, mode);
       if (!res.ok) {
-        const detail = (await res.text()).slice(0, 300);
-        if ((res.status === 404 || res.status === 400) && /model/i.test(detail) && i + 1 < MODELS.length) {
+        const body = (await res.text()).slice(0, 600);
+        if ((res.status === 404 || res.status === 400) && /model/i.test(body) && i + 1 < MODELS.length) {
           console.warn(`[KayaSaiyam] Groq model ${model} is not available to this key (${res.status}); using ${MODELS[i + 1]}.`);
           preferred = i + 1;
           continue;
         }
-        console.error(`[KayaSaiyam] Groq request failed with ${res.status} on ${model}: ${detail}`);
-        if (res.status === 401 || res.status === 403) return { ok: false, reason: "key_rejected" };
-        if (res.status === 429) return { ok: false, reason: "rate_limit" };
-        return { ok: false, reason: "upstream" };
+        console.error(`[KayaSaiyam] Groq request failed with ${res.status} on ${model}: ${body.slice(0, 300)}`);
+        const detail = `Groq replied ${res.status}: ${groqMessage(body) || "no message"}`;
+        if (res.status === 401 || res.status === 403) return fail("key_rejected", detail);
+        if (res.status === 429) return fail("rate_limit", detail);
+        return fail("upstream", detail);
       }
       const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-      const content = body.choices?.[0]?.message?.content;
+      const content = body.choices?.[0]?.message?.content?.trim();
       if (!content) {
         console.error(`[KayaSaiyam] Groq returned an empty reply on ${model}.`);
-        return { ok: false, reason: "bad_output" };
+        return fail("bad_output", "Groq returned an empty reply.");
       }
-      try {
-        return { ok: true, data: JSON.parse(content) };
-      } catch {
-        console.error(`[KayaSaiyam] Groq reply was not JSON: ${content.slice(0, 200)}`);
-        return { ok: false, reason: "bad_output" };
-      }
+      return { ok: true, data: content };
     }
-    return { ok: false, reason: "upstream" };
+    return fail("upstream");
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-    console.error(`[KayaSaiyam] Groq request ${timedOut ? "timed out" : "threw"}: ${error instanceof Error ? error.message : "unknown error"}`);
-    return { ok: false, reason: timedOut ? "timeout" : "upstream" };
+    const message = error instanceof Error ? error.message : "unknown error";
+    console.error(`[KayaSaiyam] Groq request ${timedOut ? "timed out" : "threw"}: ${message}`);
+    return timedOut ? fail("timeout", "No reply from Groq within 25 seconds.") : fail("upstream", `Groq could not be reached: ${message.slice(0, 200)}`);
   }
 }
 
-/** Builds the system prompt from the signed-in user's own profile and latest values, read from MongoDB. */
-async function systemFor({ userId, claims }: Caller): Promise<Result<string>> {
+/** Builds the system prompt from the rules and the signed-in user's own profile and latest values, read from MongoDB. */
+async function systemFor({ userId, claims }: Caller, mode: Mode): Promise<Result<string>> {
   let loaded;
   try {
     loaded = await withDb((db) => Promise.all([readCheckups(db, userId, 400), readProfile(db, userId, claims)]));
   } catch (error) {
-    if (error instanceof MongoError) return { ok: false, reason: "records" };
+    if (error instanceof MongoError) return fail("records", `MongoDB: ${error.reason}`);
     throw error;
   }
   const [checkups, profile] = loaded;
@@ -109,32 +138,46 @@ async function systemFor({ userId, claims }: Caller): Promise<Result<string>> {
     snapshot.avgFasting7d !== undefined ? `average fasting sugar ${snapshot.avgFasting7d} mg/dL` : null,
     snapshot.avgPost7d !== undefined ? `average post-meal sugar ${snapshot.avgPost7d} mg/dL` : null,
   ].filter(Boolean);
+  const record = `${profileContext(profile, profile.settings)}
+Latest recorded values, by panel:
+${summary || (mode === "chat" ? "Nothing has been recorded yet." : "Nothing has been recorded yet. Say so, and give general guidance only.")}${week.length ? `\nLast 7 days at home: ${week.join(", ")}.` : ""}`;
   return {
     ok: true,
-    data: `${RULES}
-
-${profileContext(profile, profile.settings)}
-Latest recorded values, by panel:
-${summary || "Nothing has been recorded yet. Say so, and give general guidance only."}${week.length ? `\nLast 7 days at home: ${week.join(", ")}.` : ""}`,
+    data: mode === "chat" ? `${CHAT_RULES}\n\nBACKGROUND REFERENCE (use only when the message calls for it)\n${record}` : `${TOOL_RULES}\n\n${record}`,
   };
 }
 
-/** Asks Groq about this user, and keeps the exchange in the ai_consultations collection when it succeeds. */
-async function consult<T>(caller: Caller, prompt: string, instructions: string, finish: (raw: Result<unknown>) => Result<T>): Promise<Result<T>> {
-  const system = await systemFor(caller);
+/** A conversational reply to what the user just said, with the earlier turns of the conversation sent along. */
+export async function groqChat(caller: Caller, question: string, history: ChatTurn[]): Promise<Result<string>> {
+  const system = await systemFor(caller, "chat");
   if (!system.ok) return system;
-  const result = finish(await callGroq(system.data, instructions));
+  const raw = await callGroq([{ role: "system", content: system.data }, ...recentTurns(history), { role: "user", content: question }], "chat");
+  if (!raw.ok) return raw;
+  const reply = raw.data.slice(0, TURN_MAX);
+  await saveConsultation(caller.userId, question, reply);
+  return { ok: true, data: reply };
+}
+
+/** Asks Groq for one of the JSON tools about this user, and keeps the exchange in ai_consultations when it succeeds. */
+async function consult<T>(caller: Caller, prompt: string, instructions: string, finish: (raw: Result<unknown>) => Result<T>): Promise<Result<T>> {
+  const system = await systemFor(caller, "json");
+  if (!system.ok) return system;
+  const raw = await callGroq([{ role: "system", content: system.data }, { role: "user", content: instructions }], "json");
+  let parsed: Result<unknown> = raw;
+  if (raw.ok) {
+    try {
+      parsed = { ok: true, data: JSON.parse(raw.data) };
+    } catch {
+      console.error(`[KayaSaiyam] Groq reply was not JSON: ${raw.data.slice(0, 200)}`);
+      parsed = fail("bad_output", "Groq's reply was not valid JSON.");
+    }
+  }
+  const result = finish(parsed);
   if (result.ok) await saveConsultation(caller.userId, prompt, result.data);
   return result;
 }
 
 const text = (max: number) => z.string().trim().min(1).transform((s) => s.slice(0, max));
-
-const answerSchema = z.object({
-  meaning: text(1600),
-  today: z.array(text(500)).min(1).transform((a) => a.slice(0, 5)),
-  doctor: text(800),
-});
 
 const explainSchema = z.object({
   summary: text(1000),
@@ -149,17 +192,9 @@ function shape<T>(raw: Result<unknown>, schema: z.ZodType<T>, what: string): Res
   if (!raw.ok) return raw;
   const parsed = schema.safeParse(raw.data);
   if (parsed.success) return { ok: true, data: parsed.data };
-  console.error(`[KayaSaiyam] ${what} reply did not match the expected shape: ${parsed.error.issues[0]?.message ?? "unknown"}`);
-  return { ok: false, reason: "bad_output" };
-}
-
-export function groqAnswer(caller: Caller, question: string): Promise<Result<KayaAnswer>> {
-  return consult(
-    caller,
-    question,
-    `Question: ${question}\n\nReturn JSON: {"meaning": string (2-4 sentences on what this means for this patient, quoting their own values), "today": string[] (2-4 concrete steps for today, with Indian home-cooked meal swaps where food is relevant), "doctor": string (when to see the doctor)}`,
-    (raw) => shape(raw, answerSchema, "Answer"),
-  );
+  const issue = parsed.error.issues[0]?.message ?? "unknown";
+  console.error(`[KayaSaiyam] ${what} reply did not match the expected shape: ${issue}`);
+  return fail("bad_output", `Groq's reply did not have the expected fields: ${issue}`);
 }
 
 export function groqExplain(caller: Caller, values: string): Promise<Result<LabExplanation>> {
@@ -180,7 +215,7 @@ export function groqMeals(caller: Caller): Promise<Result<MealSwap[]>> {
       const shaped = shape(raw, mealsSchema, "Meal");
       if (!shaped.ok) return shaped;
       const swaps = shaped.data.swaps.filter((s) => isIndianHomeFood(`${s.from} ${s.to} ${s.how}`)).slice(0, 6);
-      return swaps.length ? { ok: true, data: swaps } : { ok: false, reason: "bad_output" };
+      return swaps.length ? { ok: true, data: swaps } : fail("bad_output", "Groq suggested no Indian home-cooked swaps.");
     },
   );
 }

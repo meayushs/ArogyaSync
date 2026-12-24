@@ -3,10 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowDown, RotateCcw } from "lucide-react";
 import { Bone } from "@/components/craft/Handoff";
 import { VelocityTilt } from "@/components/craft/VelocityTilt";
-import { FAILURE_TEXT, failureFrom } from "@/lib/health/kaya";
+import { thrownFailure } from "@/lib/health/kaya";
 import { snapshotSummary } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
 import { suggestMeals } from "@/lib/kaya.functions";
+import { FailureLines } from "./FailureLines";
 import { btnQuiet, ic } from "./styles";
 import { SectionHeader } from "./SectionHeader";
 
@@ -18,7 +19,7 @@ export function MealSwaps() {
   const record = snapshotSummary(snapshot, profile.sex);
   const query = useQuery({
     queryKey: ["meal-swaps", record],
-    queryFn: () => suggest().catch((error: unknown) => ({ ok: false, reason: failureFrom(error) }) as const),
+    queryFn: () => suggest().catch(thrownFailure),
     enabled: record.length > 0,
     staleTime: Infinity,
     retry: false,
@@ -51,7 +52,7 @@ export function MealSwaps() {
 
       {!query.isFetching && result && !result.ok && (
         <div role="alert" className="mt-6 grid gap-3 rounded-xl border border-zone-danger/30 bg-zone-danger-tint p-5 text-sm">
-          <p className="text-zone-danger">{FAILURE_TEXT[result.reason]}</p>
+          <FailureLines reason={result.reason} detail={result.detail} />
           <button type="button" className={`${btnQuiet} h-9 justify-self-start`} onClick={() => void query.refetch()}>
             <RotateCcw {...ic} />
             Try again

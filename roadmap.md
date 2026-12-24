@@ -21,3 +21,5 @@
 - [x] Restore email verification link, inbox state and 60-second resend cooldown
 - [x] Sync MongoDB profile on confirmed sign-in through the existing signed-in server function
 - [ ] Owner to restore ConfirmationURL in the Supabase Confirm signup email if changed to Token, and verify with a real inbox
+- [x] KayaSaiyam AI as a free conversation: proportional replies, earlier turns sent along, real error messages
+- [ ] Owner to check the Groq key's access to llama-3.3-70b-versatile (Groq answers 404 for it, so openai/gpt-oss-120b is answering)

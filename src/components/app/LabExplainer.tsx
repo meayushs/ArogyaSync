@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { Bone, Handoff } from "@/components/craft/Handoff";
 import { OriginMenu } from "@/components/craft/OriginMenu";
 import { fmtDate } from "@/lib/health/format";
-import { FAILURE_TEXT, failureFrom, type KayaFailure, type LabExplanation } from "@/lib/health/kaya";
+import { thrownFailure, type KayaFailure, type LabExplanation } from "@/lib/health/kaya";
+import { FailureLines } from "./FailureLines";
 import { isDoc } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
 import { METRICS, systolicZone } from "@/lib/health/zones";
@@ -22,7 +23,7 @@ export function LabExplainer() {
   const explain = useServerFn(explainLab);
   const docs = useMemo(() => entries.filter(isDoc), [entries]);
   const [docId, setDocId] = useState<string | null>(null);
-  const [state, setState] = useState<{ id: string; loading: boolean; result: LabExplanation | null; failure: KayaFailure | null } | null>(null);
+  const [state, setState] = useState<{ id: string; loading: boolean; result: LabExplanation | null; failure: { reason: KayaFailure; detail: string | null } | null } | null>(null);
   const doc = docs.find((d) => d.id === docId) ?? docs[0];
 
   if (!doc) {
@@ -51,10 +52,10 @@ export function LabExplainer() {
       ...doc.metrics.map((m) => `${METRICS[m.key].label} ${m.value} ${METRICS[m.key].unit} (${METRICS[m.key].zone(m.value, sex)}, reference ${METRICS[m.key].targetFor(sex)})`),
     ].join("; ");
     const [res] = await Promise.all([
-      explain({ data: { values } }).catch((error: unknown) => ({ ok: false, reason: failureFrom(error) }) as const),
+      explain({ data: { values } }).catch(thrownFailure),
       pause(500),
     ]);
-    setState(res.ok ? { id: doc.id, loading: false, result: res.explanation, failure: null } : { id: doc.id, loading: false, result: null, failure: res.reason });
+    setState(res.ok ? { id: doc.id, loading: false, result: res.explanation, failure: null } : { id: doc.id, loading: false, result: null, failure: { reason: res.reason, detail: res.detail } });
   };
 
   return (
@@ -124,7 +125,7 @@ export function LabExplainer() {
         >
           {current.failure && (
             <div role="alert" className="grid gap-3 rounded-lg border border-zone-danger/30 bg-zone-danger-tint px-4 py-3 text-sm">
-              <p className="text-zone-danger">{FAILURE_TEXT[current.failure]}</p>
+              <FailureLines reason={current.failure.reason} detail={current.failure.detail} />
               <button type="button" className={`${btnQuiet} h-9 justify-self-start`} onClick={() => void run()}>
                 Try again
               </button>

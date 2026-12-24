@@ -3,7 +3,7 @@ import { reviewStatus } from "@/components/app/LabScanner";
 import { validateVitals } from "@/components/app/VitalsForm";
 import { RESEND_WAIT_SECONDS, authMessage, countdownText, signUpErrors } from "@/lib/auth-rules";
 import { DEFAULT_SETTINGS, EMPTY_PROFILE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
-import { isIndianHomeFood } from "@/lib/health/kaya";
+import { isIndianHomeFood, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
 import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
@@ -328,5 +328,26 @@ describe("sign-up verification link", () => {
   });
   it("explains resend limits", () => {
     expect(authMessage("Email rate limit exceeded")).toContain("Wait a minute");
+  });
+});
+
+describe("KayaSaiyam AI conversation", () => {
+  const turns: ChatTurn[] = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 === 0 ? "user" : "assistant", content: `message ${i + 1}` }));
+
+  it("sends the last 12 messages with a new question, oldest first", () => {
+    const sent = recentTurns(turns);
+    expect(sent).toHaveLength(12);
+    expect(sent[0]).toEqual({ role: "user", content: "message 9" });
+    expect(sent[11]).toEqual({ role: "assistant", content: "message 20" });
+  });
+
+  it("sends a short conversation whole and drops empty messages", () => {
+    expect(recentTurns(turns.slice(0, 4))).toEqual(turns.slice(0, 4));
+    expect(recentTurns([{ role: "user", content: "  " }, { role: "user", content: "hello" }])).toEqual([{ role: "user", content: "hello" }]);
+  });
+
+  it("reports a request that threw as a failure with its own message, never as a reply", () => {
+    expect(thrownFailure(new Error("Failed to fetch"))).toEqual({ ok: false, reason: "upstream", detail: "Failed to fetch" });
+    expect(thrownFailure(new Error("Unauthorized: no token")).reason).toBe("signed_out");
   });
 });
