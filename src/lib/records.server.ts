@@ -52,7 +52,8 @@ export async function attempt<T extends object>(
   }
 }
 
-export async function readCheckups(db: Db, userId: string, limit = 1000) {
+// Wide enough for years of daily watch records, so "All" on Vitals Trends is never cut short.
+export async function readCheckups(db: Db, userId: string, limit = 5000) {
   const docs = await checkups(db).find({ userId }).sort({ recordedAt: -1 }).limit(limit).toArray();
   return docs.map(present);
 }

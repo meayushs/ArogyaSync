@@ -43,3 +43,10 @@
 - [ ] Owner to try the switching once on the demo site with a real account and on a real phone (timed here with a stand-in session only)
 
 - [x] Radio dots re-centred everywhere (16px face, 8px dot) and Sun/Moon button in amber and indigo with a quicker side-by-side swap
+
+- [x] Deep navy tab pill with a light-blue edge, on the top bar and the phone dock
+- [x] Safety and document check before every report or prescription scan, and on KayaSaiyam AI attachments
+- [x] KayaSaiyam AI attachments: paperclip, preview, checking state, attachment badge, refusal notice
+- [x] Vitals Trends: 24H to All plus Custom Range, filters by metric, source and status, Reset, empty state
+- [ ] Owner to try one real report, one prescription and one unrelated photo while signed in (the check was run against Groq directly and the screens with a stand-in session)
+- [ ] Owner to add the new Groq key on Vercel too, and note Groq's free tier allows about two image checks a minute

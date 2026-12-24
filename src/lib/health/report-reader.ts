@@ -3,7 +3,14 @@
 type Progress = (pct: number) => void;
 
 const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-export const isReadableReport = (file: File) => isPdf(file) || file.type.startsWith("image/");
+
+/** Opens a PDF with the reader that runs in the browser. */
+export async function openPdf(file: File) {
+  const pdfjs = await import("pdfjs-dist");
+  const { default: workerUrl } = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  return pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+}
 
 async function ocr(image: File | HTMLCanvasElement, onProgress: Progress, from: number, to: number) {
   const { recognize } = await import("tesseract.js");
@@ -16,10 +23,7 @@ async function ocr(image: File | HTMLCanvasElement, onProgress: Progress, from: 
 }
 
 async function readPdf(file: File, onProgress: Progress) {
-  const pdfjs = await import("pdfjs-dist");
-  const { default: workerUrl } = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pdf = await openPdf(file);
   const pages = Math.min(pdf.numPages, 12);
   onProgress(12);
 

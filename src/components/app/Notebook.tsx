@@ -1,10 +1,11 @@
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
-import { CornerDownLeft, RotateCcw } from "lucide-react";
+import { CornerDownLeft, FileText, ImageIcon, Paperclip, RotateCcw, ShieldAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Bone, Handoff } from "@/components/craft/Handoff";
 import { fmtStamp } from "@/lib/health/format";
 import { recentTurns, thrownFailure, type ChatTurn, type KayaFailure } from "@/lib/health/kaya";
+import { PDF_TYPE, UPLOAD_ACCEPT, fileProblem, type UploadPayload } from "@/lib/health/moderation";
 import { askKaya } from "@/lib/kaya.functions";
 import { spring } from "@/lib/motion";
 import { FailureLines } from "./FailureLines";
@@ -17,7 +18,27 @@ interface NoteEntry {
   question: string;
   answer: string | null;
   failure: { reason: KayaFailure; detail: string | null } | null;
+  /** The file sent with the question: only its name and kind are kept on screen. */
+  attachment?: { name: string; pdf: boolean };
+  /** Why the attachment was refused by the safety check. */
+  refusal?: string;
+  /** What the checked attachment showed, kept so follow-up questions still know about it. */
+  findings?: string;
 }
+
+/** A file chosen in the question bar and not sent yet. */
+interface Picked {
+  name: string;
+  pdf: boolean;
+  size: number;
+  /** A small preview of a chosen image. */
+  url: string | null;
+  /** The shrunk copy, once it is ready to send. */
+  upload: UploadPayload | null;
+}
+
+const ATTACHMENT_QUESTION = "What does this attachment show?";
+const fileSize = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 const SUGGESTIONS = [
   "Which of my values need attention first?",
@@ -37,6 +58,49 @@ export function Notebook() {
   const [notes, setNotes] = useState<NoteEntry[]>([]);
   const latest = useRef(notes);
   latest.current = notes;
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [pickProblem, setPickProblem] = useState<string | null>(null);
+  // The shrunk copies of files in flight, by entry, so "Ask again" can resend one. A refused file is dropped at once.
+  const uploads = useRef(new Map<number, UploadPayload>());
+  const pickToken = useRef(0);
+
+  const dropPicked = () => {
+    pickToken.current += 1;
+    setPicked((old) => {
+      if (old?.url) URL.revokeObjectURL(old.url);
+      return null;
+    });
+  };
+  useEffect(() => () => dropPicked(), []);
+
+  const attach = async (file: File | undefined) => {
+    if (!file) return;
+    const problem = fileProblem(file);
+    if (problem) {
+      dropPicked();
+      setPickProblem(problem);
+      return;
+    }
+    dropPicked();
+    setPickProblem(null);
+    const token = pickToken.current;
+    const pdf = file.type === PDF_TYPE;
+    setPicked({ name: file.name, pdf, size: file.size, url: pdf ? null : URL.createObjectURL(file), upload: null });
+    try {
+      // Shrinking happens on the device, so a phone photo uploads quickly.
+      const { prepareUpload, UploadError } = await import("@/lib/health/attachment");
+      const upload = await prepareUpload(file).catch((error: unknown) => (error instanceof UploadError ? error.message : "That file could not be prepared. Choose another one."));
+      if (pickToken.current !== token) return;
+      if (typeof upload === "string") {
+        dropPicked();
+        setPickProblem(upload);
+      } else setPicked((old) => (old ? { ...old, upload } : old));
+    } catch {
+      if (pickToken.current !== token) return;
+      dropPicked();
+      setPickProblem("That file could not be prepared. Choose another one.");
+    }
+  };
 
   const run = async (id: number, question: string) => {
     setBusy(true);
@@ -47,30 +111,40 @@ export function Notebook() {
         .filter((n) => n.id < id && n.answer !== null)
         .sort((a, b) => a.id - b.id)
         .flatMap((n): ChatTurn[] => [
-          { role: "user", content: n.question },
+          { role: "user", content: n.findings ? `${n.question}\n\nATTACHMENT, what it shows:\n${n.findings}` : n.question },
           { role: "assistant", content: n.answer ?? "" },
         ]),
     );
-    const [result] = await Promise.all([ask({ data: { question, history } }).catch(thrownFailure), pause(500)]);
+    const attachment = uploads.current.get(id);
+    const [result] = await Promise.all([ask({ data: { question, history, ...(attachment ? { attachment } : {}) } }).catch(thrownFailure), pause(500)]);
+    // The copy is kept only while a retry could still need it.
+    if (result.ok || result.reason === "rejected") uploads.current.delete(id);
     setNotes((list) =>
-      list.map((n) =>
-        n.id === id
-          ? result.ok
-            ? { ...n, answer: result.reply, failure: null }
-            : { ...n, answer: null, failure: { reason: result.reason, detail: result.detail } }
-          : n,
-      ),
+      list.map((n) => {
+        if (n.id !== id) return n;
+        if (result.ok) return { ...n, answer: result.reply, failure: null, ...(result.findings ? { findings: result.findings } : {}) };
+        if (result.reason === "rejected") return { ...n, answer: null, failure: null, refusal: result.detail ?? "The attachment was not accepted." };
+        return { ...n, answer: null, failure: { reason: result.reason, detail: result.detail } };
+      }),
     );
     setBusy(false);
   };
 
   const submit = async (raw: string) => {
-    const question = raw.trim().slice(0, 500);
-    if (question.length < 1 || busy) return;
+    const sending = picked?.upload ? picked : null;
+    const question = raw.trim().slice(0, 500) || (sending ? ATTACHMENT_QUESTION : "");
+    // A chosen file that is still being prepared holds the question back for a moment.
+    if (question.length < 1 || busy || (picked && !sending)) return;
     counter.current += 1;
     const id = counter.current;
     setText("");
-    setNotes((list) => [{ id, at: new Date().toISOString(), question, answer: null, failure: null }, ...list]);
+    if (sending?.upload) uploads.current.set(id, sending.upload);
+    setPickProblem(null);
+    dropPicked();
+    setNotes((list) => [
+      { id, at: new Date().toISOString(), question, answer: null, failure: null, ...(sending ? { attachment: { name: sending.name, pdf: sending.pdf } } : {}) },
+      ...list,
+    ]);
     await run(id, question);
   };
 
@@ -93,7 +167,54 @@ export function Notebook() {
       <label htmlFor={id} className="sr-only">
         Your question
       </label>
+      {picked && (
+        <div data-attachment-chip className="mb-2 flex max-w-full items-center gap-2.5 rounded-xl border bg-secondary/60 p-1.5 pr-2">
+          {picked.url ? (
+            <img src={picked.url} alt="" className="size-10 shrink-0 rounded-lg border bg-card object-cover" />
+          ) : (
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg border bg-card text-muted-foreground">
+              <FileText {...ic} />
+            </span>
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{picked.name}</span>
+            <span className="num block text-[11px] text-muted-foreground">
+              {picked.pdf ? "PDF" : "Image"} · {fileSize(picked.size)} · {picked.upload ? "ready to send" : "preparing"}
+            </span>
+          </span>
+          <button
+            type="button"
+            aria-label="Remove attachment"
+            onClick={dropPicked}
+            className="tap relative grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X size={14} strokeWidth={1.5} />
+          </button>
+        </div>
+      )}
+      {pickProblem && (
+        <p role="alert" data-attachment-problem className="mb-2 flex items-start gap-2 rounded-xl border border-zone-danger/30 bg-zone-danger-tint px-3 py-2 text-xs leading-relaxed">
+          <ShieldAlert size={14} strokeWidth={1.5} className="mt-0.5 shrink-0 text-zone-danger" />
+          <span>{pickProblem}</span>
+        </p>
+      )}
       <div className="flex items-end gap-2 rounded-xl border border-input bg-card p-2 focus-within:border-primary">
+        <label
+          className={`tap relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring max-md:size-11 ${busy ? "pointer-events-none opacity-45" : ""}`}
+        >
+          <Paperclip {...ic} />
+          <span className="sr-only">Attach an image or PDF</span>
+          <input
+            type="file"
+            accept={UPLOAD_ACCEPT}
+            disabled={busy}
+            className="sr-only"
+            onChange={(e) => {
+              void attach(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </label>
         <textarea
           id={id}
           rows={2}
@@ -109,7 +230,7 @@ export function Notebook() {
           placeholder="Write anything, from a quick hello to a question about your report"
           className="min-h-12 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70 md:text-[15px]"
         />
-        <button type="submit" disabled={busy || text.trim().length < 1} className={`${btnPrimary} h-10 max-md:h-11 max-md:shrink-0`}>
+        <button type="submit" disabled={busy || (picked ? !picked.upload : text.trim().length < 1)} className={`${btnPrimary} h-10 max-md:h-11 max-md:shrink-0`}>
           Ask
           <CornerDownLeft {...ic} />
         </button>
@@ -156,8 +277,29 @@ export function Notebook() {
               </div>
               <div className="min-w-0">
                 <p className="heading text-xl leading-snug">{note.question}</p>
-                <Handoff loading={note.answer === null && note.failure === null} skeleton={<AnswerSkeleton />} className="mt-4">
+                {note.attachment && (
+                  <span data-attachment-badge className="mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full border bg-secondary/60 py-1 pl-2 pr-2.5 text-xs text-muted-foreground">
+                    {note.attachment.pdf ? <FileText size={13} strokeWidth={1.5} className="shrink-0" /> : <ImageIcon size={13} strokeWidth={1.5} className="shrink-0" />}
+                    <span className="truncate">{note.attachment.name}</span>
+                  </span>
+                )}
+                <Handoff
+                  loading={note.answer === null && note.failure === null && !note.refusal}
+                  skeleton={
+                    <div className="grid gap-3">
+                      {note.attachment && <p className="text-xs text-muted-foreground">Checking & analyzing attachment...</p>}
+                      <AnswerSkeleton />
+                    </div>
+                  }
+                  className="mt-4"
+                >
                   {note.answer && <Reply text={note.answer} />}
+                  {note.refusal && (
+                    <div role="alert" data-attachment-refusal className="flex items-start gap-2.5 rounded-lg border border-zone-borderline/30 bg-zone-borderline-tint px-4 py-3 text-sm leading-relaxed">
+                      <ShieldAlert size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-zone-borderline" />
+                      <p className="min-w-0">{note.refusal}</p>
+                    </div>
+                  )}
                   {note.failure && (
                     <div role="alert" className="grid gap-3 rounded-lg border border-zone-danger/30 bg-zone-danger-tint px-4 py-3 text-sm">
                       <FailureLines reason={note.failure.reason} detail={note.failure.detail} />

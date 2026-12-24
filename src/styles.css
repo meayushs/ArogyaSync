@@ -52,6 +52,10 @@
   --color-canvas-top: var(--canvas-top);
   --color-primary-hover: var(--primary-hover);
   --color-ink: var(--ink);
+  --color-nav-pill: var(--nav-pill);
+  --color-nav-pill-foreground: var(--nav-pill-foreground);
+  --color-nav-pill-border: var(--nav-pill-border);
+  --color-nav-pill-ring: var(--nav-pill-ring);
   --color-ink-foreground: var(--ink-foreground);
   --color-glow-a: var(--glow-a);
   --color-glow-b: var(--glow-b);
@@ -147,6 +151,11 @@
 
   /* Contrast pill and mini-card */
   --ink: oklch(0.245 0.022 269.2); /* #1C202B obsidian charcoal */
+  /* Active tab pill: deep navy with a light-blue edge (sky-300 inside, blue-400 outside), never charcoal. */
+  --nav-pill: #0b1938;
+  --nav-pill-foreground: #ffffff;
+  --nav-pill-border: color-mix(in srgb, #7dd3fc 60%, #0b1938);
+  --nav-pill-ring: rgb(96 165 250 / 0.5);
   --ink-foreground: oklch(1 0 0);
 
   /* Soft ambient glows inside the hero container */
@@ -219,6 +228,8 @@
   --ring: oklch(0.599 0.202 263.1);
 
   --ink: oklch(0.964 0.01 267.4);
+  --nav-pill-border: color-mix(in srgb, #7dd3fc 45%, #0b1938);
+  --nav-pill-ring: rgb(96 165 250 / 0.4);
   --ink-foreground: oklch(0.211 0.025 270);
   --glow-a: oklch(0.599 0.202 263.1 / 0.2);
   --glow-b: oklch(0.624 0.108 268.6 / 0.16);
@@ -290,6 +301,14 @@
 }
 
 /* Data type: every reading, date and lab value */
+/* A row that scrolls sideways without showing a scrollbar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @utility num {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums lining-nums;

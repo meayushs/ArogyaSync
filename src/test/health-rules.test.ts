@@ -5,6 +5,9 @@ import { RESEND_WAIT_SECONDS, authMessage, countdownText, signUpErrors } from "@
 import { DEFAULT_SETTINGS, EMPTY_PROFILE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
 import { isIndianHomeFood, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
+import { SEEN, fileProblem, sniffType, verdict } from "@/lib/health/moderation";
+import { NO_FILTERS, RANGE_KEYS, RANGE_LABEL, activeFilterCount, axisTicks, customRangeProblem, filterReadings, rangeWindow, tickFormat, toggleMetric, trendReadings, type RangeKey, type TrendFilters } from "@/lib/health/trends";
+import type { Entry } from "@/lib/health/types";
 import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
 import { buildSnapshot, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
@@ -413,5 +416,151 @@ describe("smartwatch values from Google Health", () => {
     expect(vitals?.rows.find((r) => r.id === "steps")).toMatchObject({ value: "8432" });
     expect(vitals?.rows.find((r) => r.id === "steps")?.zone).toBeUndefined();
     expect(snapshotSummary(snap)).toContain("Daily steps 8432 steps; Sleep 7.2 h");
+  });
+});
+
+describe("upload safety check", () => {
+  it("allows only JPG, PNG, WebP and PDF up to 20 MB", () => {
+    for (const type of ["image/jpeg", "image/png", "image/webp", "application/pdf"]) expect(fileProblem({ type, size: 1000 })).toBeNull();
+    for (const type of ["image/gif", "image/heic", "video/mp4", "application/zip", ""]) expect(fileProblem({ type, size: 1000 })).not.toBeNull();
+    expect(fileProblem({ type: "image/jpeg", size: 20 * 1024 * 1024 + 1 })).toMatch(/20 MB/);
+    expect(fileProblem({ type: "image/jpeg", size: 0 })).not.toBeNull();
+  });
+
+  it("reads a file's real type from its first bytes", () => {
+    expect(sniffType(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(sniffType(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe("image/png");
+    expect(sniffType(Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]))).toBe("image/webp");
+    expect(sniffType(new TextEncoder().encode("%PDF-1.7"))).toBe("application/pdf");
+    expect(sniffType(new TextEncoder().encode("MZ this is a program"))).toBeNull();
+  });
+
+  it("a lab report scan accepts only a lab report", () => {
+    expect(verdict("lab", { safe: true, seen: "lab_report" })).toMatchObject({ allowed: true, documentType: "lab_report" });
+    for (const seen of SEEN.filter((s) => s !== "lab_report")) expect(verdict("lab", { safe: true, seen }).allowed).toBe(false);
+    expect(verdict("lab", { safe: true, seen: "irrelevant" }).message).toBe(
+      "Upload rejected: Please upload a clear, valid medical lab report. Inappropriate or unrelated images are not allowed.",
+    );
+  });
+
+  it("a prescription scan accepts only prescriptions, doctor's notes and medicine packaging", () => {
+    const accepted = SEEN.filter((seen) => verdict("prescription", { safe: true, seen }).allowed);
+    expect(accepted).toEqual(["prescription", "doctor_note", "medicine_packaging"]);
+  });
+
+  it("KayaSaiyam AI also accepts device readings, watch screens and nutrition labels, and nothing unrelated", () => {
+    const accepted = SEEN.filter((seen) => verdict("kaya", { safe: true, seen }).allowed);
+    expect(accepted).toEqual(["lab_report", "prescription", "doctor_note", "medicine_packaging", "device_reading", "health_app_screen", "nutrition_label"]);
+    for (const seen of ["person_photo", "blank_or_unreadable", "irrelevant", "unsafe"] as const) expect(verdict("kaya", { safe: true, seen }).allowed).toBe(false);
+  });
+
+  it("refuses anything unsafe, whatever else it shows", () => {
+    for (const purpose of ["lab", "prescription", "kaya"] as const) {
+      expect(verdict(purpose, { safe: false, seen: "lab_report" })).toMatchObject({ allowed: false, documentType: "unsafe" });
+      expect(verdict(purpose, { safe: true, seen: "unsafe" })).toMatchObject({ allowed: false, documentType: "unsafe" });
+    }
+  });
+
+  it("points to the other record type when a report and a prescription are mixed up", () => {
+    expect(verdict("lab", { safe: true, seen: "prescription" }).message).toMatch(/Switch the record type to Prescription/);
+    expect(verdict("prescription", { safe: true, seen: "lab_report" }).message).toMatch(/Switch the record type to Lab report/);
+  });
+});
+
+describe("Vitals Trends ranges and filters", () => {
+  const now = new Date(2026, 11, 24, 15, 30).getTime();
+  const day = 86_400_000;
+  const at = (daysAgo: number) => new Date(now - daysAgo * day).toISOString();
+
+  it("offers 24H, 7D, 14D, 30D, 3M, 6M, 1Y and All", () => {
+    expect(RANGE_KEYS.map((k) => RANGE_LABEL[k])).toEqual(["24H", "7D", "14D", "30D", "3M", "6M", "1Y", "All"]);
+  });
+
+  it("covers the whole requested period", () => {
+    expect(rangeWindow("24h", now)).toEqual({ start: now - day, end: now });
+    const week = rangeWindow("7d", now);
+    expect(new Date(week.start)).toEqual(new Date(2026, 11, 18));
+    expect(new Date(week.end).getDate()).toBe(24);
+    expect(new Date(rangeWindow("3m", now).start)).toEqual(new Date(2026, 8, 24));
+    expect(new Date(rangeWindow("1y", now).start)).toEqual(new Date(2025, 11, 24));
+    const earliest = new Date(2023, 2, 5, 9).getTime();
+    expect(new Date(rangeWindow("all", now, { earliest }).start)).toEqual(new Date(2023, 2, 5));
+    const custom = rangeWindow("custom", now, { from: "2026-11-01", to: "2026-11-30" });
+    expect(new Date(custom.start)).toEqual(new Date(2026, 10, 1));
+    expect(new Date(custom.end).getDate()).toBe(30);
+  });
+
+  it("validates a custom range", () => {
+    expect(customRangeProblem("2026-11-01", "2026-11-30", now)).toBeNull();
+    expect(customRangeProblem("2026-12-24", "2026-12-24", now)).toBeNull();
+    expect(customRangeProblem("", "2026-11-30", now)).toMatch(/both/);
+    expect(customRangeProblem("2026-11-30", "2026-11-01", now)).toMatch(/on or before/);
+    expect(customRangeProblem("2026-12-01", "2026-12-25", now)).toMatch(/future/);
+    expect(customRangeProblem("2026-02-31", "2026-03-01", now)).toMatch(/both/);
+  });
+
+  it("labels hours for 24H, days for 7D to 3M and months for 6M and longer", () => {
+    expect(tickFormat("24h", rangeWindow("24h", now))).toBe("HH:mm");
+    for (const key of ["7d", "14d", "30d", "3m"] as const) expect(tickFormat(key, rangeWindow(key, now))).toBe("MMM d");
+    for (const key of ["6m", "1y"] as const) expect(tickFormat(key, rangeWindow(key, now))).toBe("MMM yyyy");
+    expect(tickFormat("all", rangeWindow("all", now, { earliest: now - 800 * day }))).toBe("MMM yyyy");
+  });
+
+  it("never puts more labels on the axis than fit, on any range", () => {
+    for (const key of RANGE_KEYS) {
+      const window = rangeWindow(key, now, { earliest: now - 1200 * day });
+      for (const max of [4, 7]) {
+        const ticks = axisTicks(window, tickFormat(key, window), max);
+        expect(ticks.length).toBeGreaterThanOrEqual(2);
+        expect(ticks.length).toBeLessThanOrEqual(max);
+        expect(ticks.every((t) => t >= window.start && t <= window.end)).toBe(true);
+        expect([...ticks].sort((a, b) => a - b)).toEqual(ticks);
+      }
+    }
+  });
+
+  const entries: Entry[] = [
+    { id: "m1", kind: "vitals", at: at(1), systolic: 150, diastolic: 95, glucose: 96, glucoseType: "fasting" },
+    { id: "w1", kind: "vitals", at: at(2), heartRate: 72, spo2: 98, steps: 8200, sleepMinutes: 420, via: "watch" },
+    { id: "l1", kind: "lab", at: at(40), title: "Checkup", source: "Lab", via: "pdf_ocr", systolic: 128, diastolic: 82, metrics: [{ key: "fasting_glucose", value: 131 }] },
+    { id: "h1", kind: "lab", at: at(400), title: "Typed", source: "Entered by hand", via: "manual", systolic: 118, diastolic: 76, metrics: [] },
+  ];
+  const readings = trendReadings(entries);
+
+  it("reads values from logged vitals, watch days and reports, each with its source", () => {
+    expect(readings.filter((r) => r.metric === "bp").map((r) => [r.entryId, r.source, r.zone])).toEqual([
+      ["h1", "manual", "normal"],
+      ["l1", "lab", "borderline"],
+      ["m1", "manual", "danger"],
+    ]);
+    expect(readings.find((r) => r.entryId === "l1" && r.metric === "glucose")).toMatchObject({ value: 131, glucoseType: "fasting", zone: "danger", source: "lab" });
+    expect(readings.find((r) => r.metric === "sleep")).toMatchObject({ value: 7, source: "watch" });
+    expect(readings.find((r) => r.metric === "steps")?.zone).toBeUndefined();
+  });
+
+  it("returns every reading in the requested period, however long", () => {
+    const ids = (key: RangeKey) => [...new Set(filterReadings(readings, NO_FILTERS, rangeWindow(key, now, { earliest: readings[0]?.t })).map((r) => r.entryId))];
+    expect(ids("7d")).toEqual(["w1", "m1"]);
+    expect(ids("3m")).toEqual(["l1", "w1", "m1"]);
+    expect(ids("all")).toEqual(["h1", "l1", "w1", "m1"]);
+  });
+
+  it("filters by metric, data source and status", () => {
+    const all = rangeWindow("all", now, { earliest: readings[0]?.t });
+    const pick = (f: Partial<TrendFilters>) => filterReadings(readings, { ...NO_FILTERS, ...f }, all);
+    expect(pick({ metrics: ["bp"] }).every((r) => r.metric === "bp")).toBe(true);
+    expect([...new Set(pick({ source: "watch" }).map((r) => r.entryId))]).toEqual(["w1"]);
+    expect([...new Set(pick({ source: "lab" }).map((r) => r.entryId))]).toEqual(["l1"]);
+    expect(pick({ status: "danger" }).map((r) => [r.entryId, r.metric])).toEqual([["l1", "glucose"], ["m1", "bp"]]);
+    // Steps and sleep have no band, so a status filter leaves them out.
+    expect(pick({ status: "normal" }).some((r) => r.metric === "steps" || r.metric === "sleep")).toBe(false);
+  });
+
+  it("counts active filters and toggles metric chips", () => {
+    expect(activeFilterCount(NO_FILTERS)).toBe(0);
+    expect(activeFilterCount({ metrics: ["bp", "glucose"], source: "watch", status: "danger" })).toBe(3);
+    expect(toggleMetric([], "bp")).toEqual(["bp"]);
+    expect(toggleMetric(["bp"], "sleep")).toEqual(["bp", "sleep"]);
+    expect(toggleMetric(["bp"], "bp")).toEqual([]);
   });
 });

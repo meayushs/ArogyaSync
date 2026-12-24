@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import { ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { axisTicks, type TickFormat, type TimeWindow } from "@/lib/health/trends";
 import type { Zone } from "@/lib/health/types";
 import { ZONE_COLOR, ZONE_LABEL, ZONE_TINT } from "@/lib/health/zones";
 
@@ -26,7 +27,8 @@ export function TrendChart({
   points,
   thresholds,
   zoneOf,
-  days,
+  window,
+  ticksAs,
   floor,
   ceiling,
   selectedId,
@@ -39,7 +41,10 @@ export function TrendChart({
   thresholds?: [number, number];
   /** Colours each dot by its band; without it every dot is royal blue. */
   zoneOf?: (value: number) => Zone;
-  days: number;
+  /** The stretch of time on the x axis. */
+  window: TimeWindow;
+  /** How the date labels are written: hours, days or months. */
+  ticksAs: TickFormat;
   floor: number;
   ceiling: number;
   selectedId?: string | undefined;
@@ -48,22 +53,13 @@ export function TrendChart({
   /** Writes the y-axis numbers in another unit; the data itself is unchanged. */
   formatY?: (value: number) => string;
 }) {
-  const end = new Date();
-  end.setHours(23, 59, 59, 999);
-  const start = new Date(end);
-  start.setDate(start.getDate() - (days - 1));
-  start.setHours(0, 0, 0, 0);
-
-  // Phones get a shorter chart, fewer and shorter date labels so they never collide, and a finger-sized area around each point.
+  // Phones get a shorter chart, at most four date labels so they never collide, and a finger-sized area around each point.
   const phone = useIsMobile();
   const chartHeight = phone ? Math.min(height, 260) : height;
-  const stepDays = phone ? phoneTickStep(days) : days <= 7 ? 1 : 5;
-  const ticks: number[] = [];
-  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + stepDays)) {
-    ticks.push(new Date(d).setHours(12, 0, 0, 0));
-  }
+  // Month-and-year labels are the widest, so a phone shows three of them.
+  const ticks = axisTicks(window, ticksAs, phone ? (ticksAs === "MMM yyyy" ? 3 : 4) : 7);
 
-  const data = points.filter((p) => p.t >= start.getTime() && p.t <= end.getTime()).sort((a, b) => a.t - b.t);
+  const data = points.filter((p) => p.t >= window.start && p.t <= window.end).sort((a, b) => a.t - b.t);
   const values = data.flatMap((p) => (p.secondary !== undefined ? [p.value, p.secondary] : [p.value]));
   const yMin = Math.floor(Math.min(floor, ...values) / 10) * 10;
   const yMax = Math.ceil(Math.max(ceiling, ...values) / 10) * 10;
@@ -85,9 +81,10 @@ export function TrendChart({
             dataKey="t"
             type="number"
             scale="time"
-            domain={[start.getTime(), end.getTime()]}
+            domain={[window.start, window.end]}
             ticks={ticks}
-            tickFormatter={(t: number) => format(new Date(t), days <= 7 ? "EEE" : phone ? "d MMM" : "dd MMM")}
+            tickFormatter={(t: number) => format(new Date(t), ticksAs)}
+            interval={0}
             axisLine={false}
             tickLine={false}
             tick={tick}
@@ -147,11 +144,6 @@ export function TrendChart({
       </ResponsiveContainer>
     </div>
   );
-}
-
-/** Days between date labels on a phone-width chart: at most four labels across the axis. */
-export function phoneTickStep(days: number) {
-  return Math.max(2, Math.ceil(days / 4));
 }
 
 export function BandLegend({ items }: { items: { zone: Zone; range: string }[] }) {

@@ -1,8 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { HISTORY_LIMIT, TURN_MAX } from "./health/kaya";
+import { uploadSchema } from "./health/moderation";
 import { groqChat, groqExplain, groqMeals } from "./kaya.server";
+import { moderateUpload } from "./moderation.server";
 
 // Every function needs a signed-in user, reads that user's own latest values from MongoDB on the server,
 // and returns { ok: false, reason, detail } when Groq cannot answer, where detail is what Groq itself said.
@@ -13,11 +16,31 @@ const turn = z.object({ role: z.enum(["user", "assistant"]), content: z.string()
 export const askKaya = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({ question: z.string().trim().min(1).max(500), history: z.array(turn).max(HISTORY_LIMIT).default([]) }).parse(d),
+    z
+      .object({
+        question: z.string().trim().min(1).max(500),
+        history: z.array(turn).max(HISTORY_LIMIT).default([]),
+        attachment: uploadSchema.optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const res = await groqChat(context, data.question, data.history);
-    return res.ok ? ({ ok: true, reply: res.data } as const) : ({ ok: false, reason: res.reason, detail: res.detail ?? null } as const);
+    // An attachment passes the safety and relevance check before anything is answered. Only its checked
+    // transcription travels on to the assistant; a refused file is dropped here and never stored.
+    let attached: { label: string; findings: string } | undefined;
+    if (data.attachment) {
+      const gate = await moderateUpload("kaya", data.attachment, { findings: true });
+      if (!gate.ok) {
+        if (gate.kind === "unavailable") return { ok: false, reason: gate.reason, detail: gate.detail } as const;
+        setResponseStatus(gate.status);
+        return { ok: false, reason: "rejected", detail: gate.message } as const;
+      }
+      attached = { label: gate.label, findings: gate.findings };
+    }
+    const res = await groqChat(context, data.question, data.history, attached);
+    return res.ok
+      ? ({ ok: true, reply: res.data, findings: attached ? attached.findings : null } as const)
+      : ({ ok: false, reason: res.reason, detail: res.detail ?? null } as const);
   });
 
 export const explainLab = createServerFn({ method: "POST" })

@@ -1,4 +1,5 @@
-import { Camera, Eye, FileText, PenLine, Plus, ScanLine, Upload, X } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Camera, Eye, FileText, PenLine, Plus, ScanLine, ShieldAlert, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bone, Handoff } from "@/components/craft/Handoff";
@@ -8,10 +9,12 @@ import { Stepper } from "@/components/craft/Stepper";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SAMPLE_LAB_TEXT, parseLabText, type ParsedLab } from "@/lib/health/lab-parser";
-import { isReadableReport } from "@/lib/health/report-reader";
+import { FAILURE_TEXT } from "@/lib/health/kaya";
+import { UPLOAD_ACCEPT, fileProblem } from "@/lib/health/moderation";
 import { newId, useHealth } from "@/lib/health/store";
 import type { DocEntry, LabMetric, MetricKey, Sex, Zone } from "@/lib/health/types";
 import { GROUPS, GROUP_METRICS, METRICS, heartRateZone, systolicZone } from "@/lib/health/zones";
+import { checkScanUpload } from "@/lib/scan.functions";
 import { cn } from "@/lib/utils";
 import { ZoneBadge, zoneText } from "./ZoneBadge";
 import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
@@ -57,8 +60,15 @@ const STEPS = ["Upload report", "Review & edit", "Saved"] as const;
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** The file did not pass the safety check; the person has already been told why. */
+class ScanRefused extends Error {}
+
 export function LabScanner() {
   const { addEntry, profile } = useHealth();
+  const check = useServerFn(checkScanUpload);
+  // Why the last file was refused, shown under the drop area until another file is chosen.
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const sex = profile.sex;
   const [source, setSource] = useState<Source | null>(null);
   const [phase, setPhase] = useState<Phase>("empty");
@@ -84,6 +94,7 @@ export function LabScanner() {
 
   const start = (next: Source, name: string, review = false) => {
     setSource(next);
+    setRefusal(null);
     setSaved(false);
     setPhase(review ? "review" : "empty");
     setRows([]);
@@ -93,14 +104,12 @@ export function LabScanner() {
 
   const pick = (file: File | undefined) => {
     if (!file) return;
-    if (!isReadableReport(file)) {
-      toast.error("Choose a PDF, or a JPG or PNG photo of the report.");
+    const problem = fileProblem(file);
+    if (problem) {
+      setRefusal(problem);
       return;
     }
-    if (file.size > 20 * 1024 * 1024) {
-      toast.error("That file is larger than 20 MB. Choose a smaller one.");
-      return;
-    }
+    setRefusal(null);
     start({ type: "file", file, url: file.type.startsWith("image/") ? URL.createObjectURL(file) : null }, file.name.replace(/\.[^.]+$/, "").slice(0, 60));
   };
 
@@ -138,12 +147,41 @@ export function LabScanner() {
         apply(parseLabText(SAMPLE_LAB_TEXT));
         return;
       }
+      // The safety and document check comes first; nothing is read from a file that does not pass it.
+      setChecking(true);
+      setProgress(4);
+      const refuse = (message: string, drop = true) => {
+        // A refused file is cleared at once; when only the check failed, the file stays so it can be tried again.
+        if (drop) clear();
+        else setPhase("empty");
+        setRefusal(message);
+        return new ScanRefused(message);
+      };
+      const { prepareUpload, UploadError } = await import("@/lib/health/attachment");
+      let upload;
+      try {
+        upload = await prepareUpload(source.file);
+      } catch (error) {
+        if (error instanceof UploadError) throw refuse(error.message);
+        throw error;
+      }
+      setProgress(10);
+      const verdict = await check({ data: { purpose: kind === "lab" ? "lab" : "prescription", upload } });
+      if (!verdict.ok) {
+        if (verdict.refused) throw refuse(verdict.message);
+        throw refuse(`The safety check could not run, so the file was not read. ${FAILURE_TEXT[verdict.reason]}${verdict.detail ? ` ${verdict.detail}` : ""}`, false);
+      }
+      setChecking(false);
       const { readReportText } = await import("@/lib/health/report-reader");
-      apply(parseLabText(await readReportText(source.file, setProgress)));
+      apply(parseLabText(await readReportText(source.file, (pct) => setProgress(20 + pct * 0.8))));
     } catch (error) {
-      console.error("Reading the report failed:", error);
-      setPhase("empty");
+      if (!(error instanceof ScanRefused)) {
+        console.error("Reading the report failed:", error);
+        setPhase("empty");
+      }
       throw error;
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -228,9 +266,9 @@ export function LabScanner() {
             <div className="grid justify-items-center gap-3 px-6 text-center">
               <ScanLine size={28} strokeWidth={1.5} className="text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
-                Drop a lab report PDF or a photo here.
+                Drop a {kind === "lab" ? "lab report" : "prescription"} PDF or a photo here.
                 <br />
-                It is read on this device and the file is never uploaded.
+                A small copy is checked for safety first, then it is read on this device. The file is never stored.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 <button type="button" className={btnQuiet} onClick={() => fileInput.current?.click()}>
@@ -268,17 +306,46 @@ export function LabScanner() {
               <X size={14} strokeWidth={1.5} />
             </button>
           )}
-          <input ref={fileInput} type="file" accept="application/pdf,image/*" className="sr-only" aria-label="Choose report file" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+          <input ref={fileInput} type="file" accept={UPLOAD_ACCEPT} className="sr-only" aria-label="Choose report file" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
           <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Take a photo of the report" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
 
+        {refusal && (
+          <div role="alert" data-scan-refusal className="flex items-start gap-2.5 rounded-xl border border-zone-danger/30 bg-zone-danger-tint px-4 py-3 text-sm leading-relaxed text-foreground">
+            <ShieldAlert size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-zone-danger" />
+            <p className="min-w-0 flex-1">{refusal}</p>
+            <button type="button" aria-label="Dismiss" onClick={() => setRefusal(null)} className="tap relative -mr-1 grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              <X size={14} strokeWidth={1.5} />
+            </button>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <span className="text-xs text-muted-foreground">What are you scanning</span>
+          <SquashToggle
+            size="sm"
+            label="Record type"
+            value={kind}
+            onChange={(next) => {
+              setKind(next);
+              setRefusal(null);
+            }}
+            options={[
+              { value: "lab", label: "Lab report" },
+              { value: "prescription", label: "Prescription" },
+            ]}
+          />
+        </div>
+
         <ProgressButton
-          label="Extract Lab Report"
+          label={kind === "lab" ? "Extract Lab Report" : "Extract Prescription"}
           doneLabel="Values extracted"
           icon={<ScanLine {...ic} />}
           disabled={!hasReport}
           onRun={extract}
-          onError={() => toast.error("The report could not be read. Try a sharper photo, or a PDF downloaded from the lab.")}
+          onError={(error) => {
+            if (!(error instanceof ScanRefused)) toast.error("The report could not be read. Try a sharper photo, or a PDF downloaded from the lab.");
+          }}
         />
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           <button type="button" className={btnQuiet} onClick={() => start({ type: "sample" }, "Full body checkup")}>
@@ -301,7 +368,9 @@ export function LabScanner() {
                 ? `${rows.length} ${rows.length === 1 ? "value" : "values"} found, ${flagged} outside range. Check each one against the report, then correct, add or remove before saving.`
                 : "Nothing detected yet. Add each value from the report with the menu below."
               : phase === "loading"
-                ? "Reading the report."
+                ? checking
+                  ? "Checking the file before it is read."
+                  : "Reading the report."
                 : "Detected values appear here for you to check. Nothing is saved until you confirm."}
           </p>
         </div>
@@ -422,24 +491,13 @@ export function LabScanner() {
           )}
         </Handoff>
 
-        <div className="grid gap-3 border-t pt-5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
+        <div className="grid gap-3 border-t pt-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div className="grid gap-1.5">
             <label htmlFor="lab-title" className="text-xs text-muted-foreground">
               Name this record
             </label>
             <input id="lab-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} disabled={phase !== "review"} placeholder="Annual full body checkup" className={inputCls} />
           </div>
-          <SquashToggle
-            size="sm"
-            label="Record type"
-            value={kind}
-            onChange={setKind}
-            options={[
-              { value: "lab", label: "Lab report" },
-              { value: "prescription", label: "Prescription" },
-            ]}
-            className="h-11 items-center self-end"
-          />
           <button type="button" className={btnPrimary} disabled={phase !== "review"} onClick={save}>
             Save to Profile
           </button>

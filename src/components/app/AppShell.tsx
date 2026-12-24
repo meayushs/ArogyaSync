@@ -36,7 +36,7 @@ const MemoBrandLogo = memo(BrandLogo);
 const MemoSiteFooter = memo(SiteFooter);
 
 type PillEdges = { left: number; right: number };
-type ActiveRun = { from: PillEdges; to: PillEdges; forward: boolean; anim: Animation };
+type ActiveRun = { from: PillEdges; to: PillEdges; forward: boolean; anims: Animation[] };
 
 const FRONT_MS = 185;
 const TAIL_DELAY_MS = 45;
@@ -76,6 +76,9 @@ const clipInset = ({ left, right }: PillEdges) =>
 // Compositor-driven liquid pill: animates clip-path via WAAPI (zero layout/reflow per frame).
 // The destination-facing edge leads, then the trailing edge catches up and snaps into place.
 function LiquidTabPill({ current, variant }: { current: string; variant: "mobile" | "desktop" }) {
+  // The pill is three stacked layers that move as one: a light-blue ring one pixel outside the tab, a sky-blue
+  // edge on the tab's outline, and the navy fill one pixel inside. Each layer's box is offset by a pixel, so the
+  // same clip-path gives all three the right size.
   const ref = useRef<HTMLSpanElement>(null);
   const rectsRef = useRef(new Map<string, PillEdges>());
   const edgesRef = useRef<PillEdges | null>(null);
@@ -85,25 +88,32 @@ function LiquidTabPill({ current, variant }: { current: string; variant: "mobile
   currentRef.current = current;
   const reducedMotion = useReducedMotion();
 
+  const layersOf = (el: HTMLSpanElement) => Array.from(el.children) as HTMLElement[];
+
   const cancelRun = () => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
     if (runRef.current) {
-      const { from, to, forward, anim } = runRef.current;
-      const elapsed = typeof anim.currentTime === "number" ? anim.currentTime : 0;
-      edgesRef.current = edgeAt(from, to, forward, elapsed);
-      anim.cancel();
+      const { from, to, forward, anims } = runRef.current;
+      const time = anims[0]?.currentTime;
+      edgesRef.current = edgeAt(from, to, forward, typeof time === "number" ? time : 0);
+      for (const anim of anims) anim.cancel();
       runRef.current = null;
     }
+  };
+
+  const place = (el: HTMLSpanElement, edges: PillEdges) => {
+    const clip = clipInset(edges);
+    for (const layer of layersOf(el)) layer.style.clipPath = clip;
+    el.style.opacity = "1";
   };
 
   const snapTo = (el: HTMLSpanElement, edges: PillEdges) => {
     cancelRun();
     edgesRef.current = edges;
-    el.style.clipPath = clipInset(edges);
-    el.style.opacity = "1";
+    place(el, edges);
   };
 
   const measureAll = (parent: HTMLElement) => {
@@ -149,7 +159,8 @@ function LiquidTabPill({ current, variant }: { current: string; variant: "mobile
     const target = rectsRef.current.get(current);
     if (!target) return;
     const prev = edgesRef.current;
-    if (!prev || reducedMotion || typeof el.animate !== "function") {
+    const layers = layersOf(el);
+    if (!prev || reducedMotion || layers.some((layer) => typeof layer.animate !== "function")) {
       snapTo(el, target);
       return;
     }
@@ -160,8 +171,7 @@ function LiquidTabPill({ current, variant }: { current: string; variant: "mobile
     cancelRun();
     const from = edgesRef.current ?? prev;
     const forward = target.left >= from.left;
-    el.style.clipPath = clipInset(from);
-    el.style.opacity = "1";
+    place(el, from);
     const keyframes: Keyframe[] = [];
     for (let i = 0; i <= KEYFRAME_STEPS; i++) {
       const elapsed = (TOTAL_MS * i) / KEYFRAME_STEPS;
@@ -170,27 +180,28 @@ function LiquidTabPill({ current, variant }: { current: string; variant: "mobile
     // Start on the first paintable frame so route-mount layout never eats the leading-edge stretch.
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
-      const anim = el.animate(keyframes, { duration: TOTAL_MS, easing: "linear", fill: "forwards" });
-      const run: ActiveRun = { from, to: target, forward, anim };
+      // The layers start in the same frame with the same keyframes, so the edge never separates from the fill.
+      const anims = layers.map((layer) => layer.animate(keyframes, { duration: TOTAL_MS, easing: "linear", fill: "forwards" }));
+      const run: ActiveRun = { from, to: target, forward, anims };
       runRef.current = run;
-      anim.onfinish = () => {
+      const first = anims[0];
+      if (!first) return;
+      first.onfinish = () => {
         if (runRef.current !== run) return;
         edgesRef.current = target;
-        el.style.clipPath = clipInset(target);
-        anim.cancel();
+        place(el, target);
+        for (const anim of anims) anim.cancel();
         runRef.current = null;
       };
     });
   }, [current, reducedMotion]);
 
   return (
-    <span
-      ref={ref}
-      aria-hidden="true"
-      data-tab-highlight={variant}
-      style={{ opacity: 0, willChange: "clip-path" }}
-      className="pointer-events-none absolute inset-0 rounded-full bg-ink dark:bg-primary"
-    />
+    <span ref={ref} aria-hidden="true" data-tab-pill={variant} style={{ opacity: 0 }} className="pointer-events-none absolute inset-0">
+      <span style={{ willChange: "clip-path" }} className="absolute -inset-px rounded-full bg-nav-pill-ring" />
+      <span data-tab-highlight={variant} style={{ willChange: "clip-path" }} className="absolute inset-0 rounded-full bg-nav-pill-border" />
+      <span style={{ willChange: "clip-path" }} className="absolute inset-px rounded-full bg-nav-pill" />
+    </span>
   );
 }
 
@@ -243,7 +254,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "relative whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring md:max-lg:px-2 md:max-lg:text-xs",
-                      active ? "text-ink-foreground dark:text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                      active ? "text-nav-pill-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     <span className="relative">{tab.label}</span>
@@ -334,7 +345,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex min-w-0 flex-col items-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                  active ? "text-ink-foreground dark:text-primary-foreground" : "text-muted-foreground",
+                  active ? "text-nav-pill-foreground" : "text-muted-foreground",
                 )}
               >
                 <tab.icon {...ic} className="relative" />
