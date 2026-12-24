@@ -157,7 +157,7 @@ function AuthPage() {
   if (sent) {
     return (
       <AuthLayout>
-        <MailCheck size={24} strokeWidth={1.5} className="text-primary" />
+        <MailCheck size={24} strokeWidth={1.5} className="text-royal" />
         <h1 className="mt-4 heading text-4xl leading-tight">Check your email</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
           If an account exists, a password reset link is on its way to{" "}
@@ -179,7 +179,7 @@ function AuthPage() {
     <AuthLayout>
         {verifying ? (
           <ContentReveal key="verify">
-            <MailCheck size={24} strokeWidth={1.5} className="text-primary" />
+            <MailCheck size={24} strokeWidth={1.5} className="text-royal" />
             <h1 className="mt-4 heading text-4xl leading-tight">Check your inbox</h1>
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
               We sent a verification link to <span className="font-medium text-foreground">{email.trim()}</span>.
@@ -197,7 +197,7 @@ function AuthPage() {
             </p>}
             <div className="mt-5 border-t pt-4 text-sm">
               <button type="button" disabled={busy || resending}
-                className="text-primary underline-offset-4 outline-hidden hover:underline focus-visible:underline disabled:opacity-60 max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                className="text-royal underline-offset-4 outline-hidden hover:underline focus-visible:underline disabled:opacity-60 max-md:inline-flex max-md:min-h-11 max-md:items-center"
                 onClick={() => switchMode("signin")}>Back to Login</button>
             </div>
           </ContentReveal>
@@ -314,7 +314,7 @@ function AuthPage() {
               {mode === "forgot" ? (
                 <button
                   type="button"
-                  className="text-primary underline-offset-4 outline-hidden hover:underline focus-visible:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                  className="text-royal underline-offset-4 outline-hidden hover:underline focus-visible:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
                   onClick={() => switchMode("signin")}
                 >
                   Back to sign in

@@ -42,7 +42,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                 key={figure}
                 className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-4 border-b border-foreground/10 py-4"
               >
-                <dt className="num text-2xl text-primary">{figure}</dt>
+                <dt className="num text-2xl text-royal">{figure}</dt>
                 <dd className="text-sm leading-relaxed text-muted-foreground">{text}</dd>
               </div>
             ))}

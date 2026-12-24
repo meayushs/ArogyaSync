@@ -26,7 +26,7 @@ function Tile({ icon, label, value, unit }: { icon: ReactNode; label: string; va
   return (
     <div className="min-w-0 rounded-2xl border bg-card p-4 max-sm:p-3">
       <dt className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="shrink-0 text-primary">{icon}</span>
+        <span className="shrink-0 text-royal">{icon}</span>
         <span className="truncate">{label}</span>
       </dt>
       <dd className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
@@ -123,7 +123,7 @@ export function WatchPill() {
   const w = useWatch();
   return (
     <div className="inline-flex h-11 max-w-full items-center gap-2 rounded-full border bg-card pl-4 pr-1.5 text-xs shadow-card">
-      <Watch {...ic} className="shrink-0 text-primary" />
+      <Watch {...ic} className="shrink-0 text-royal" />
       <span className="font-medium max-[359px]:hidden">Smartwatch</span>
       <span className={cn("size-1.5 shrink-0 rounded-full", w.connected ? "bg-zone-normal" : "bg-muted-foreground/50")} />
       <span className="min-w-0 truncate text-muted-foreground">

@@ -40,7 +40,7 @@ function Chip({ on, onClick, children, radio }: { on: boolean; onClick: () => vo
       className={cn(
         "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors max-md:h-11 max-md:px-4 max-md:text-[13px]",
         focusRing,
-        on ? "border-primary/45 bg-accent text-accent-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground",
+        on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground",
       )}
     >
       {children}

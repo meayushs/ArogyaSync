@@ -61,7 +61,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
               >
                 <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-primary/60 bg-secondary text-primary">
+                  <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-royal/60 bg-secondary text-royal">
                     <Icon size={15} strokeWidth={1.5} />
                   </span>
                   <Heart

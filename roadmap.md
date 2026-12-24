@@ -50,3 +50,5 @@
 - [x] Vitals Trends: 24H to All plus Custom Range, filters by metric, source and status, Reset, empty state
 - [ ] Owner to try one real report, one prescription and one unrelated photo while signed in (the check was run against Groq directly and the screens with a stand-in session)
 - [ ] Owner to add the new Groq key on Vercel too, and note Groq's free tier allows about two image checks a minute
+
+- [x] Controls in Charcoal Blue (light) and Icy Blue (dark); tab pill with the matching 1px border

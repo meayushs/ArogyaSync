@@ -35,7 +35,7 @@ export function RefinedModal({
         )}
       >
         <div className="grid justify-items-center gap-3 px-6 pb-5 pt-7 text-center max-md:shrink-0">
-          <span className="grid size-11 place-items-center rounded-full border bg-secondary text-primary shadow-knob">
+          <span className="grid size-11 place-items-center rounded-full border bg-secondary text-royal shadow-knob">
             {icon}
           </span>
           <DialogTitle className="heading text-xl leading-tight">{title}</DialogTitle>

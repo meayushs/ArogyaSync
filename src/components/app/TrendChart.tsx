@@ -118,7 +118,7 @@ export function TrendChart({
               const { cx, cy, payload } = raw as DotProps;
               if (cx === undefined || cy === undefined || !payload) return <g key="empty" />;
               const selected = payload.id === selectedId;
-              const color = zoneOf ? ZONE_COLOR[zoneOf(payload.value)] : "var(--primary)";
+              const color = zoneOf ? ZONE_COLOR[zoneOf(payload.value)] : "var(--royal)";
               return (
                 <g
                   key={payload.id}

@@ -310,7 +310,7 @@ function Overview() {
         />
         <ul className="mt-5 grid gap-4 sm:grid-cols-2">
           <li className="surface flex gap-4 p-5">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-primary text-primary">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-royal text-royal">
               <Languages size={18} strokeWidth={1.5} />
             </span>
             <div>
@@ -322,7 +322,7 @@ function Overview() {
             </div>
           </li>
           <li className="surface flex gap-4 p-5">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-primary text-primary">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-royal text-royal">
               <Pill size={18} strokeWidth={1.5} />
             </span>
             <div>
