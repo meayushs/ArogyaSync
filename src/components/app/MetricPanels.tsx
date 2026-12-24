@@ -38,7 +38,7 @@ const PANEL_ICON: Record<MetricGroup, LucideIcon> = {
 
 /** Dashboard reference copy only; measured units and clinical ranges stay unchanged. */
 function referenceText(row: PanelSummary["rows"][number]) {
-  if (row.id === "spo2" && row.range === "95 or above") return ">= 95%";
+  if (row.id === "spo2" && row.range === "95 or above") return "95% or higher";
   if (row.id === "steps" && row.range === "–") return "No standard range";
   return `${row.range} ${row.unit}`;
 }
@@ -163,7 +163,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
             </div>
             <div className="grid gap-2.5 border-t pt-3 text-xs text-muted-foreground">
               <TickedBar label="Health summary: values in range" value={measured ? (inRange / measured) * 100 : 0} tone="primary" className="h-3" />
-              <span className="truncate">Discuss your values with KayaSaiyam AI</span>
+              <span>Ask AI about your results</span>
             </div>
           </Link>
         </li>
@@ -314,15 +314,15 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                   </span>
                 </td>
                 <td className="num whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1">
-                    {referenceText(r)}
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span>{referenceText(r)}</span>
                     <OriginPopover
                       label={`Reference range for ${r.label}`}
                       trigger={
                         <button
                           type="button"
                           aria-label={`About the reference range for ${r.label}`}
-                          className="tap relative grid size-7 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-secondary data-[state=open]:text-primary"
+                          className="relative grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-secondary data-[state=open]:text-primary max-md:size-11"
                         >
                           <Info size={14} strokeWidth={1.5} />
                         </button>
@@ -370,7 +370,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                   {r.zone ? (
                     <ZoneBadge zone={r.zone} className="h-5 px-2 text-[11px]" />
                   ) : (
-                    <span className="text-xs text-muted-foreground">{r.value ? "No set range" : "Not recorded"}</span>
+                    <span className="text-xs text-muted-foreground">{r.value !== undefined ? (r.id === "steps" ? "No goal set" : "No standard range") : "Not recorded"}</span>
                   )}
                 </td>
                 <td className="num whitespace-nowrap px-4 py-3 text-right text-xs text-muted-foreground sm:px-6">

@@ -88,7 +88,7 @@ export function WatchCard() {
             <>
               <button type="button" className={btnPrimary} onClick={w.sync} disabled={w.syncing} aria-busy={w.syncing}>
                 {w.syncing ? spin : <RefreshCw {...ic} />}
-                {w.syncing ? "Syncing" : "Sync Now"}
+                {w.syncing ? "Syncing" : "Sync now"}
               </button>
               <button type="button" className={btnQuiet} onClick={w.disconnect} disabled={w.disconnecting || w.syncing}>
                 Disconnect
@@ -135,10 +135,10 @@ export function WatchPill() {
           onClick={w.sync}
           disabled={w.syncing}
           aria-busy={w.syncing}
-          className="tap inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 font-medium text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45"
+          className="tap relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-input bg-transparent px-3 font-medium text-primary outline-hidden transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45 dark:border-primary"
         >
           {w.syncing && <LoaderCircle size={13} strokeWidth={1.5} className="animate-spin motion-reduce:animate-none" />}
-          {w.syncing ? "Syncing" : "Sync Now"}
+          {w.syncing ? "Syncing" : "Sync now"}
         </button>
       ) : (
         <Link

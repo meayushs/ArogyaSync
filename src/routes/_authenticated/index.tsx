@@ -9,7 +9,7 @@ import { SectionHeader } from "@/components/app/SectionHeader";
 import { WatchPill } from "@/components/app/WatchCard";
 import { useWatch } from "@/hooks/use-watch";
 import { ZoneBadge } from "@/components/app/ZoneBadge";
-import { btnInk, btnQuiet, ic } from "@/components/app/styles";
+import { btnPrimary, btnQuiet, ic } from "@/components/app/styles";
 import { LiquidHeart } from "@/components/craft/LiquidHeart";
 import { fmtStamp } from "@/lib/health/format";
 import { questionDraft } from "@/lib/health/kaya";
@@ -143,8 +143,8 @@ function Overview() {
                 : "Start your record with a reading or a lab report."}
           </p>
           <div className="mt-5 flex justify-center">
-            <Link to="/log" className={btnInk}>
-              Scan or log record
+            <Link to="/log" className={btnPrimary}>
+              Add a record
               <ArrowRight {...ic} />
             </Link>
           </div>
@@ -169,7 +169,7 @@ function Overview() {
           </div>
           <p className="mx-auto mt-3 max-w-xs text-center text-xs leading-relaxed text-muted-foreground">
             {measured
-              ? "of your recorded values sit within their reference range"
+              ? "of your recorded values are within normal range"
               : "Your balance appears here once a value is recorded"}
           </p>
 
@@ -181,7 +181,7 @@ function Overview() {
                 across {recorded} of {panels.length} panels
               </dd>
             </div>
-            <div className="rounded-2xl border bg-card p-4 shadow-pop">
+            <div className={`rounded-2xl border p-4 shadow-pop${measured > inRange ? " border-l-4 border-l-zone-borderline bg-zone-borderline-tint" : " bg-card"}`}>
               <dt className="text-xs text-muted-foreground">Outside range</dt>
               <dd className={`num mt-2 text-3xl leading-none${measured > inRange ? " text-zone-borderline" : ""}`}>{measured - inRange}</dd>
               <dd className="mt-2 text-xs text-muted-foreground">
@@ -228,7 +228,7 @@ function Overview() {
           )}
           {measured > 0 ? (
             <Link to="/trends" className={`${btnQuiet} h-11 border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-500 dark:bg-secondary dark:hover:bg-accent`}>
-              Open trends
+              View trends
             </Link>
           ) : (
             <button
@@ -263,7 +263,7 @@ function Overview() {
 
       <PanelTable panels={panels} active={active} />
 
-      <section aria-labelledby="validation-title" className="grid gap-5 lg:grid-cols-2">
+      <section aria-labelledby="validation-title" className="grid items-start gap-5 lg:grid-cols-2">
         <article className="surface p-5 sm:p-6">
           <SectionHeader
             id="validation-title"
@@ -280,7 +280,7 @@ function Overview() {
             title="Aligned with World Health Organization guidelines"
             subtitle="How systolic blood pressure readings are categorized"
           />
-          <dl className="mt-5 grid gap-px overflow-hidden rounded-lg border bg-border text-sm">
+          <dl className="mt-4 grid gap-px overflow-hidden rounded-lg border bg-border text-sm">
             {(
               [
                 ["normal", "< 125 mmHg"],
@@ -313,8 +313,7 @@ function Overview() {
             <div>
               <h3 className="font-medium">Hindi and Hinglish voice</h3>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                Say a reading aloud, the way you would tell a family member, and have it logged.
-                Built on the browser's own speech recognition.
+                Say a reading aloud, the way you would tell a family member, and have it logged instantly on your device.
               </p>
             </div>
           </li>

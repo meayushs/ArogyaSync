@@ -64,3 +64,5 @@
 - [x] Overview polish: eighth summary card, no panel hearts, one primary CTA, matching stat cards, typed AI draft handoff; verified at 375px, 768px and 1280px in both themes with a stand-in session
 
 - [x] Overview: all 14 contrast, copy, consolidation, chevron and secondary-button refinements; verified at 375px and 1280px in both themes with an isolated sample session, Axe amber contrast passes, 88 tests pass.
+
+- [x] Overview: all 15 targeted Normal contrast, copy, footer, trust-card, reference-info, secondary-sync and amber-stat refinements verified at 375px and 1280px in both themes with an isolated sample session; Normal/amber Axe contrast passes, zero-count stat stays neutral, 88 tests pass.

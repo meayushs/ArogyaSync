@@ -22,7 +22,7 @@ export function SiteFooter() {
   return (
     <div className="mt-6 max-md:pb-[calc(6rem+env(safe-area-inset-bottom))]">
       <footer className="overflow-hidden border-t border-foreground/10">
-        <div className="relative mx-auto w-full max-w-7xl px-4 pb-28 pt-10 sm:px-6 sm:pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-16 lg:gap-y-10 lg:px-8 lg:pt-12">
+        <div className="relative mx-auto w-full max-w-7xl px-4 pb-28 pt-10 sm:px-6 sm:pb-10 lg:grid lg:grid-cols-4 lg:gap-x-12 lg:gap-y-10 lg:px-8 lg:pt-12">
           <div className="min-w-0">
             <Link
               to="/"
@@ -38,7 +38,7 @@ export function SiteFooter() {
 
           <nav
             aria-label="Footer"
-            className="mt-10 grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-3 lg:mt-0 lg:gap-x-16"
+            className="mt-10 grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-3 lg:col-span-3 lg:mt-0 lg:gap-x-12"
           >
             <div>
               <div className={heading}>Platform</div>
@@ -70,7 +70,7 @@ export function SiteFooter() {
             </div>
           </nav>
 
-          <div className="mt-10 border-t border-foreground/10 pt-6 sm:max-lg:ml-72 sm:max-lg:min-h-32 lg:col-start-2 lg:mt-0 lg:w-0 lg:min-w-full">
+          <div className="mt-10 border-t border-foreground/10 pt-6 sm:max-lg:ml-72 sm:max-lg:min-h-32 lg:col-span-3 lg:col-start-2 lg:mt-0">
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
               <p className="whitespace-nowrap text-xs text-muted-foreground">
                 © 2026 ArogyaSync. All rights reserved.

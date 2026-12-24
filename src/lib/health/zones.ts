@@ -184,7 +184,7 @@ export const ZONE_LABEL: Record<Zone, string> = {
 };
 
 export const ZONE_COLOR: Record<Zone, string> = {
-  normal: "var(--zone-normal)",
+  normal: "var(--chart-1)",
   borderline: "var(--chart-2)",
   danger: "var(--zone-danger)",
 };
