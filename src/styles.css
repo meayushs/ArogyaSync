@@ -135,9 +135,9 @@
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  /* Interactive controls: Charcoal Blue on light, Icy Blue on dark. */
-  --primary: #353a4c;
-  --primary-hover: #2a2e3d;
+  /* Interactive controls: French Blue on light, Icy Blue on dark. */
+  --primary: #394988;
+  --primary-hover: #2e3b6e;
   --primary-foreground: #ffffff;
   /* Royal blue stays for charts, decorative icons and text links. */
   --royal: oklch(0.533 0.191 262.7); /* #2B63D9 */
@@ -151,12 +151,12 @@
   --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.946 0.016 266.3); /* #E8EDF8 cool hairline */
   --input: oklch(0.93 0.019 266); /* #E2E8F5 */
-  --ring: #353a4c;
+  --ring: #394988;
 
   /* Contrast pill and mini-card */
   --ink: oklch(0.245 0.022 269.2); /* #1C202B obsidian charcoal */
-  /* Active tab pill: Charcoal Blue with a 1px Icy Blue border; the dark theme is the exact inverse. */
-  --nav-pill: #353a4c;
+  /* Active tab pill: French Blue with a 1px Icy Blue border; the dark theme is the exact inverse. */
+  --nav-pill: #394988;
   --nav-pill-foreground: #ffffff;
   --nav-pill-border: #aed5f5;
   --nav-pill-ring: transparent;
@@ -219,7 +219,7 @@
   --card: oklch(0.229 0.03 269.8); /* #171C2B slate navy */
   --primary: #aed5f5;
   --primary-hover: #99c8f2;
-  --primary-foreground: #353a4c;
+  --primary-foreground: #394988;
   --royal: oklch(0.599 0.202 263.1); /* #3B76F6 */
   --secondary: oklch(0.267 0.037 268.3); /* #1E2538 */
   --muted: oklch(0.267 0.037 268.3);
@@ -234,8 +234,8 @@
 
   --ink: oklch(0.964 0.01 267.4);
   --nav-pill: #aed5f5;
-  --nav-pill-foreground: #353a4c;
-  --nav-pill-border: #353a4c;
+  --nav-pill-foreground: #394988;
+  --nav-pill-border: #394988;
   --ink-foreground: oklch(0.211 0.025 270);
   --glow-a: oklch(0.599 0.202 263.1 / 0.2);
   --glow-b: oklch(0.624 0.108 268.6 / 0.16);
