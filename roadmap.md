@@ -13,3 +13,7 @@
 - [x] Panel Detail pop-up (opens from a panel card)
 - [x] Edit Metric pop-up (correct a saved value from history)
 - [x] Manrope numbers and the seven kit controls (stepper, ticked progress, slider, pop-up window, pointer pop-up, pagination, radio)
+- [x] Profile avatar with hover menu (Profile, Settings, Logout)
+- [x] Health profile page saved to MongoDB and sent to KayaSaiyam AI
+- [x] Settings page: theme, units, AI style, password, data export, clear AI history, delete account
+- [ ] Owner to confirm with a real account: change password, and delete a throwaway account end to end (signed-in checks are not available to the agent on this project)

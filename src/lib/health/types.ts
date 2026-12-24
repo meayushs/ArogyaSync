@@ -5,8 +5,11 @@ export type Sex = "female" | "male";
 export interface Profile {
   name: string;
   age?: number;
+  /** Set only for female or male, the two that change a reference range. */
   sex?: Sex;
   email: string;
+  /** Profile picture as a data URL, when one was uploaded. */
+  avatar?: string;
 }
 
 export const METRIC_KEYS = [

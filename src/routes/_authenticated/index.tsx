@@ -10,7 +10,7 @@ import { btnInk, btnQuiet, ic } from "@/components/app/styles";
 import { LiquidHeart } from "@/components/craft/LiquidHeart";
 import { fmtStamp } from "@/lib/health/format";
 import { panelSummaries } from "@/lib/health/snapshot";
-import { useHealth } from "@/lib/health/store";
+import { useGlucose, useHealth } from "@/lib/health/store";
 import type { MetricGroup, Zone } from "@/lib/health/types";
 import { GROUPS } from "@/lib/health/zones";
 
@@ -42,7 +42,24 @@ export const Route = createFileRoute("/_authenticated/")({
 function Overview() {
   const { ready, failed, entries, snapshot, profile, loadSample } = useHealth();
   const search = Route.useSearch();
-  const panels = useMemo(() => panelSummaries(snapshot, profile.sex), [snapshot, profile.sex]);
+  const glu = useGlucose();
+  const panels = useMemo(
+    () =>
+      panelSummaries(snapshot, profile.sex).map((p) =>
+        p.group !== "glycemic"
+          ? p
+          : {
+              ...p,
+              // Blood sugar is shown in the unit chosen in Settings; the stored value stays in mg/dL.
+              rows: p.rows.map((r) =>
+                r.id === "fasting_glucose" || r.id === "pp_glucose"
+                  ? { ...r, unit: glu.label, range: glu.range(r.range), ...(r.value !== undefined ? { value: glu.show(Number(r.value)) } : {}) }
+                  : r,
+              ),
+            },
+      ),
+    [snapshot, profile.sex, glu],
+  );
 
   if (!ready) return <PageSkeleton />;
 

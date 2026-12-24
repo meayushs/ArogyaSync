@@ -1,9 +1,9 @@
 import type { Db } from "mongodb";
 import { PANEL_NAMES, checkupSchema, type Checkup, type PanelName } from "./health/rows";
-import type { Sex } from "./health/types";
+import { profileFromStored, settingsFromStored, type ProfileFields, type Settings } from "./health/profile";
 import { MongoError, withDb, type MongoFailure } from "./mongo.server";
 
-// Collections: users { userId, email, name, age, sex, createdAt }, checkups, ai_consultations.
+// Collections: users { userId, email, createdAt, the health profile fields, settings }, checkups, ai_consultations.
 // Every query is filtered by the signed-in user's id, which comes from their verified token.
 
 interface CheckupDoc extends Omit<Checkup, "id" | "recordedAt"> {
@@ -14,13 +14,11 @@ interface CheckupDoc extends Omit<Checkup, "id" | "recordedAt"> {
   updatedAt: Date;
 }
 
-export interface UserProfile {
+export interface UserProfile extends ProfileFields {
   userId: string;
   email: string;
-  name: string;
-  age: number | null;
-  sex: Sex | null;
   createdAt: string | null;
+  settings: Settings;
 }
 
 export type RecordsFailure = MongoFailure | "not_found" | "already_saved";
@@ -82,20 +80,21 @@ export async function readProfile(db: Db, userId: string, claims: Claims): Promi
         userId,
         name,
         ...(Number.isInteger(age) && age > 0 && age < 130 ? { age } : {}),
-        ...(sex === "female" || sex === "male" ? { sex } : {}),
+        ...(sex === "female" || sex === "male" || sex === "other" ? { sex } : {}),
         createdAt: new Date(),
       },
     },
     { upsert: true, returnDocument: "after" },
   );
   const stored: Record<string, unknown> = doc ?? {};
+  const fields = profileFromStored(stored);
   return {
+    ...fields,
+    name: fields.name || name,
     userId,
     email,
-    name: typeof stored["name"] === "string" ? stored["name"] : name,
-    age: typeof stored["age"] === "number" ? stored["age"] : null,
-    sex: stored["sex"] === "female" || stored["sex"] === "male" ? stored["sex"] : null,
     createdAt: stored["createdAt"] instanceof Date ? stored["createdAt"].toISOString() : null,
+    settings: settingsFromStored(stored["settings"]),
   };
 }
 
@@ -204,3 +203,82 @@ export async function saveConsultation(userId: string, prompt: string, response:
     console.error("[KayaSaiyam] The consultation could not be saved to MongoDB.");
   }
 }
+
+/** Saves the health profile. A field left empty is removed from the document rather than stored as a blank. */
+export const writeProfile = (userId: string, claims: Claims, fields: ProfileFields) =>
+  attempt<{ profile: UserProfile }>(() =>
+    withDb(async (db) => {
+      const set: Record<string, unknown> = { updatedAt: new Date() };
+      const unset: Record<string, ""> = {};
+      for (const [key, value] of Object.entries(fields)) {
+        if (value === null || (Array.isArray(value) && value.length === 0)) unset[key] = "";
+        else set[key] = value;
+      }
+      await db
+        .collection("users")
+        .updateOne(
+          { userId },
+          { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}), $setOnInsert: { userId, createdAt: new Date() } },
+          { upsert: true },
+        );
+      return { ok: true as const, profile: await readProfile(db, userId, claims) };
+    }),
+  );
+
+export const writeSettings = (userId: string, settings: Settings) =>
+  attempt<{ settings: Settings }>(() =>
+    withDb(async (db) => {
+      await db
+        .collection("users")
+        .updateOne({ userId }, { $set: { settings, updatedAt: new Date() }, $setOnInsert: { userId, createdAt: new Date() } }, { upsert: true });
+      return { ok: true as const, settings };
+    }),
+  );
+
+function parsed(text: unknown): unknown {
+  if (typeof text !== "string") return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/** Everything kept about this user, for their own backup file. */
+export const exportEverything = (userId: string, claims: Claims) =>
+  attempt(() =>
+    withDb(async (db) => {
+      const [profile, list, talks] = await Promise.all([
+        readProfile(db, userId, claims),
+        readCheckups(db, userId, 5000),
+        db.collection("ai_consultations").find({ userId }).sort({ createdAt: -1 }).limit(2000).toArray(),
+      ]);
+      return {
+        ok: true as const,
+        // Built as text here so the answers, whatever their shape, travel as one plain value.
+        json: JSON.stringify(
+          {
+            app: "ArogyaSync",
+            exportedAt: new Date().toISOString(),
+            profile,
+            checkups: list,
+            aiConsultations: talks.map((t) => ({
+              prompt: typeof t["prompt"] === "string" ? t["prompt"] : "",
+              response: parsed(t["response"]),
+              createdAt: t["createdAt"] instanceof Date ? t["createdAt"].toISOString() : null,
+            })),
+          },
+          null,
+          2,
+        ),
+      };
+    }),
+  );
+
+export const clearConsultations = (userId: string) =>
+  attempt<{ deleted: number }>(() =>
+    withDb(async (db) => {
+      const res = await db.collection("ai_consultations").deleteMany({ userId });
+      return { ok: true as const, deleted: res.deletedCount };
+    }),
+  );

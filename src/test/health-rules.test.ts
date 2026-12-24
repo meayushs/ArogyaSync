@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { reviewStatus } from "@/components/app/LabScanner";
 import { validateVitals } from "@/components/app/VitalsForm";
 import { signUpErrors } from "@/lib/auth-rules";
+import { DEFAULT_SETTINGS, EMPTY_PROFILE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
 import { isIndianHomeFood } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
 import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
@@ -261,5 +262,56 @@ describe("history page numbers", () => {
     expect(pageWindow(6, 12)).toEqual([1, 0, 5, 6, 7, 0, 12]);
     expect(pageWindow(1, 12)).toEqual([1, 2, 3, 4, 0, 12]);
     expect(pageWindow(12, 12)).toEqual([1, 0, 9, 10, 11, 12]);
+  });
+});
+
+describe("health profile", () => {
+  const base = { ...EMPTY_PROFILE, name: "Asha Rao" };
+
+  it("works out BMI from height and weight, and leaves it out when either is missing", () => {
+    expect(bmiOf(170, 70)).toBe(24.2);
+    expect(bmiOf(null, 70)).toBeUndefined();
+    expect(bmiOf(170, null)).toBeUndefined();
+  });
+
+  it("converts between metric and imperial", () => {
+    expect(kgToLb(70)).toBe(154.3);
+    expect(lbToKg(154.3)).toBe(70);
+    expect(cmToFtIn(170)).toEqual({ ft: 5, inch: 7 });
+    expect(ftInToCm(5, 7)).toBe(170.2);
+  });
+
+  it("shows blood sugar in mg/dL or mmol/L", () => {
+    expect(glucoseText(100, "mgdl")).toBe("100");
+    expect(glucoseText(100, "mmol")).toBe("5.6");
+    expect(glucoseRangeText("70–100", "mmol")).toBe("3.9–5.6");
+    expect(glucoseRangeText("70–100", "mgdl")).toBe("70–100");
+  });
+
+  it("accepts Other as a sex and the four Indian diets, and rejects anything else", () => {
+    expect(profileFieldsSchema.safeParse({ ...base, sex: "other", diet: "jain", bloodGroup: "AB-" }).success).toBe(true);
+    expect(profileFieldsSchema.safeParse({ ...base, diet: "keto" }).success).toBe(false);
+    expect(profileFieldsSchema.safeParse({ ...base, bloodGroup: "C+" }).success).toBe(false);
+    expect(profileFieldsSchema.safeParse({ ...base, avatar: "https://example.com/a.png" }).success).toBe(false);
+  });
+
+  it("reads a stored profile field by field and falls back to default settings", () => {
+    const read = profileFromStored({ name: "Asha Rao", age: 54, sex: "other", heightCm: "tall", conditions: ["Hypertension"] });
+    expect(read).toMatchObject({ name: "Asha Rao", age: 54, sex: "other", heightCm: null, conditions: ["Hypertension"], diet: null });
+    expect(settingsFromStored({ glucoseUnit: "mmol", units: "stone" })).toEqual({ ...DEFAULT_SETTINGS, glucoseUnit: "mmol" });
+  });
+
+  it("gives KayaSaiyam AI the age, sex, BMI, conditions, diet and reply style", () => {
+    const text = profileContext(
+      { ...base, age: 54, sex: "female", heightCm: 160, weightKg: 70, conditions: ["Type 2 Diabetes"], medications: ["Metformin 500 mg"], allergies: ["Peanuts"], diet: "jain" },
+      { ...DEFAULT_SETTINGS, aiStyle: "detailed" },
+    );
+    expect(text).toContain("54 years old, female, BMI 27.3");
+    expect(text).toContain("Type 2 Diabetes");
+    expect(text).toContain("Metformin 500 mg");
+    expect(text).toContain("Peanuts");
+    expect(text).toMatch(/Jain: .*no onion, garlic/);
+    expect(text).toContain("Reply style: detailed");
+    expect(profileContext(base, DEFAULT_SETTINGS)).toContain("Reply style: concise");
   });
 });

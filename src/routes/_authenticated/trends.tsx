@@ -7,7 +7,7 @@ import { TactileRadio } from "@/components/craft/TactileRadio";
 import { TactileSlider } from "@/components/craft/TactileSlider";
 import { fmtStamp } from "@/lib/health/format";
 import { isVitals, withinDays } from "@/lib/health/snapshot";
-import { useHealth } from "@/lib/health/store";
+import { useGlucose, useHealth } from "@/lib/health/store";
 import type { GlucoseType, Zone } from "@/lib/health/types";
 import { GLUCOSE_THRESHOLDS, ZONE_LABEL, glucoseZone, systolicZone } from "@/lib/health/zones";
 import { zoneText } from "@/components/app/ZoneBadge";
@@ -42,6 +42,7 @@ function TrendsPage() {
   const [bpId, setBpId] = useState<string>();
   const [gluId, setGluId] = useState<string>();
   const [gluType, setGluType] = useState<GlucoseType>("fasting");
+  const glu = useGlucose();
 
   const vitals = useMemo(() => entries.filter(isVitals), [entries]);
   const bpPoints = useMemo<TrendPoint[]>(
@@ -62,10 +63,10 @@ function TrendsPage() {
     () =>
       vitals.flatMap((v) =>
         v.glucose !== undefined && (v.glucoseType ?? "fasting") === gluType
-          ? [{ id: v.id, t: new Date(v.at).getTime(), value: v.glucose, label: `${v.glucose} mg/dL, ${fmtStamp(v.at)}, ${ZONE_LABEL[glucoseZone(v.glucose, gluType)]}` }]
+          ? [{ id: v.id, t: new Date(v.at).getTime(), value: v.glucose, label: `${glu.show(v.glucose)} ${glu.label}, ${fmtStamp(v.at)}, ${ZONE_LABEL[glucoseZone(v.glucose, gluType)]}` }]
           : [],
       ),
-    [vitals, gluType],
+    [vitals, gluType, glu],
   );
 
   if (!ready) return <PageSkeleton />;
@@ -180,6 +181,7 @@ function TrendsPage() {
               points={gluPoints}
               thresholds={[gt.borderlineFrom, gt.dangerFrom]}
               zoneOf={(v) => glucoseZone(v, gluType)}
+              formatY={glu.show}
               days={days}
               floor={gt.borderlineFrom - 20}
               ceiling={gt.dangerFrom + 20}
@@ -190,9 +192,9 @@ function TrendsPage() {
             <div className="mt-4">
               <BandLegend
                 items={[
-                  { zone: "normal", range: `< ${gt.borderlineFrom} mg/dL` },
-                  { zone: "borderline", range: `${gt.borderlineFrom}–${gt.dangerFrom - 1} mg/dL` },
-                  { zone: "danger", range: `≥ ${gt.dangerFrom} mg/dL` },
+                  { zone: "normal", range: `< ${glu.show(gt.borderlineFrom)} ${glu.label}` },
+                  { zone: "borderline", range: `${glu.show(gt.borderlineFrom)}–${glu.show(gt.dangerFrom - 1)} ${glu.label}` },
+                  { zone: "danger", range: `≥ ${glu.show(gt.dangerFrom)} ${glu.label}` },
                 ]}
               />
             </div>

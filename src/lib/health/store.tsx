@@ -2,8 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { toast } from "sonner";
-import { deleteCheckup, editCheckup, getCheckups, getProfile, saveCheckups } from "@/lib/records.functions";
+import { deleteCheckup, editCheckup, getCheckups, getProfile, saveCheckups, updateProfile, updateSettings } from "@/lib/records.functions";
 import { withEdits, type ValueEdit } from "./edit";
+import { DEFAULT_SETTINGS, EMPTY_PROFILE, GLUCOSE_UNIT_LABEL, glucoseRangeText, glucoseText, type ProfileFields, type Settings } from "./profile";
 import { checkupFromEntry, entryFromCheckup } from "./rows";
 import { buildSeed } from "./seed";
 import { buildSnapshot, sortDesc, type Snapshot } from "./snapshot";
@@ -17,6 +18,13 @@ interface HealthStore {
   entries: Entry[];
   snapshot: Snapshot;
   profile: Profile;
+  /** The full health profile as saved: body metrics, conditions, medicines, diet and picture. */
+  account: ProfileFields;
+  settings: Settings;
+  /** Saves the health profile; resolves false when it could not be saved. */
+  saveProfile: (fields: ProfileFields) => Promise<boolean>;
+  /** Applies a preference at once and undoes it if it cannot be saved. */
+  saveSettings: (next: Settings) => void;
   addEntry: (entry: Entry) => void;
   removeEntry: (id: string) => void;
   /** Corrects values of a saved record; the change is undone if it cannot be saved. */
@@ -40,8 +48,11 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   const save = useServerFn(saveCheckups);
   const remove = useServerFn(deleteCheckup);
   const patch = useServerFn(editCheckup);
+  const putProfile = useServerFn(updateProfile);
+  const putSettings = useServerFn(updateSettings);
 
   const entriesKey = useMemo(() => ["health-entries", userId] as const, [userId]);
+  const profileKey = useMemo(() => ["profile", userId] as const, [userId]);
   const entriesQuery = useQuery({
     queryKey: entriesKey,
     queryFn: async () => {
@@ -53,7 +64,7 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
     retry: 1,
   });
   const profileQuery = useQuery({
-    queryKey: ["profile", userId],
+    queryKey: profileKey,
     queryFn: async () => {
       const res = await fetchProfile();
       if (!res.ok) throw new Error(`The profile could not be loaded: ${res.reason}`);
@@ -70,9 +81,50 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
       name: row?.name.trim() || fallbackName || email.split("@")[0] || "Your account",
       email,
       ...(row?.age ? { age: row.age } : {}),
-      ...(row?.sex ? { sex: row.sex } : {}),
+      ...(row?.sex === "female" || row?.sex === "male" ? { sex: row.sex } : {}),
+      ...(row?.avatar ? { avatar: row.avatar } : {}),
     }),
     [row, email, fallbackName],
+  );
+  const account = useMemo<ProfileFields>(() => {
+    if (!row) return { ...EMPTY_PROFILE, name: profile.name };
+    const { userId: _id, email: _email, createdAt: _at, settings: _settings, ...fields } = row;
+    return { ...fields, name: profile.name };
+  }, [row, profile.name]);
+  const settings = row?.settings ?? DEFAULT_SETTINGS;
+
+  type Row = NonNullable<typeof row>;
+  const saveProfile = useCallback(
+    async (fields: ProfileFields) => {
+      try {
+        const res = await putProfile({ data: fields });
+        if (!res.ok) throw new Error(res.reason);
+        queryClient.setQueryData<Row>(profileKey, res.profile);
+        return true;
+      } catch (error) {
+        console.error("Saving the profile failed:", error instanceof Error ? error.message : error);
+        return false;
+      }
+    },
+    [putProfile, queryClient, profileKey],
+  );
+
+  const saveSettings = useCallback(
+    (next: Settings) => {
+      const before = queryClient.getQueryData<Row>(profileKey)?.settings;
+      const apply = (value: Settings) => queryClient.setQueryData<Row>(profileKey, (old) => (old ? { ...old, settings: value } : old));
+      apply(next);
+      void putSettings({ data: next })
+        .then((res) => (res.ok ? null : res.reason))
+        .catch((error: unknown) => (error instanceof Error ? error.message : "unknown"))
+        .then((problem) => {
+          if (!problem) return;
+          console.error("Saving a preference failed:", problem);
+          if (before) apply(before);
+          toast.error("That preference could not be saved. Check your connection and try again.");
+        });
+    },
+    [putSettings, queryClient, profileKey],
   );
 
   const setEntries = useCallback(
@@ -150,8 +202,8 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   const ready = !entriesQuery.isPending && !profileQuery.isPending;
   const failed = entriesQuery.isError || profileQuery.isError;
   const value = useMemo(
-    () => ({ ready, failed, entries, snapshot, profile, addEntry, removeEntry, editEntry, loadSample }),
-    [ready, failed, entries, snapshot, profile, addEntry, removeEntry, editEntry, loadSample],
+    () => ({ ready, failed, entries, snapshot, profile, account, settings, saveProfile, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
+    [ready, failed, entries, snapshot, profile, account, settings, saveProfile, saveSettings, addEntry, removeEntry, editEntry, loadSample],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -161,4 +213,18 @@ export function useHealth() {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("useHealth must be used inside HealthProvider");
   return ctx;
+}
+
+/** Blood sugar is stored in mg/dL; this writes it in the unit chosen in Settings. */
+export function useGlucose() {
+  const unit = useHealth().settings.glucoseUnit;
+  return useMemo(
+    () => ({
+      unit,
+      label: GLUCOSE_UNIT_LABEL[unit],
+      show: (mgdl: number) => glucoseText(mgdl, unit),
+      range: (text: string) => glucoseRangeText(text, unit),
+    }),
+    [unit],
+  );
 }

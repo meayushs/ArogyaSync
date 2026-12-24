@@ -31,6 +31,7 @@ export function TrendChart({
   selectedId,
   onSelect,
   height = 320,
+  formatY,
 }: {
   points: TrendPoint[];
   /** [borderline starts, danger starts] on the y axis. */
@@ -42,6 +43,8 @@ export function TrendChart({
   selectedId?: string | undefined;
   onSelect?: (id: string) => void;
   height?: number;
+  /** Writes the y-axis numbers in another unit; the data itself is unchanged. */
+  formatY?: (value: number) => string;
 }) {
   const end = new Date();
   end.setHours(23, 59, 59, 999);
@@ -88,6 +91,7 @@ export function TrendChart({
           <YAxis
             domain={[yMin, yMax]}
             ticks={[yMin, t1, t2, yMax]}
+            {...(formatY ? { tickFormatter: formatY } : {})}
             axisLine={false}
             tickLine={false}
             tick={tick}

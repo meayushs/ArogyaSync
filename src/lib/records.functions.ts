@@ -1,14 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { eraseAccount } from "./account.server";
+import { profileFieldsSchema, settingsSchema } from "./health/profile";
 import { PANEL_NAMES, checkupSchema } from "./health/rows";
 import {
+  clearConsultations,
+  exportEverything,
   insertCheckups,
   latestCheckup,
   listCheckups,
   loadProfile,
   patchCheckup,
   removeCheckup,
+  writeProfile,
+  writeSettings,
 } from "./records.server";
 
 // The MongoDB API. Every function needs a signed-in user and only ever touches that user's documents.
@@ -68,3 +74,26 @@ export const deleteCheckup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => id.parse(d))
   .handler(({ data, context }) => removeCheckup(context.userId, data.id));
+
+export const updateProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => profileFieldsSchema.parse(d))
+  .handler(({ data, context }) => writeProfile(context.userId, context.claims, data));
+
+export const updateSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => settingsSchema.parse(d))
+  .handler(({ data, context }) => writeSettings(context.userId, data));
+
+export const exportMyData = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => exportEverything(context.userId, context.claims));
+
+export const clearAiHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => clearConsultations(context.userId));
+
+// Removes the caller's own account. The id comes from their verified token only; nothing is read from the request.
+export const deleteAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => eraseAccount(context.userId));

@@ -7,7 +7,7 @@ import { OriginMenu } from "@/components/craft/OriginMenu";
 import { PillPagination } from "@/components/craft/PillPagination";
 import { SearchExpand } from "@/components/craft/SearchExpand";
 import { entrySearchText, entrySummary, entryTitle, fmtDate, fmtTime } from "@/lib/health/format";
-import { useHealth } from "@/lib/health/store";
+import { useGlucose, useHealth } from "@/lib/health/store";
 import type { Entry, Sex, Zone } from "@/lib/health/types";
 import { METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "@/lib/health/zones";
 import { spring } from "@/lib/motion";
@@ -208,6 +208,7 @@ export function HistoryLedger({
 }
 
 function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
+  const glu = useGlucose();
   const cells: { label: string; value: string; zone?: Zone }[] = [];
   if (entry.systolic !== undefined) {
     cells.push({ label: "Blood pressure", value: `${entry.systolic}/${entry.diastolic ?? "–"} mmHg`, zone: systolicZone(entry.systolic) });
@@ -216,14 +217,15 @@ function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
   if (entry.kind === "vitals") {
     if (entry.glucose !== undefined) {
       const type = entry.glucoseType ?? "fasting";
-      cells.push({ label: type === "post" ? "Post-meal glucose" : "Fasting glucose", value: `${entry.glucose} mg/dL`, zone: glucoseZone(entry.glucose, type) });
+      cells.push({ label: type === "post" ? "Post-meal glucose" : "Fasting glucose", value: `${glu.show(entry.glucose)} ${glu.label}`, zone: glucoseZone(entry.glucose, type) });
     }
     if (entry.heartRate !== undefined) cells.push({ label: "Heart rate", value: `${entry.heartRate} bpm` });
     if (entry.spo2 !== undefined) cells.push({ label: "SpO2", value: `${entry.spo2} %`, zone: METRICS.spo2.zone(entry.spo2) });
     if (entry.bmi !== undefined) cells.push({ label: "BMI", value: `${entry.bmi} kg/m²`, zone: METRICS.bmi.zone(entry.bmi) });
   } else {
     for (const m of entry.metrics) {
-      cells.push({ label: METRICS[m.key].label, value: `${m.value} ${METRICS[m.key].unit}`, zone: METRICS[m.key].zone(m.value, sex) });
+      const sugar = m.key === "fasting_glucose" || m.key === "pp_glucose";
+      cells.push({ label: METRICS[m.key].label, value: sugar ? `${glu.show(m.value)} ${glu.label}` : `${m.value} ${METRICS[m.key].unit}`, zone: METRICS[m.key].zone(m.value, sex) });
     }
   }
   return (

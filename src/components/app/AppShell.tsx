@@ -2,22 +2,22 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import {
-  FlaskConical,
   LayoutGrid,
   LineChart,
   LogOut,
-  MoreHorizontal,
   NotebookPen,
   ScanLine,
+  Settings,
+  UserRound,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
-import { OriginMenu } from "@/components/craft/OriginMenu";
+import { HoverPopover } from "@/components/craft/HoverPopover";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
 import { useHealth } from "@/lib/health/store";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { Avatar } from "./Avatar";
 import { BrandMark } from "./BrandMark";
 import { ic } from "./styles";
 
@@ -28,6 +28,9 @@ const TABS = [
   { to: "/kaya", label: "KayaSaiyam AI", icon: NotebookPen },
 ] as const;
 
+const menuItem =
+  "flex items-center gap-2.5 rounded-full px-3 py-2 text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground";
+
 const TEAM = [
   "Ayush Bhoopesh Singh",
   "Devang Tayade",
@@ -37,7 +40,7 @@ const TEAM = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { profile, loadSample } = useHealth();
+  const { profile } = useHealth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -50,13 +53,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const current = TABS.find((t) =>
     t.to === "/" ? pathname === "/" : pathname.startsWith(t.to),
   )?.to;
-
-  const detail = [
-    profile.age ? `${profile.age} y` : null,
-    profile.sex === "female" ? "Female" : profile.sex === "male" ? "Male" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -80,41 +76,55 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <div className="ml-auto flex items-center gap-2 md:ml-0 lg:justify-self-end">
             <ThemeToggle />
-            <OriginMenu
-              label="Account options"
+            <HoverPopover
+              label="Account"
               trigger={
                 <button
                   type="button"
-                  aria-label="Account options"
-                  className="inline-flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-full bg-card px-2.5 text-sm font-medium text-foreground shadow-card outline-hidden transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:text-primary sm:pl-4"
+                  aria-label="Account"
+                  className="rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas-top"
                 >
-                  <span className="hidden max-w-32 truncate sm:block">{profile.name}</span>
-                  {detail && (
-                    <span className="num hidden text-[11px] font-normal text-muted-foreground lg:block">
-                      {detail}
-                    </span>
-                  )}
-                  <MoreHorizontal {...ic} />
+                  <Avatar
+                    name={profile.name}
+                    src={profile.avatar}
+                    className="transition-colors hover:border-primary"
+                  />
                 </button>
               }
-              items={[
-                {
-                  label: "Load sample records",
-                  icon: <FlaskConical {...ic} />,
-                  onSelect: () => {
-                    void loadSample().then((ok) =>
-                      ok
-                        ? toast("Sample records added", {
-                            description:
-                              "30 days of readings and three lab reports are now in your history.",
-                          })
-                        : toast.error("The sample records could not be added. Try again."),
-                    );
-                  },
-                },
-                { label: "Sign out", icon: <LogOut {...ic} />, onSelect: () => void signOut() },
-              ]}
-            />
+            >
+              {(close) => (
+                <div role="menu" aria-label="Account">
+                  <div className="px-3 pb-2.5 pt-2">
+                    <div className="truncate text-sm font-medium">{profile.name}</div>
+                    <div className="truncate text-xs text-muted-foreground">{profile.email}</div>
+                  </div>
+                  <div className="border-t pt-1.5">
+                    <Link to="/profile" role="menuitem" onClick={close} className={menuItem}>
+                      <UserRound {...ic} />
+                      Profile
+                    </Link>
+                    <Link to="/settings" role="menuitem" onClick={close} className={menuItem}>
+                      <Settings {...ic} />
+                      Settings
+                    </Link>
+                  </div>
+                  <div className="mt-1.5 border-t pt-1.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close();
+                        void signOut();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-sm outline-hidden transition-colors hover:bg-zone-danger-tint hover:text-zone-danger focus-visible:bg-zone-danger-tint focus-visible:text-zone-danger"
+                    >
+                      <LogOut {...ic} />
+                      Logout
+                    </button>
+                  </div>
+                </div>
+              )}
+            </HoverPopover>
           </div>
         </div>
         <nav aria-label="Main" className="overflow-x-auto px-3 pb-2 md:hidden">

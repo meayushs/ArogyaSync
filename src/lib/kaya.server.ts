@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isIndianHomeFood, type KayaAnswer, type KayaFailure, type LabExplanation, type MealSwap } from "./health/kaya";
+import { profileContext } from "./health/profile";
 import { entryFromCheckup } from "./health/rows";
 import { buildSnapshot, snapshotSummary } from "./health/snapshot";
 import type { Sex } from "./health/types";
@@ -99,10 +100,10 @@ async function systemFor({ userId, claims }: Caller): Promise<Result<string>> {
   }
   const [checkups, profile] = loaded;
   const entries = checkups.flatMap((c) => entryFromCheckup(c) ?? []);
-  const sex: Sex | undefined = profile.sex ?? undefined;
+  // Ranges that differ for men and women are read for the one chosen; "other" reads against the general range.
+  const sex: Sex | undefined = profile.sex === "female" || profile.sex === "male" ? profile.sex : undefined;
   const snapshot = buildSnapshot(entries, Date.now(), sex);
   const summary = snapshotSummary(snapshot, sex);
-  const who = [profile.age ? `${profile.age} years old` : null, sex ?? null].filter(Boolean).join(", ");
   const week = [
     snapshot.avgSystolic7d !== undefined ? `average systolic ${snapshot.avgSystolic7d} mmHg` : null,
     snapshot.avgFasting7d !== undefined ? `average fasting sugar ${snapshot.avgFasting7d} mg/dL` : null,
@@ -112,7 +113,7 @@ async function systemFor({ userId, claims }: Caller): Promise<Result<string>> {
     ok: true,
     data: `${RULES}
 
-PATIENT${who ? ` (${who})` : ""}
+${profileContext(profile, profile.settings)}
 Latest recorded values, by panel:
 ${summary || "Nothing has been recorded yet. Say so, and give general guidance only."}${week.length ? `\nLast 7 days at home: ${week.join(", ")}.` : ""}`,
   };
