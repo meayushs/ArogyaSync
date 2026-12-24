@@ -56,10 +56,10 @@ function Overview() {
   const active = search.panel ?? "vitals";
 
   return (
-    <div className="grid gap-10">
-      <section className="mx-auto max-w-3xl pt-2 text-center sm:pt-6">
+    <div className="grid gap-12 sm:gap-14">
+      <section className="mx-auto max-w-4xl pt-2 text-center sm:pt-6">
         <div className="eyebrow">{profile.name} · full-body overview</div>
-        <h1 className="heading mt-4 text-4xl leading-[1.08] sm:text-[3.25rem]">
+        <h1 className="heading mt-4 text-4xl leading-[1.12] sm:text-[3rem] sm:font-medium">
           {failed
             ? "Your records could not be loaded."
             : measured
@@ -83,33 +83,46 @@ function Overview() {
 
       <section
         aria-label="Your record at a glance"
-        className="relative overflow-hidden rounded-[28px] border bg-card p-6 shadow-card sm:p-10"
+        className="relative isolate overflow-hidden rounded-[28px] border bg-card p-5 shadow-card sm:p-8"
       >
         <div
           aria-hidden
-          className="pointer-events-none absolute -left-28 -top-28 size-80 rounded-full bg-glow-a blur-3xl"
+          className="pointer-events-none absolute -left-24 top-12 size-80 rounded-full bg-glow-a blur-3xl"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute -right-28 top-1/4 size-96 rounded-full bg-glow-b blur-3xl"
+          className="pointer-events-none absolute -right-16 -top-16 size-96 rounded-full bg-glow-b blur-3xl"
         />
         <div
           aria-hidden
           className="pointer-events-none absolute -bottom-32 left-1/3 size-72 rounded-full bg-glow-b blur-3xl"
         />
 
-        <div className="relative grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-12">
-          <div className="flex items-center gap-6">
+        <div className="relative flex items-center justify-between gap-4 text-xs">
+          <span className="font-medium tracking-wide">ArogyaSync · your health record</span>
+          <Link
+            to="/log"
+            className="shrink-0 whitespace-nowrap rounded-full bg-primary px-5 py-2.5 font-medium text-primary-foreground shadow-card transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Scan or log <ArrowUpRight className="ml-1 inline" size={13} strokeWidth={1.5} />
+          </Link>
+        </div>
+
+        <div className="relative pb-4 pt-10 sm:pb-6 sm:pt-14">
+          <h2 className="heading text-center text-[clamp(2.5rem,8vw,7rem)] font-medium leading-[1.05] tracking-[-0.055em]">
+            Full-body health
+          </h2>
+          <div className="mx-auto mt-5 flex max-w-md items-center justify-center gap-4 sm:gap-5">
             <LiquidHeart
               zone={measured ? zone : "normal"}
               level={measured ? 0.2 + share * 0.66 : 0.12}
-              size={112}
+              size={64}
             />
             <div className="min-w-0">
-              <div className="num text-6xl leading-none sm:text-7xl">
+              <div className="num text-3xl leading-none sm:text-4xl">
                 {measured ? `${Math.round(share * 100)}%` : "–"}
               </div>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-2 max-w-60 text-xs leading-relaxed text-muted-foreground">
                 {measured
                   ? "of your recorded values sit within their reference range"
                   : "No values recorded yet"}
@@ -118,15 +131,15 @@ function Overview() {
             </div>
           </div>
 
-          <dl className="grid grid-cols-2 gap-3 sm:gap-4">
-            <div className="rounded-2xl border bg-card p-4 shadow-pop sm:p-5">
+          <dl className="mt-8 grid grid-cols-2 gap-3 sm:mt-7 sm:grid-cols-[150px_150px_minmax(0,1fr)] lg:items-start lg:gap-4">
+            <div className="rounded-2xl border bg-card p-4 shadow-pop lg:-rotate-2">
               <dt className="text-xs text-muted-foreground">Values recorded</dt>
               <dd className="num mt-2 text-3xl leading-none">{measured}</dd>
               <dd className="mt-2 text-xs text-muted-foreground">
                 across {recorded} of {panels.length} panels
               </dd>
             </div>
-            <div className="rounded-2xl bg-ink p-4 text-ink-foreground shadow-pop sm:translate-y-4 sm:p-5">
+            <div className="rounded-2xl bg-ink p-4 text-ink-foreground shadow-pop sm:translate-y-3 lg:rotate-2">
               <dt className="text-xs opacity-70">Outside range</dt>
               <dd className="num mt-2 text-3xl leading-none">{measured - inRange}</dd>
               <dd className="mt-2 text-xs opacity-70">
@@ -135,22 +148,22 @@ function Overview() {
                   : "nothing to review"}
               </dd>
             </div>
-            <div className="col-span-2 flex items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3.5 shadow-pop sm:mt-4 sm:px-5">
+            <div className="col-span-2 flex items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-4 shadow-pop sm:col-span-1 sm:ml-auto sm:max-w-72 sm:flex-col sm:items-start sm:px-5 lg:-translate-y-2">
               <dt className="text-xs text-muted-foreground">Last record</dt>
               <dd className="num text-sm">{latest ? fmtStamp(latest) : "None yet"}</dd>
             </div>
           </dl>
         </div>
 
-        <div className="relative mt-8 flex flex-wrap items-center gap-3 sm:mt-10">
+        <div className="relative mx-auto mt-3 flex max-w-lg flex-wrap items-center justify-center gap-3 sm:mt-6">
           <Link
             to="/kaya"
-            className="group flex min-w-0 flex-1 basis-72 items-center gap-3 rounded-full border bg-card py-1.5 pl-5 pr-1.5 shadow-pop outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="group flex w-full min-w-0 items-center gap-3 rounded-full border bg-card py-2 pl-5 pr-2 shadow-pop outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
               Ask KayaSaiyam AI about these values
             </span>
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-colors group-hover:bg-primary-hover">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-colors group-hover:bg-primary-hover">
               <ArrowUpRight {...ic} />
             </span>
           </Link>
@@ -180,8 +193,11 @@ function Overview() {
       </section>
 
       <section aria-labelledby="panel-cards-title">
-        <div className="eyebrow">Seven panels · latest values</div>
-        <h2 id="panel-cards-title" className="mb-5 mt-1.5 heading text-3xl leading-tight">
+        <div className="eyebrow text-center">Seven panels · latest values</div>
+        <h2
+          id="panel-cards-title"
+          className="mb-7 mt-2 heading text-center text-3xl font-medium leading-tight sm:text-4xl"
+        >
           Your checkup, panel by panel
         </h2>
         <PanelCards panels={panels} active={active} />

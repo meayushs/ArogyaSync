@@ -49,8 +49,8 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="grid size-10 place-items-center rounded-full border-[1.5px] border-primary text-primary">
-                  <Icon size={18} strokeWidth={1.5} />
+                <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-primary/60 bg-secondary text-primary">
+                  <Icon size={15} strokeWidth={1.5} />
                 </span>
                 <Heart
                   size={18}
@@ -59,15 +59,15 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                   className={p.zone ? zoneText(p.zone) : "text-muted-foreground/50"}
                 />
               </div>
-              <h3 className="mt-4 text-base font-semibold tracking-tight">{p.label}</h3>
+              <h3 className="mt-3 text-[15px] font-semibold tracking-tight">{p.label}</h3>
               <div className="mt-2">
                 {p.zone ? (
                   <ZoneBadge zone={p.zone} className="h-5 px-2 text-[11px]" />
                 ) : (
-                  <span className="num text-[11px] text-muted-foreground">Not recorded</span>
+                  <span className="text-[11px] text-muted-foreground">Not recorded</span>
                 )}
               </div>
-              <dl className="mt-4 grid gap-2">
+              <dl className="mt-3 grid gap-2">
                 {shown.map((r) => (
                   <div
                     key={r.id}
@@ -98,7 +98,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                   </div>
                 ))}
               </dl>
-              <div className="num mt-auto pt-4 text-[11px] text-muted-foreground">
+              <div className="mt-auto pt-4 text-[11px] text-muted-foreground">
                 <div className="border-t pt-3">
                   {p.measured
                     ? `${p.inRange} of ${p.measured} in range · ${p.at ? fmtDate(p.at) : ""}`

@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col">
       {/* Painted in the canvas colour so the bar reads as transparent while pages scroll beneath it. */}
       <header className="sticky top-0 z-40 bg-canvas-top">
-        <div className="mx-auto flex h-18 w-full max-w-6xl items-center gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-20 w-full max-w-6xl items-center gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
           <Link
             to="/"
             className="flex min-w-0 items-center gap-2.5 rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <TabRow current={current} group="desktop" />
           </nav>
 
-          <div className="ml-auto flex items-center gap-2 md:ml-0">
+          <div className="ml-auto flex items-center gap-2 md:ml-0 lg:justify-self-end">
             <ThemeToggle />
             <OriginMenu
               label="Account options"
@@ -125,7 +125,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">{children}</main>
 
       <footer className="mt-6">
-        <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-10 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+        <div className="mx-auto grid w-full max-w-6xl gap-10 border-t border-foreground/10 px-4 py-10 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:gap-0 lg:py-12">
           <div>
             <div className="flex items-center gap-2.5">
               <BrandMark />
@@ -136,7 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               medical advice.
             </p>
           </div>
-          <nav aria-label="Footer">
+          <nav aria-label="Footer" className="lg:border-l lg:border-foreground/10 lg:px-6">
             <div className="eyebrow">Go to</div>
             <ul className="mt-4 grid gap-2.5">
               {TABS.map((tab) => (
@@ -154,7 +154,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
             </ul>
           </nav>
-          <div>
+          <div className="lg:border-l lg:border-foreground/10 lg:px-6">
             <div className="eyebrow">Built by ByteForce</div>
             <ul className="mt-4 grid gap-2 leading-relaxed">
               {TEAM.map((name) => (
@@ -162,7 +162,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
             </ul>
           </div>
-          <div>
+          <div className="lg:border-l lg:border-foreground/10 lg:pl-6">
             <div className="eyebrow">Clinical validation</div>
             <p className="mt-4 font-medium">Dr. Prateek Jain, BHMS</p>
             <p className="mt-1 leading-relaxed text-muted-foreground">

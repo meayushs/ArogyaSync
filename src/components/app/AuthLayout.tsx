@@ -85,7 +85,7 @@ export function AuthField({
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={`h-12 w-full min-w-0 rounded-xl border bg-card px-3.5 text-[15px] outline-hidden transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-ring/20 ${error ? "border-zone-danger" : "border-input"}`}
+        className={`h-12 w-full min-w-0 rounded-2xl border bg-card px-3.5 text-[15px] outline-hidden transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-ring/20 ${error ? "border-zone-danger" : "border-input"}`}
         {...input}
       />
       {error ? (
