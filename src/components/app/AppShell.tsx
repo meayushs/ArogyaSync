@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import {
   LayoutGrid,
   LineChart,
@@ -10,7 +10,7 @@ import {
   Settings,
   UserRound,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ContentReveal } from "@/components/craft/ContentReveal";
 import { HoverPopover } from "@/components/craft/HoverPopover";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
@@ -32,57 +32,164 @@ const TABS = [
 const menuItem =
   "flex items-center gap-2.5 rounded-full px-3 py-2 text-sm outline-hidden max-md:py-3 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground";
 
-// Animate the two edges separately: the destination-facing edge leads, then the tail snaps in.
+const MemoBrandLogo = memo(BrandLogo);
+const MemoSiteFooter = memo(SiteFooter);
+
+type PillEdges = { left: number; right: number };
+type ActiveRun = { from: PillEdges; to: PillEdges; forward: boolean; anim: Animation };
+
+const FRONT_MS = 185;
+const TAIL_DELAY_MS = 45;
+const TAIL_MS = 235;
+const TOTAL_MS = TAIL_DELAY_MS + TAIL_MS;
+const KEYFRAME_STEPS = 32;
+
+function cubicBezier(x1: number, y1: number, x2: number, y2: number, x: number): number {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  let t = x;
+  for (let i = 0; i < 6; i++) {
+    const u = 1 - t;
+    const bx = 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t;
+    const dx = 3 * u * u * x1 + 6 * u * t * (x2 - x1) + 3 * t * t * (1 - x2);
+    if (Math.abs(dx) < 1e-6) break;
+    t = Math.min(1, Math.max(0, t - (bx - x) / dx));
+  }
+  const u = 1 - t;
+  return 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t;
+}
+
+function edgeAt(from: PillEdges, to: PillEdges, forward: boolean, elapsedMs: number): PillEdges {
+  const frontP = cubicBezier(0.22, 1, 0.36, 1, elapsedMs / FRONT_MS);
+  const tailP = cubicBezier(0.38, 0, 0.14, 1, (elapsedMs - TAIL_DELAY_MS) / TAIL_MS);
+  const leftP = forward ? tailP : frontP;
+  const rightP = forward ? frontP : tailP;
+  return {
+    left: from.left + (to.left - from.left) * leftP,
+    right: from.right + (to.right - from.right) * rightP,
+  };
+}
+
+const clipInset = ({ left, right }: PillEdges) =>
+  `inset(0 ${right.toFixed(2)}px 0 ${left.toFixed(2)}px round 9999px)`;
+
+// Compositor-driven liquid pill: animates clip-path via WAAPI (zero layout/reflow per frame).
+// The destination-facing edge leads, then the trailing edge catches up and snaps into place.
 function LiquidTabPill({ current, variant }: { current: string; variant: "mobile" | "desktop" }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const left = useMotionValue(0);
-  const right = useMotionValue(0);
-  const ready = useRef(false);
+  const rectsRef = useRef(new Map<string, PillEdges>());
+  const edgesRef = useRef<PillEdges | null>(null);
+  const runRef = useRef<ActiveRun | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const currentRef = useRef(current);
+  currentRef.current = current;
   const reducedMotion = useReducedMotion();
 
+  const cancelRun = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (runRef.current) {
+      const { from, to, forward, anim } = runRef.current;
+      const elapsed = typeof anim.currentTime === "number" ? anim.currentTime : 0;
+      edgesRef.current = edgeAt(from, to, forward, elapsed);
+      anim.cancel();
+      runRef.current = null;
+    }
+  };
+
+  const snapTo = (el: HTMLSpanElement, edges: PillEdges) => {
+    cancelRun();
+    edgesRef.current = edges;
+    el.style.clipPath = clipInset(edges);
+    el.style.opacity = "1";
+  };
+
+  const measureAll = (parent: HTMLElement) => {
+    if (!parent.clientWidth) return false;
+    const bounds = parent.getBoundingClientRect();
+    const map = rectsRef.current;
+    map.clear();
+    for (const link of parent.querySelectorAll<HTMLElement>("a[data-tab-to]")) {
+      const to = link.dataset["tabTo"];
+      if (!to) continue;
+      const r = link.getBoundingClientRect();
+      map.set(to, { left: r.left - bounds.left, right: bounds.right - r.right });
+    }
+    return map.size > 0;
+  };
+
+  // Measure tab positions once on mount and on resize only — never force reflow during tab switches.
   useLayoutEffect(() => {
-    const parent = ref.current?.parentElement;
-    if (!parent) return;
-    let stop = () => {};
-    let lastTarget = "";
-    const measure = (resize = false) => {
-      const target = parent.querySelector<HTMLElement>('a[aria-current="page"]');
-      if (!target || !parent.clientWidth) return;
-      const bounds = parent.getBoundingClientRect();
-      const tabBounds = target.getBoundingClientRect();
-      const targetLeft = tabBounds.left - bounds.left;
-      const targetRight = bounds.right - tabBounds.right;
-      const key = `${targetLeft}:${targetRight}`;
-      if (key === lastTarget) return;
-      lastTarget = key;
-      stop();
-      if (!ready.current || reducedMotion || resize) {
-        left.set(targetLeft);
-        right.set(targetRight);
-        ready.current = true;
-        return;
-      }
-      const forward = targetLeft >= left.get();
-      const front = { duration: 0.18, ease: [0.16, 1, 0.3, 1] as const };
-      const tail = { duration: 0.28, delay: 0.045, ease: [0.65, 0, 0.2, 1] as const };
-      const a = animate(left, targetLeft, forward ? tail : front);
-      const b = animate(right, targetRight, forward ? front : tail);
-      stop = () => { a.stop(); b.stop(); };
-    };
-    measure();
-    const observer = new ResizeObserver(() => measure(true));
+    const el = ref.current;
+    const parent = el?.parentElement;
+    if (!el || !parent) return;
+    if (measureAll(parent)) {
+      const initial = rectsRef.current.get(currentRef.current);
+      if (initial) snapTo(el, initial);
+    }
+    const observer = new ResizeObserver(() => {
+      if (!measureAll(parent)) return;
+      const target = rectsRef.current.get(currentRef.current);
+      if (target) snapTo(el, target);
+    });
     observer.observe(parent);
-    for (const child of parent.querySelectorAll("a")) observer.observe(child);
-    return () => { stop(); observer.disconnect(); };
-  }, [current, left, right, reducedMotion]);
+    return () => {
+      cancelRun();
+      observer.disconnect();
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const parent = el?.parentElement;
+    if (!el || !parent) return;
+    if (!rectsRef.current.has(current)) measureAll(parent);
+    const target = rectsRef.current.get(current);
+    if (!target) return;
+    const prev = edgesRef.current;
+    if (!prev || reducedMotion || typeof el.animate !== "function") {
+      snapTo(el, target);
+      return;
+    }
+    if (Math.abs(prev.left - target.left) < 0.25 && Math.abs(prev.right - target.right) < 0.25) {
+      snapTo(el, target);
+      return;
+    }
+    cancelRun();
+    const from = edgesRef.current ?? prev;
+    const forward = target.left >= from.left;
+    el.style.clipPath = clipInset(from);
+    el.style.opacity = "1";
+    const keyframes: Keyframe[] = [];
+    for (let i = 0; i <= KEYFRAME_STEPS; i++) {
+      const elapsed = (TOTAL_MS * i) / KEYFRAME_STEPS;
+      keyframes.push({ clipPath: clipInset(edgeAt(from, target, forward, elapsed)) });
+    }
+    // Start on the first paintable frame so route-mount layout never eats the leading-edge stretch.
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const anim = el.animate(keyframes, { duration: TOTAL_MS, easing: "linear", fill: "forwards" });
+      const run: ActiveRun = { from, to: target, forward, anim };
+      runRef.current = run;
+      anim.onfinish = () => {
+        if (runRef.current !== run) return;
+        edgesRef.current = target;
+        el.style.clipPath = clipInset(target);
+        anim.cancel();
+        runRef.current = null;
+      };
+    });
+  }, [current, reducedMotion]);
 
   return (
-    <motion.span
+    <span
       ref={ref}
       aria-hidden="true"
       data-tab-highlight={variant}
-      style={{ left, right }}
-      className="pointer-events-none absolute inset-y-0 rounded-full bg-ink dark:bg-primary"
+      style={{ opacity: 0, willChange: "clip-path" }}
+      className="pointer-events-none absolute inset-0 rounded-full bg-ink dark:bg-primary"
     />
   );
 }
@@ -117,7 +224,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             to="/"
             className="flex min-w-0 items-center gap-2.5 justify-self-start rounded-full outline-hidden max-md:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <BrandLogo />
+            <MemoBrandLogo />
           </Link>
 
           <nav
@@ -132,6 +239,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={tab.to}
                     to={tab.to}
+                    data-tab-to={tab.to}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "relative whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring md:max-lg:px-2 md:max-lg:text-xs",
@@ -208,9 +316,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </main>
 
-      {/* Phones switch sections from a dock within reach of the thumb. layoutRoot keeps the sliding pill inside the dock while the page scrolls back to the top. */}
-      <motion.nav
-        layoutRoot
+      {/* Phones switch sections from a dock within reach of the thumb. */}
+      <nav
         aria-label="Main"
         className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 rounded-full border bg-card/90 p-1 shadow-pop backdrop-blur-md md:hidden"
       >
@@ -222,6 +329,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 key={tab.to}
                 to={tab.to}
+                data-tab-to={tab.to}
                 aria-label={tab.label}
                 aria-current={active ? "page" : undefined}
                 className={cn(
@@ -235,9 +343,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </div>
-      </motion.nav>
+      </nav>
 
-      <SiteFooter />
+      <MemoSiteFooter />
     </div>
   );
 }
