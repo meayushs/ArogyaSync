@@ -11,6 +11,8 @@ import { buildSnapshot, sortDesc, type Snapshot } from "./snapshot";
 import type { Entry, Profile } from "./types";
 
 interface HealthStore {
+  /** The signed-in account, for keying what is cached about it. */
+  userId: string;
   /** False until this account's records and profile have loaded. */
   ready: boolean;
   /** True when the records could not be loaded. */
@@ -202,8 +204,8 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   const ready = !entriesQuery.isPending && !profileQuery.isPending;
   const failed = entriesQuery.isError || profileQuery.isError;
   const value = useMemo(
-    () => ({ ready, failed, entries, snapshot, profile, account, settings, saveProfile, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
-    [ready, failed, entries, snapshot, profile, account, settings, saveProfile, saveSettings, addEntry, removeEntry, editEntry, loadSample],
+    () => ({ userId, ready, failed, entries, snapshot, profile, account, settings, saveProfile, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
+    [userId, ready, failed, entries, snapshot, profile, account, settings, saveProfile, saveSettings, addEntry, removeEntry, editEntry, loadSample],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

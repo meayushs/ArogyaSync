@@ -36,6 +36,9 @@ export async function withDb<T>(run: (db: Db) => Promise<T>): Promise<T> {
         db.collection("users").createIndex({ userId: 1 }, { unique: true }),
         db.collection("checkups").createIndex({ userId: 1, recordedAt: -1 }),
         db.collection("ai_consultations").createIndex({ userId: 1, createdAt: -1 }),
+        db.collection("health_connections").createIndex({ userId: 1 }, { unique: true }),
+        // A sign-in ticket for Google Health that is never used removes itself.
+        db.collection("oauth_states").createIndex({ createdAt: 1 }, { expireAfterSeconds: 900 }),
       ]);
       indexed = true;
     }

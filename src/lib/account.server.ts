@@ -11,7 +11,7 @@ export async function eraseAccount(userId: string): Promise<EraseResult> {
   try {
     await withDb((db) =>
       Promise.all(
-        ["checkups", "ai_consultations", "users"].map((name) =>
+        ["checkups", "ai_consultations", "health_connections", "oauth_states", "users"].map((name) =>
           db.collection(name).deleteMany({ userId }),
         ),
       ),

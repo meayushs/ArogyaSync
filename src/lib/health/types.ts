@@ -68,6 +68,12 @@ export interface VitalsEntry {
   heartRate?: number;
   spo2?: number;
   bmi?: number;
+  /** Steps counted that day, from a watch. */
+  steps?: number;
+  /** Minutes asleep in the night that ended that day, from a watch. */
+  sleepMinutes?: number;
+  /** Set when the values came from a watch rather than being typed in. */
+  via?: "watch";
   note?: string;
 }
 

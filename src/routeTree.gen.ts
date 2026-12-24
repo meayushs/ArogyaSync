@@ -18,6 +18,8 @@ import { Route as AuthenticatedLogRouteImport } from './routes/_authenticated/lo
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTrendsRouteImport } from './routes/_authenticated/trends'
+import { Route as ApiAuthGoogleHealthIndexRouteImport } from './routes/api/auth/google-health/index'
+import { Route as ApiAuthGoogleHealthCallbackRouteImport } from './routes/api/auth/google-health/callback'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -63,6 +65,18 @@ const AuthenticatedTrendsRoute = AuthenticatedTrendsRouteImport.update({
   path: '/trends',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiAuthGoogleHealthIndexRoute =
+  ApiAuthGoogleHealthIndexRouteImport.update({
+    id: '/api/auth/google-health/',
+    path: '/api/auth/google-health/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAuthGoogleHealthCallbackRoute =
+  ApiAuthGoogleHealthCallbackRouteImport.update({
+    id: '/api/auth/google-health/callback',
+    path: '/api/auth/google-health/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -73,6 +87,8 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/trends': typeof AuthenticatedTrendsRoute
+  '/api/auth/google-health/callback': typeof ApiAuthGoogleHealthCallbackRoute
+  '/api/auth/google-health/': typeof ApiAuthGoogleHealthIndexRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
@@ -83,6 +99,8 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/trends': typeof AuthenticatedTrendsRoute
   '/': typeof AuthenticatedIndexRoute
+  '/api/auth/google-health/callback': typeof ApiAuthGoogleHealthCallbackRoute
+  '/api/auth/google-health': typeof ApiAuthGoogleHealthIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -95,6 +113,8 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/trends': typeof AuthenticatedTrendsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/api/auth/google-health/callback': typeof ApiAuthGoogleHealthCallbackRoute
+  '/api/auth/google-health/': typeof ApiAuthGoogleHealthIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -107,6 +127,8 @@ export interface FileRouteTypes {
     | '/profile'
     | '/settings'
     | '/trends'
+    | '/api/auth/google-health/callback'
+    | '/api/auth/google-health/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -117,6 +139,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/trends'
     | '/'
+    | '/api/auth/google-health/callback'
+    | '/api/auth/google-health'
   id:
     | '__root__'
     | '/_authenticated'
@@ -128,12 +152,16 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/trends'
     | '/_authenticated/'
+    | '/api/auth/google-health/callback'
+    | '/api/auth/google-health/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiAuthGoogleHealthCallbackRoute: typeof ApiAuthGoogleHealthCallbackRoute
+  ApiAuthGoogleHealthIndexRoute: typeof ApiAuthGoogleHealthIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -201,6 +229,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTrendsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/auth/google-health/': {
+      id: '/api/auth/google-health/'
+      path: '/api/auth/google-health'
+      fullPath: '/api/auth/google-health/'
+      preLoaderRoute: typeof ApiAuthGoogleHealthIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/google-health/callback': {
+      id: '/api/auth/google-health/callback'
+      path: '/api/auth/google-health/callback'
+      fullPath: '/api/auth/google-health/callback'
+      preLoaderRoute: typeof ApiAuthGoogleHealthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -229,6 +271,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiAuthGoogleHealthCallbackRoute: ApiAuthGoogleHealthCallbackRoute,
+  ApiAuthGoogleHealthIndexRoute: ApiAuthGoogleHealthIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

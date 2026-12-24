@@ -9,6 +9,7 @@ import { SearchExpand } from "@/components/craft/SearchExpand";
 import { entrySearchText, entrySummary, entryTitle, fmtDate, fmtTime } from "@/lib/health/format";
 import { useGlucose, useHealth } from "@/lib/health/store";
 import type { Entry, Sex, Zone } from "@/lib/health/types";
+import { sleepText } from "@/lib/health/watch";
 import { METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "@/lib/health/zones";
 import { spring } from "@/lib/motion";
 import { EditMetricModal } from "./EditMetricModal";
@@ -227,6 +228,8 @@ function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
     if (entry.heartRate !== undefined) cells.push({ label: "Heart rate", value: `${entry.heartRate} bpm` });
     if (entry.spo2 !== undefined) cells.push({ label: "SpO2", value: `${entry.spo2} %`, zone: METRICS.spo2.zone(entry.spo2) });
     if (entry.bmi !== undefined) cells.push({ label: "BMI", value: `${entry.bmi} kg/m²`, zone: METRICS.bmi.zone(entry.bmi) });
+    if (entry.steps !== undefined) cells.push({ label: "Daily steps", value: `${entry.steps.toLocaleString("en-IN")} steps` });
+    if (entry.sleepMinutes !== undefined) cells.push({ label: "Sleep", value: sleepText(entry.sleepMinutes) });
   } else {
     for (const m of entry.metrics) {
       const sugar = m.key === "fasting_glucose" || m.key === "pp_glucose";

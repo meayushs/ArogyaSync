@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, Languages, Pill } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { PageSkeleton } from "@/components/app/AppShell";
 import { ExportPdfButton } from "@/components/app/ExportPdfButton";
 import { PanelCards, PanelTable } from "@/components/app/MetricPanels";
 import { SectionHeader } from "@/components/app/SectionHeader";
+import { WatchPill } from "@/components/app/WatchCard";
+import { useWatch } from "@/hooks/use-watch";
 import { ZoneBadge } from "@/components/app/ZoneBadge";
 import { btnInk, btnQuiet, ic } from "@/components/app/styles";
 import { LiquidHeart } from "@/components/craft/LiquidHeart";
@@ -15,10 +17,21 @@ import { useGlucose, useHealth } from "@/lib/health/store";
 import type { MetricGroup, Zone } from "@/lib/health/types";
 import { GROUPS } from "@/lib/health/zones";
 
+// What the Google Health round trip reports when it lands back here.
+const WATCH_RETURNS = ["connected", "denied", "expired", "failed", "not_configured"] as const;
+type WatchReturn = (typeof WATCH_RETURNS)[number];
+const WATCH_RETURN_TEXT: Record<Exclude<WatchReturn, "connected">, string> = {
+  denied: "Google Health was not connected, because access was not granted.",
+  expired: "That connection attempt ran out of time. Start it again from Scan & Log.",
+  failed: "Google Health could not be connected. Try again.",
+  not_configured: "Google Health is not set up on the server yet.",
+};
+
 export const Route = createFileRoute("/_authenticated/")({
-  validateSearch: (search: Record<string, unknown>): { panel?: MetricGroup } => {
+  validateSearch: (search: Record<string, unknown>): { panel?: MetricGroup; health?: WatchReturn } => {
     const panel = GROUPS.find((g) => g.key === search["panel"])?.key;
-    return panel ? { panel } : {};
+    const health = WATCH_RETURNS.find((h) => h === search["health"]);
+    return { ...(panel ? { panel } : {}), ...(health ? { health } : {}) };
   },
   head: () => ({
     meta: [
@@ -43,7 +56,23 @@ export const Route = createFileRoute("/_authenticated/")({
 function Overview() {
   const { ready, failed, entries, snapshot, profile, loadSample } = useHealth();
   const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { sync } = useWatch();
   const glu = useGlucose();
+  const returned = search.health;
+
+  // Back from Google: say what happened once, read the watch straight away, and tidy the address.
+  const handled = useRef(false);
+  useEffect(() => {
+    if (!returned || handled.current) return;
+    handled.current = true;
+    if (returned === "connected") {
+      toast.success("Google Health connected. Reading your watch now.");
+      sync();
+    } else toast.error(WATCH_RETURN_TEXT[returned]);
+    void navigate({ to: ".", search: (prev) => ({ ...(prev.panel ? { panel: prev.panel } : {}) }), replace: true, resetScroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returned]);
   const panels = useMemo(
     () =>
       panelSummaries(snapshot, profile.sex).map((p) =>
@@ -97,6 +126,9 @@ function Overview() {
           Log or scan
           <ArrowRight {...ic} />
         </Link>
+        <div className="mt-4 flex justify-center">
+          <WatchPill />
+        </div>
       </section>
 
       <section

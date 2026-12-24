@@ -1,5 +1,6 @@
 import { format, isToday, isYesterday } from "date-fns";
 import type { Entry } from "./types";
+import { sleepText } from "./watch";
 import { METRICS } from "./zones";
 
 export function fmtDate(iso: string) {
@@ -26,6 +27,8 @@ export function entryTitle(e: Entry): string {
   if (e.heartRate !== undefined && parts.length < 2) parts.push(`HR ${e.heartRate}`);
   if (e.spo2 !== undefined && parts.length < 2) parts.push(`SpO2 ${e.spo2}%`);
   if (e.bmi !== undefined && parts.length < 2) parts.push(`BMI ${e.bmi}`);
+  if (e.steps !== undefined && parts.length < 2) parts.push(`${e.steps} steps`);
+  if (e.sleepMinutes !== undefined && parts.length < 2) parts.push(`Sleep ${sleepText(e.sleepMinutes)}`);
   return parts.join(" · ") || "Vitals";
 }
 
@@ -35,6 +38,9 @@ export function entrySummary(e: Entry): string {
     if (e.heartRate !== undefined) bits.push(`Heart rate ${e.heartRate} bpm`);
     if (e.spo2 !== undefined) bits.push(`SpO2 ${e.spo2}%`);
     if (e.bmi !== undefined) bits.push(`BMI ${e.bmi}`);
+    if (e.steps !== undefined) bits.push(`${e.steps} steps`);
+    if (e.sleepMinutes !== undefined) bits.push(`Sleep ${sleepText(e.sleepMinutes)}`);
+    if (e.via === "watch") bits.push("watch");
     if (e.note) bits.push(e.note);
     return `${fmtDate(e.at)} ${fmtTime(e.at)} — ${bits.join(", ")}`;
   }

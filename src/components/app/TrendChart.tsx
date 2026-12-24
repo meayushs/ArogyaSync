@@ -35,9 +35,10 @@ export function TrendChart({
   formatY,
 }: {
   points: TrendPoint[];
-  /** [borderline starts, danger starts] on the y axis. */
-  thresholds: [number, number];
-  zoneOf: (value: number) => Zone;
+  /** [borderline starts, danger starts] on the y axis. Left out for a value with no bands. */
+  thresholds?: [number, number];
+  /** Colours each dot by its band; without it every dot is royal blue. */
+  zoneOf?: (value: number) => Zone;
   days: number;
   floor: number;
   ceiling: number;
@@ -66,7 +67,7 @@ export function TrendChart({
   const values = data.flatMap((p) => (p.secondary !== undefined ? [p.value, p.secondary] : [p.value]));
   const yMin = Math.floor(Math.min(floor, ...values) / 10) * 10;
   const yMax = Math.ceil(Math.max(ceiling, ...values) / 10) * 10;
-  const [t1, t2] = thresholds;
+  const [t1, t2] = thresholds ?? [];
 
   if (!data.length) {
     return (
@@ -94,7 +95,7 @@ export function TrendChart({
           />
           <YAxis
             domain={[yMin, yMax]}
-            ticks={[yMin, t1, t2, yMax]}
+            ticks={t1 !== undefined && t2 !== undefined ? [yMin, t1, t2, yMax] : [yMin, (yMin + yMax) / 2, yMax]}
             {...(formatY ? { tickFormatter: formatY } : {})}
             axisLine={false}
             tickLine={false}
@@ -102,11 +103,12 @@ export function TrendChart({
             width={44}
             allowDataOverflow
           />
-          <ReferenceArea y1={yMin} y2={t1} fill={ZONE_TINT.normal} fillOpacity={1} stroke="none" />
-          <ReferenceArea y1={t1} y2={t2} fill={ZONE_TINT.borderline} fillOpacity={1} stroke="none" />
-          <ReferenceArea y1={t2} y2={yMax} fill={ZONE_TINT.danger} fillOpacity={1} stroke="none" />
-          <ReferenceLine y={t1} stroke={ZONE_COLOR.borderline} strokeDasharray="5 5" strokeWidth={1} />
-          <ReferenceLine y={t2} stroke={ZONE_COLOR.danger} strokeDasharray="5 5" strokeWidth={1} />
+          {/* Each band is its own child: the chart does not look inside a fragment. */}
+          {t1 !== undefined && <ReferenceArea y1={yMin} y2={t1} fill={ZONE_TINT.normal} fillOpacity={1} stroke="none" />}
+          {t1 !== undefined && t2 !== undefined && <ReferenceArea y1={t1} y2={t2} fill={ZONE_TINT.borderline} fillOpacity={1} stroke="none" />}
+          {t2 !== undefined && <ReferenceArea y1={t2} y2={yMax} fill={ZONE_TINT.danger} fillOpacity={1} stroke="none" />}
+          {t1 !== undefined && <ReferenceLine y={t1} stroke={ZONE_COLOR.borderline} strokeDasharray="5 5" strokeWidth={1} />}
+          {t2 !== undefined && <ReferenceLine y={t2} stroke={ZONE_COLOR.danger} strokeDasharray="5 5" strokeWidth={1} />}
           <Line dataKey="secondary" type="monotone" stroke="var(--muted-foreground)" strokeOpacity={0.45} strokeWidth={1} dot={false} activeDot={false} isAnimationActive={false} connectNulls />
           <Line
             dataKey="value"
@@ -119,14 +121,12 @@ export function TrendChart({
               const { cx, cy, payload } = raw as DotProps;
               if (cx === undefined || cy === undefined || !payload) return <g key="empty" />;
               const selected = payload.id === selectedId;
-              const color = ZONE_COLOR[zoneOf(payload.value)];
+              const color = zoneOf ? ZONE_COLOR[zoneOf(payload.value)] : "var(--primary)";
               return (
                 <g
                   key={payload.id}
-                  role="button"
-                  tabIndex={0}
+                  {...(onSelect ? { role: "button", tabIndex: 0, "aria-pressed": selected } : { role: "img" })}
                   aria-label={payload.label}
-                  aria-pressed={selected}
                   onClick={() => onSelect?.(payload.id)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
@@ -134,7 +134,7 @@ export function TrendChart({
                       onSelect?.(payload.id);
                     }
                   }}
-                  className="cursor-pointer outline-hidden [&:focus-visible>circle:last-child]:stroke-foreground"
+                  className={`${onSelect ? "cursor-pointer " : ""}outline-hidden [&:focus-visible>circle:last-child]:stroke-foreground`}
                 >
                   <circle cx={cx} cy={cy} r={phone ? 22 : 12} fill="transparent" />
                   {selected && <circle cx={cx} cy={cy} r={9} fill={color} fillOpacity={0.18} />}

@@ -8,6 +8,7 @@ import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
 import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
 import { buildSnapshot, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
+import { addWatchPoints, checkupFromWatchDay, sampleWatchWeek, sleepText, watchDays, type WatchFold } from "@/lib/health/watch";
 import { METRICS, systolicZone } from "@/lib/health/zones";
 
 describe("systolic bands", () => {
@@ -185,7 +186,7 @@ describe("sample data, summaries and diet rule", () => {
     const panels = panelSummaries(snapshot, "female");
     expect(panels).toHaveLength(7);
     expect(panels.every((p) => p.measured > 0)).toBe(true);
-    expect(panels[0]?.rows.map((r) => r.id)).toEqual(["bp", "heart_rate", "spo2", "bmi"]);
+    expect(panels[0]?.rows.map((r) => r.id)).toEqual(["bp", "heart_rate", "spo2", "bmi", "steps", "sleep"]);
   });
   it("sends liver, kidney, thyroid and vitamin values to KayaSaiyam AI", () => {
     const text = snapshotSummary(snapshot, "female");
@@ -360,5 +361,57 @@ describe("KayaSaiyam AI conversation", () => {
   it("reports a request that threw as a failure with its own message, never as a reply", () => {
     expect(thrownFailure(new Error("Failed to fetch"))).toEqual({ ok: false, reason: "upstream", detail: "Failed to fetch" });
     expect(thrownFailure(new Error("Unauthorized: no token")).reason).toBe("signed_out");
+  });
+});
+
+describe("smartwatch values from Google Health", () => {
+  const civil = (day: number) => ({ date: { year: 2026, month: 12, day } });
+  const hr = (time: string, day: number, bpm: string) => ({ heartRate: { sampleTime: { physicalTime: time, utcOffset: "19800s", civilTime: civil(day) }, beatsPerMinute: bpm } });
+  const steps = (start: string, end: string, day: number, count: string) => ({ steps: { interval: { startTime: start, endTime: end, civilStartTime: civil(day) }, count } });
+
+  it("keeps the latest heart rate of each day", () => {
+    const fold: WatchFold = new Map();
+    addWatchPoints(fold, "heartRate", [hr("2026-12-23T04:00:00Z", 23, "64"), hr("2026-12-23T15:00:00Z", 23, "81"), hr("2026-12-23T09:00:00Z", 23, "70"), hr("2026-12-24T03:00:00Z", 24, "66")]);
+    expect(watchDays(fold).map((d) => [d.date, d.heartRate])).toEqual([["2026-12-24", 66], ["2026-12-23", 81]]);
+  });
+  it("adds the step intervals of a day together", () => {
+    const fold: WatchFold = new Map();
+    addWatchPoints(fold, "steps", [steps("2026-12-23T04:00:00Z", "2026-12-23T04:01:00Z", 23, "120"), steps("2026-12-23T10:00:00Z", "2026-12-23T10:01:00Z", 23, "80"), steps("2026-12-24T04:00:00Z", "2026-12-24T04:01:00Z", 24, "30")]);
+    expect(watchDays(fold).map((d) => d.steps)).toEqual([30, 200]);
+  });
+  it("reads sleep as minutes asleep, on the day the night ended", () => {
+    const fold: WatchFold = new Map();
+    addWatchPoints(fold, "sleep", [{ sleep: { interval: { startTime: "2026-12-22T17:30:00Z", endTime: "2026-12-23T01:30:00Z", civilEndTime: civil(23) }, summary: { minutesAsleep: "432" } } }]);
+    expect(watchDays(fold)).toEqual([{ date: "2026-12-23", at: "2026-12-23T01:30:00.000Z", sleepMinutes: 432 }]);
+    expect(sleepText(432)).toBe("7 h 12 min");
+  });
+  it("falls back to the time and its offset when Google sends no civil date", () => {
+    const fold: WatchFold = new Map();
+    addWatchPoints(fold, "spo2", [{ oxygenSaturation: { sampleTime: { physicalTime: "2026-12-23T20:00:00Z", utcOffset: "19800s" }, percentage: 96.6 } }]);
+    expect(watchDays(fold)).toEqual([{ date: "2026-12-24", at: "2026-12-23T20:00:00.000Z", spo2: 97 }]);
+  });
+  it("leaves a missing or implausible value out instead of storing 0", () => {
+    const fold: WatchFold = new Map();
+    expect(addWatchPoints(fold, "heartRate", [hr("2026-12-23T04:00:00Z", 23, "0"), { heartRate: {} }, null])).toBe(0);
+    expect(addWatchPoints(fold, "steps", undefined)).toBe(0);
+    expect(watchDays(fold)).toEqual([]);
+  });
+  it("stores a watch day as a record that reads back with the same values", () => {
+    const day = { date: "2026-12-24", at: "2026-12-24T10:00:00.000Z", heartRate: 72, steps: 8432, sleepMinutes: 432 };
+    const entry = entryFromCheckup(checkupFromWatchDay("3f2b8c1e-5a4d-5e6f-8a7b-9c0d1e2f3a4b", day, "Google Health"));
+    expect(entry).toMatchObject({ kind: "vitals", via: "watch", heartRate: 72, steps: 8432, sleepMinutes: 432, note: "Google Health" });
+    expect(entry && "spo2" in entry).toBe(false);
+    expect(entry && checkupFromEntry(entry).source).toBe("watch");
+  });
+  it("shows steps and sleep on the vitals panel without counting them as in or out of range", () => {
+    const sample = sampleWatchWeek(new Date("2026-12-24T10:00:00Z"));
+    expect(sample).toHaveLength(7);
+    const entries = sample.flatMap((d, i) => entryFromCheckup(checkupFromWatchDay(`3f2b8c1e-5a4d-5e6f-8a7b-9c0d1e2f3a4${i}`, d, "Sample watch data")) ?? []);
+    const snap = buildSnapshot(entries, new Date("2026-12-24T12:00:00Z").getTime());
+    const vitals = panelSummaries(snap).find((p) => p.group === "vitals");
+    expect(vitals?.measured).toBe(2);
+    expect(vitals?.rows.find((r) => r.id === "steps")).toMatchObject({ value: "8432" });
+    expect(vitals?.rows.find((r) => r.id === "steps")?.zone).toBeUndefined();
+    expect(snapshotSummary(snap)).toContain("Daily steps 8432 steps; Sleep 7.2 h");
   });
 });

@@ -24,7 +24,7 @@ const label = (max: number) => z.string().max(max).nullable().default(null);
 export const checkupSchema = z.object({
   id: z.string().uuid(),
   recordedAt: z.string().refine((s) => !Number.isNaN(new Date(s).getTime())),
-  source: z.enum(["manual", "pdf_ocr"]),
+  source: z.enum(["manual", "pdf_ocr", "watch"]),
   panels: z
     .object({
       coreVitals: values,
@@ -89,10 +89,12 @@ export function checkupFromEntry(entry: Entry): Checkup {
   if (entry.kind === "vitals") {
     put("coreVitals", "spo2", entry.spo2);
     put("coreVitals", "bmi", entry.bmi);
+    put("coreVitals", "steps", entry.steps);
+    put("coreVitals", "sleepMinutes", entry.sleepMinutes);
     put("glycemic", entry.glucoseType === "post" ? "pp_glucose" : "fasting_glucose", entry.glucose);
     return {
       ...base,
-      source: "manual",
+      source: entry.via === "watch" ? "watch" : "manual",
       kind: "vitals",
       rawFileName: null,
       title: null,
@@ -140,6 +142,9 @@ export function entryFromCheckup(raw: unknown): Entry | null {
             : undefined,
       spo2: core["spo2"],
       bmi: core["bmi"],
+      steps: core["steps"],
+      sleepMinutes: core["sleepMinutes"],
+      via: c.source === "watch" ? ("watch" as const) : undefined,
       note: c.note ?? undefined,
     });
     return entry;
@@ -153,7 +158,7 @@ export function entryFromCheckup(raw: unknown): Entry | null {
       const value = c.panels[PANEL_OF[METRICS[key].group]][key];
       return value === undefined ? [] : [{ key, value }];
     }),
-    via: c.source,
+    via: c.source === "watch" ? "manual" : c.source,
     fileName: c.rawFileName ?? undefined,
   });
   return entry;

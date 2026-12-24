@@ -1,4 +1,5 @@
 import type { DocEntry, Entry, MetricGroup, MetricKey, Sex, VitalsEntry, Zone } from "./types";
+import { sleepHours } from "./watch";
 import { GROUPS, GROUP_METRICS, METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "./zones";
 
 export function isVitals(e: Entry): e is VitalsEntry {
@@ -17,6 +18,9 @@ export interface Snapshot {
   fasting?: { value: number; at: string; zone: Zone };
   post?: { value: number; at: string; zone: Zone };
   heartRate?: { value: number; at: string; zone: Zone };
+  /** Latest day's step count and minutes asleep, from a watch. */
+  steps?: { value: number; at: string };
+  sleep?: { minutes: number; at: string };
   /** Latest value of every metric, from lab reports and from logged SpO2 and BMI. */
   labs: Partial<Record<MetricKey, { value: number; at: string; zone: Zone }>>;
   /** Share of systolic readings in the last 7 days that were in the normal band. */
@@ -61,6 +65,11 @@ export function buildSnapshot(entries: Entry[], now = Date.now(), sex?: Sex): Sn
   // Heart rate can come from a home reading or from a lab report.
   const hr = sortDesc(entries).find((v) => v.heartRate !== undefined);
   if (hr?.heartRate !== undefined) snap.heartRate = { value: hr.heartRate, at: hr.at, zone: heartRateZone(hr.heartRate) };
+
+  const stepped = vitals.find((v) => v.steps !== undefined);
+  if (stepped?.steps !== undefined) snap.steps = { value: stepped.steps, at: stepped.at };
+  const slept = vitals.find((v) => v.sleepMinutes !== undefined);
+  if (slept?.sleepMinutes !== undefined) snap.sleep = { minutes: slept.sleepMinutes, at: slept.at };
 
   // Newest first across every record, so the latest value of each metric wins.
   for (const e of sortDesc(entries)) {
@@ -139,6 +148,25 @@ export function panelRows(s: Snapshot, group: MetricGroup, sex?: Sex): PanelRow[
       ...(latest ? { value: String(latest.value), zone: latest.zone, at: latest.at } : {}),
     });
   }
+  if (group === "vitals") {
+    // Watch values with no reference band of their own: shown, but never counted as in or out of range.
+    rows.push({
+      id: "steps",
+      label: "Daily steps",
+      short: "Steps",
+      unit: "steps",
+      range: "–",
+      ...(s.steps ? { value: String(s.steps.value), at: s.steps.at } : {}),
+    });
+    rows.push({
+      id: "sleep",
+      label: "Sleep",
+      short: "Sleep",
+      unit: "h",
+      range: "–",
+      ...(s.sleep ? { value: String(sleepHours(s.sleep.minutes)), at: s.sleep.at } : {}),
+    });
+  }
   return rows;
 }
 
@@ -173,12 +201,12 @@ export function panelSummaries(s: Snapshot, sex?: Sex): PanelSummary[] {
 /** Latest values by panel, sent to KayaSaiyam AI with every question. */
 export function snapshotSummary(s: Snapshot, sex?: Sex): string {
   return panelSummaries(s, sex)
-    .filter((p) => p.measured > 0)
+    .filter((p) => p.rows.some((r) => r.value !== undefined))
     .map(
       (p) =>
         `${p.label}: ${p.rows
           .filter((r) => r.value !== undefined)
-          .map((r) => `${r.label} ${r.value} ${r.unit} (${r.zone === "danger" ? "danger zone" : r.zone}, reference ${r.range})`)
+          .map((r) => `${r.label} ${r.value} ${r.unit}${r.zone ? ` (${r.zone === "danger" ? "danger zone" : r.zone}, reference ${r.range})` : ""}`)
           .join("; ")}`,
     )
     .join("\n");

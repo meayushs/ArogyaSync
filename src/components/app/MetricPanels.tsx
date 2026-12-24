@@ -333,7 +333,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                   {r.zone ? (
                     <ZoneBadge zone={r.zone} className="h-5 px-2 text-[11px]" />
                   ) : (
-                    <span className="text-xs text-muted-foreground">Not recorded</span>
+                    <span className="text-xs text-muted-foreground">{r.value ? "No set range" : "Not recorded"}</span>
                   )}
                 </td>
                 <td className="num whitespace-nowrap px-4 py-3 text-right text-xs text-muted-foreground sm:px-6">

@@ -23,6 +23,8 @@ const CORE: Record<string, Omit<EditableValue, "panel" | "key" | "value">> = {
   systolic: { label: "BP systolic", unit: "mmHg", min: 60, max: 260 },
   diastolic: { label: "BP diastolic", unit: "mmHg", min: 30, max: 160 },
   heartRate: { label: "Heart rate", unit: "bpm", min: 30, max: 220 },
+  steps: { label: "Daily steps", unit: "steps", min: 0, max: 200000 },
+  sleepMinutes: { label: "Sleep", unit: "min", min: 1, max: 1440 },
 };
 
 function meta(key: string) {

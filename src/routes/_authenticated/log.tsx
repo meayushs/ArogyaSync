@@ -4,6 +4,7 @@ import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
 import { HistoryLedger, type HistoryFilter } from "@/components/app/HistoryLedger";
 import { LabScanner } from "@/components/app/LabScanner";
 import { VitalsForm } from "@/components/app/VitalsForm";
+import { WatchCard } from "@/components/app/WatchCard";
 import { ic } from "@/components/app/styles";
 import { TactileRadio } from "@/components/craft/TactileRadio";
 import { ContentReveal } from "@/components/craft/ContentReveal";
@@ -88,6 +89,10 @@ function LogPage() {
             )}
           </ContentReveal>
       </section>
+
+      <div className="mt-8">
+        <WatchCard />
+      </div>
 
       <div className="mt-8">
         <HistoryLedger

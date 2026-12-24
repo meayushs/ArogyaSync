@@ -10,7 +10,8 @@ import { fmtStamp } from "@/lib/health/format";
 import { isVitals, withinDays } from "@/lib/health/snapshot";
 import { useGlucose, useHealth } from "@/lib/health/store";
 import type { GlucoseType, Zone } from "@/lib/health/types";
-import { GLUCOSE_THRESHOLDS, ZONE_LABEL, glucoseZone, systolicZone } from "@/lib/health/zones";
+import { sleepHours, sleepText } from "@/lib/health/watch";
+import { GLUCOSE_THRESHOLDS, METRICS, ZONE_LABEL, glucoseZone, heartRateZone, systolicZone } from "@/lib/health/zones";
 import { zoneText } from "@/components/app/ZoneBadge";
 
 const RANGES = [7, 14, 21, 30] as const;
@@ -34,6 +35,14 @@ export const Route = createFileRoute("/_authenticated/trends")({
   component: TrendsPage,
 });
 
+type WatchSeries = "heartRate" | "spo2" | "steps" | "sleep";
+const WATCH_SERIES: Record<WatchSeries, { label: string; title: string; floor: number; ceiling: number; zoneOf?: (v: number) => Zone; formatY?: (v: number) => string }> = {
+  heartRate: { label: "Heart rate", title: "Heart rate, bpm", floor: 50, ceiling: 110, zoneOf: heartRateZone },
+  spo2: { label: "SpO2", title: "SpO2, %", floor: 90, ceiling: 100, zoneOf: (v) => METRICS.spo2.zone(v) },
+  steps: { label: "Steps", title: "Daily steps", floor: 0, ceiling: 12000, formatY: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(v)) },
+  sleep: { label: "Sleep", title: "Sleep, hours", floor: 0, ceiling: 10 },
+};
+
 function TrendsPage() {
   const { ready, entries } = useHealth();
   const search = Route.useSearch();
@@ -43,6 +52,7 @@ function TrendsPage() {
   const [bpId, setBpId] = useState<string>();
   const [gluId, setGluId] = useState<string>();
   const [gluType, setGluType] = useState<GlucoseType>("fasting");
+  const [watchSeries, setWatchSeries] = useState<WatchSeries>("heartRate");
   const glu = useGlucose();
 
   const vitals = useMemo(() => entries.filter(isVitals), [entries]);
@@ -69,6 +79,20 @@ function TrendsPage() {
       ),
     [vitals, gluType, glu],
   );
+
+  const watchPoints = useMemo<TrendPoint[]>(
+    () =>
+      vitals.flatMap((v) => {
+        const when = `${fmtStamp(v.at)}${v.via === "watch" ? ", from watch" : ""}`;
+        const point = (value: number, text: string): TrendPoint[] => [{ id: v.id, t: new Date(v.at).getTime(), value, label: `${text}, ${when}` }];
+        if (watchSeries === "heartRate") return v.heartRate !== undefined ? point(v.heartRate, `${v.heartRate} bpm`) : [];
+        if (watchSeries === "spo2") return v.spo2 !== undefined ? point(v.spo2, `SpO2 ${v.spo2}%`) : [];
+        if (watchSeries === "steps") return v.steps !== undefined ? point(v.steps, `${v.steps} steps`) : [];
+        return v.sleepMinutes !== undefined ? point(sleepHours(v.sleepMinutes), `Sleep ${sleepText(v.sleepMinutes)}`) : [];
+      }),
+    [vitals, watchSeries],
+  );
+  const ws = WATCH_SERIES[watchSeries];
 
   if (!ready) return <PageSkeleton />;
 
@@ -202,6 +226,32 @@ function TrendsPage() {
           </div>
           <ReadingInspector entry={vitals.find((v) => v.id === gluId)} focus="glucose" />
         </div>
+      </section>
+
+      <section className="surface mt-8 p-5 sm:p-6" aria-labelledby="watch-chart-title">
+        <SectionHeader
+          id="watch-chart-title"
+          className="mb-5"
+          title={ws.title}
+          subtitle={`Heart rate, SpO2, steps and sleep over the last ${days} days, including values from your watch`}
+          actions={
+            <TactileRadio
+              label="Watch value"
+              value={watchSeries}
+              onChange={setWatchSeries}
+              options={(Object.keys(WATCH_SERIES) as WatchSeries[]).map((key) => ({ value: key, label: WATCH_SERIES[key].label }))}
+            />
+          }
+        />
+        <TrendChart
+          points={watchPoints}
+          days={days}
+          floor={ws.floor}
+          ceiling={ws.ceiling}
+          height={280}
+          {...(ws.zoneOf ? { zoneOf: ws.zoneOf } : {})}
+          {...(ws.formatY ? { formatY: ws.formatY } : {})}
+        />
       </section>
     </div>
   );

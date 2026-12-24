@@ -35,3 +35,6 @@
 - [x] Footer with link columns and flower doodle, Sun/Moon theme button
 - [x] Footer icons: GitHub, LinkedIn, X, Email (owner's links)
 - [ ] LinkedIn and X addresses, and Privacy and Terms pages, still to come from the owner
+
+- [x] Smartwatch card (Google Health): connect, sync, sample watch data, Overview status, watch chart on Trends
+- [ ] Owner to add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI, then connect a real Google account once (the live Google sync has not been run against Google)
