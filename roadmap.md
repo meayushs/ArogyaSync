@@ -29,3 +29,5 @@
 - [x] Subtle enter-only page and section reveals with reduced-motion support; navigation, scroll and form state checked with a stand-in session
 
 - [x] Opacity-only fades, stable scrollbar gutter, and supplied responsive header logo; checked at 320–1280px and with reduced motion using a stand-in session
+
+- [x] Transparent inline header branding, theme colors and matching favicon; checked both themes at 320–1280px with a stand-in session

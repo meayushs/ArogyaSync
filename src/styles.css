@@ -32,6 +32,8 @@
  */
 
 @theme inline {
+  --color-brand-name: var(--brand-name);
+  --color-brand-sync: var(--brand-sync);
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-num: "Manrope", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --color-knob: var(--knob);
@@ -95,6 +97,12 @@
 }
 
 :root {
+  --brand-badge: #0056B3;
+  --brand-name: #003B8E;
+  --brand-sync: #D9532F;
+  --brand-heart: #FFFFFF;
+  --brand-sky: #69B5E4;
+  --brand-pulse: #E6492D;
   --radius: 0.75rem;
   /* Soft periwinkle and clinical royal blue, light theme (hex sources in comments) */
   --background: oklch(0.894 0.029 268.3); /* #D4DCF0 misty periwinkle canvas */
@@ -165,6 +173,8 @@
 
 /* Dark theme: the same periwinkle and royal-blue family on midnight navy. */
 .dark {
+  --brand-name: #FFFFFF;
+  --brand-sync: #F06A43;
   color-scheme: dark;
   --background: oklch(0.188 0.023 268.7); /* #0F131E midnight navy */
   --canvas-top: oklch(0.178 0.023 268.7);

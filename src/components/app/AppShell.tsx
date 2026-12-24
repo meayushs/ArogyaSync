@@ -59,7 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
       <header className="sticky top-0 z-40 bg-canvas-top/85 backdrop-blur-md">
-        <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
+        <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
           <Link
             to="/"
             className="flex min-w-0 items-center gap-2.5 justify-self-start rounded-full outline-hidden max-md:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"
@@ -69,7 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <nav
             aria-label="Main"
-            className="hidden rounded-full border bg-card/90 p-1 shadow-card backdrop-blur-md md:block"
+            className="hidden justify-self-center rounded-full border bg-card/90 p-1 shadow-card backdrop-blur-md md:block"
           >
             <div className="flex items-center">
               {TABS.map((tab) => {
@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     to={tab.to}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                      "relative whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring md:max-lg:px-2 md:max-lg:text-xs",
                       active ? "text-ink-foreground dark:text-primary-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
