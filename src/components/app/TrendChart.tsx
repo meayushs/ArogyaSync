@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { Zone } from "@/lib/health/types";
 import { ZONE_COLOR, ZONE_LABEL, ZONE_TINT } from "@/lib/health/zones";
 
@@ -52,7 +53,10 @@ export function TrendChart({
   start.setDate(start.getDate() - (days - 1));
   start.setHours(0, 0, 0, 0);
 
-  const stepDays = days <= 7 ? 1 : 5;
+  // Phones get a shorter chart, fewer and shorter date labels so they never collide, and a finger-sized area around each point.
+  const phone = useIsMobile();
+  const chartHeight = phone ? Math.min(height, 260) : height;
+  const stepDays = phone ? phoneTickStep(days) : days <= 7 ? 1 : 5;
   const ticks: number[] = [];
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + stepDays)) {
     ticks.push(new Date(d).setHours(12, 0, 0, 0));
@@ -66,14 +70,14 @@ export function TrendChart({
 
   if (!data.length) {
     return (
-      <div style={{ height }} className="grid place-items-center rounded-lg border border-dashed text-sm text-muted-foreground">
+      <div style={{ height: chartHeight }} className="grid place-items-center rounded-lg border border-dashed text-sm text-muted-foreground">
         No readings in this period yet.
       </div>
     );
   }
 
   return (
-    <div style={{ height }} className="w-full [&_.recharts-surface]:overflow-visible [&_.recharts-wrapper]:outline-hidden">
+    <div style={{ height: chartHeight }} className="w-full [&_.recharts-surface]:overflow-visible [&_.recharts-wrapper]:outline-hidden">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
           <XAxis
@@ -82,7 +86,7 @@ export function TrendChart({
             scale="time"
             domain={[start.getTime(), end.getTime()]}
             ticks={ticks}
-            tickFormatter={(t: number) => format(new Date(t), days <= 7 ? "EEE" : "dd MMM")}
+            tickFormatter={(t: number) => format(new Date(t), days <= 7 ? "EEE" : phone ? "d MMM" : "dd MMM")}
             axisLine={false}
             tickLine={false}
             tick={tick}
@@ -132,7 +136,7 @@ export function TrendChart({
                   }}
                   className="cursor-pointer outline-hidden [&:focus-visible>circle:last-child]:stroke-foreground"
                 >
-                  <circle cx={cx} cy={cy} r={12} fill="transparent" />
+                  <circle cx={cx} cy={cy} r={phone ? 22 : 12} fill="transparent" />
                   {selected && <circle cx={cx} cy={cy} r={9} fill={color} fillOpacity={0.18} />}
                   <circle cx={cx} cy={cy} r={selected ? 5.5 : 4} fill={color} stroke="var(--card)" strokeWidth={1.5} style={{ transition: "r 160ms ease" }} />
                 </g>
@@ -143,6 +147,11 @@ export function TrendChart({
       </ResponsiveContainer>
     </div>
   );
+}
+
+/** Days between date labels on a phone-width chart: at most four labels across the axis. */
+export function phoneTickStep(days: number) {
+  return Math.max(2, Math.ceil(days / 4));
 }
 
 export function BandLegend({ items }: { items: { zone: Zone; range: string }[] }) {

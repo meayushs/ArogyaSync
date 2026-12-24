@@ -200,14 +200,14 @@ export function LabScanner() {
   const hasReport = !!source && source.type !== "manual";
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
+    <div className="grid gap-6 max-md:grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
       <Stepper
         label="Report scan progress"
         steps={STEPS}
         current={saved ? STEPS.length : phase === "review" ? 1 : 0}
         className="border-b pb-5 lg:col-span-2"
       />
-      <div className="grid content-start gap-4">
+      <div className="grid content-start gap-4 max-md:grid-cols-[minmax(0,1fr)]">
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -220,7 +220,7 @@ export function LabScanner() {
             pick(e.dataTransfer.files[0]);
           }}
           className={cn(
-            "relative grid h-72 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-secondary transition-colors",
+            "relative grid h-72 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-secondary transition-colors max-md:grid-cols-[minmax(0,1fr)]",
             dragging && "border-primary bg-accent",
           )}
         >
@@ -258,13 +258,13 @@ export function LabScanner() {
             </pre>
           )}
           {hasReport && (
-            <button type="button" onClick={() => setPreview(true)} className="absolute left-2 top-2 inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium text-foreground shadow-knob outline-hidden transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring">
+            <button type="button" onClick={() => setPreview(true)} className="absolute left-2 top-2 inline-flex h-8 items-center gap-1.5 max-md:h-11 max-md:px-4 rounded-full border bg-card px-3 text-xs font-medium text-foreground shadow-knob outline-hidden transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring">
               <Eye size={14} strokeWidth={1.5} />
               Preview report
             </button>
           )}
           {hasReport && (
-            <button type="button" aria-label="Remove report" onClick={clear} className="absolute right-2 top-2 grid size-8 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground">
+            <button type="button" aria-label="Remove report" onClick={clear} className="absolute right-2 top-2 grid size-8 place-items-center max-md:size-11 rounded-full border bg-card text-muted-foreground hover:text-foreground">
               <X size={14} strokeWidth={1.5} />
             </button>
           )}
@@ -333,9 +333,12 @@ export function LabScanner() {
                   const status = reviewStatus(r.key, r.value, sex);
                   const problem = status === "check" || (status === null && showProblems);
                   return (
-                    <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b px-4 py-2.5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_7.5rem_5rem_7.5rem_2.25rem]">
-                      <label htmlFor={`lab-${r.id}`} className="min-w-0">
-                        <span className="block truncate text-sm">{info.label}</span>
+                    <li key={r.id} className="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_7.5rem_5rem_7.5rem_2.25rem] sm:gap-y-2 sm:py-2.5">
+                      <label htmlFor={`lab-${r.id}`} className="min-w-0 max-sm:col-span-2">
+                        <span className="block truncate text-sm">
+                          {info.label}
+                          {info.unit && <span className="num text-xs text-muted-foreground sm:hidden"> · {info.unit}</span>}
+                        </span>
                         <span className="num block text-[11px] leading-snug text-muted-foreground">
                           {info.panel} · ref. {info.range}
                         </span>
@@ -352,13 +355,13 @@ export function LabScanner() {
                         }}
                         className={cn(
                           inputCls,
-                          "num h-10 w-28 justify-self-end sm:w-full",
+                          "num h-10 w-full sm:w-full max-md:h-11",
                           problem && "border-zone-danger",
                           (status === "borderline" || status === "danger") && zoneText(status),
                         )}
                       />
                       <span className="num hidden truncate text-xs text-muted-foreground sm:block">{info.unit}</span>
-                      <span className="col-span-1 sm:col-span-1">
+                      <span className="max-sm:col-span-2">
                         {status === "check" ? (
                           <span className="text-xs text-zone-danger">
                             Expected {info.min}–{info.max}
@@ -375,7 +378,7 @@ export function LabScanner() {
                         type="button"
                         aria-label={`Remove ${info.label}`}
                         onClick={() => setRows((list) => list.filter((x) => x.id !== r.id))}
-                        className="grid size-9 place-items-center justify-self-end rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="grid size-9 place-items-center justify-self-end rounded-full text-muted-foreground max-sm:col-start-3 max-sm:row-start-1 max-md:size-11 outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <X size={14} strokeWidth={1.5} />
                       </button>
@@ -391,7 +394,7 @@ export function LabScanner() {
                     setShowProblems(false);
                   }}
                 >
-                  <SelectTrigger aria-label="Add a missed value" className="h-10 w-full rounded-xl bg-card sm:w-72">
+                  <SelectTrigger aria-label="Add a missed value" className="h-10 w-full rounded-xl bg-card sm:w-72 max-md:h-11">
                     <div className="flex items-center gap-2 text-sm">
                       <Plus {...ic} />
                       <SelectValue placeholder="Add a missed value" />

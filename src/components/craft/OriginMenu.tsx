@@ -55,7 +55,7 @@ export function OriginMenu({
                     key={item.label}
                     onSelect={item.onSelect}
                     className={cn(
-                      "flex cursor-default select-none items-center gap-2.5 rounded-full px-3 py-2 text-sm outline-hidden data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
+                      "flex cursor-default select-none items-center gap-2.5 rounded-full px-3 py-2 text-sm max-md:py-3 outline-hidden data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
                     )}
                   >
                     {selectable && (

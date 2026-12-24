@@ -26,7 +26,7 @@ export function ThemeToggle() {
       onPointerUp={() => setPressed(false)}
       onPointerLeave={() => setPressed(false)}
       onPointerCancel={() => setPressed(false)}
-      className="relative h-9 w-[60px] shrink-0 rounded-full border bg-secondary p-[3px] outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      className="tap relative h-9 w-[60px] shrink-0 rounded-full border bg-secondary p-[3px] outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
       <motion.span
         initial={false}

@@ -78,7 +78,7 @@ export function HoldPill({
       onBlur={cancel}
       onContextMenu={(e) => e.preventDefault()}
       className={cn(
-        "relative inline-flex h-11 touch-none select-none items-center justify-center gap-2 overflow-hidden rounded-full border border-zone-danger bg-card px-5 text-sm font-medium text-zone-danger outline-hidden transition-opacity focus-visible:ring-2 focus-visible:ring-zone-danger focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-45",
+        "relative inline-flex h-11 touch-none select-none items-center [-webkit-touch-callout:none] max-md:h-auto max-md:min-h-11 max-md:py-2 justify-center gap-2 overflow-hidden rounded-full border border-zone-danger bg-card px-5 text-sm font-medium text-zone-danger outline-hidden transition-opacity focus-visible:ring-2 focus-visible:ring-zone-danger focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-45",
         className,
       )}
     >

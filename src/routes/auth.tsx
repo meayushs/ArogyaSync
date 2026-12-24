@@ -205,7 +205,7 @@ function AuthPage() {
             </p>}
             <div className="mt-5 border-t pt-4 text-sm">
               <button type="button" disabled={busy || resending}
-                className="text-primary underline-offset-4 outline-hidden hover:underline focus-visible:underline disabled:opacity-60"
+                className="text-primary underline-offset-4 outline-hidden hover:underline focus-visible:underline disabled:opacity-60 max-md:inline-flex max-md:min-h-11 max-md:items-center"
                 onClick={() => switchMode("signin")}>Back to Login</button>
             </div>
           </motion.div>
@@ -328,7 +328,7 @@ function AuthPage() {
               {mode === "forgot" ? (
                 <button
                   type="button"
-                  className="text-primary underline-offset-4 outline-hidden hover:underline focus-visible:underline"
+                  className="text-primary underline-offset-4 outline-hidden hover:underline focus-visible:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
                   onClick={() => switchMode("signin")}
                 >
                   Back to sign in
@@ -336,7 +336,7 @@ function AuthPage() {
               ) : (
                 <button
                   type="button"
-                  className="text-muted-foreground underline-offset-4 outline-hidden hover:text-foreground hover:underline focus-visible:underline"
+                  className="text-muted-foreground underline-offset-4 outline-hidden hover:text-foreground hover:underline focus-visible:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
                   onClick={() => switchMode("forgot")}
                 >
                   Forgot your password?

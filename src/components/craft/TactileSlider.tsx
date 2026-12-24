@@ -36,7 +36,7 @@ export function TactileSlider({
         const v = next[0];
         if (v !== undefined) onChange(v);
       }}
-      className={cn("relative flex h-7 w-full touch-none select-none items-center", className)}
+      className={cn("relative flex h-7 w-full touch-none select-none items-center max-md:h-11", className)}
     >
       <Slider.Track className="ticks relative h-3 grow overflow-hidden rounded-full border bg-secondary">
         <Slider.Range
@@ -46,7 +46,7 @@ export function TactileSlider({
       <Slider.Thumb
         aria-label={label}
         {...(valueText ? { "aria-valuetext": valueText } : {})}
-        className="grid size-6 cursor-grab place-items-center rounded-full border border-knob-border bg-knob shadow-knob outline-hidden transition-transform duration-150 hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 active:cursor-grabbing"
+        className="tap relative grid size-6 cursor-grab place-items-center rounded-full border border-knob-border bg-knob shadow-knob outline-hidden transition-transform duration-150 hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 active:cursor-grabbing"
       >
         <span
           className={cn(

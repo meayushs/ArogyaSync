@@ -61,7 +61,7 @@ export function HoldToDelete({ onConfirm, label }: { onConfirm: () => void; labe
       onKeyUp={cancel}
       onBlur={cancel}
       onContextMenu={(e) => e.preventDefault()}
-      className="relative grid size-9 shrink-0 touch-none select-none place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative grid size-9 shrink-0 touch-none select-none place-items-center [-webkit-touch-callout:none] max-md:size-11 rounded-full text-muted-foreground outline-hidden transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
     >
       <motion.span style={{ opacity: tint }} className="absolute inset-0.5 rounded-full bg-zone-danger-tint" />
       <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden>

@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -20,8 +21,14 @@ export function pageWindow(page: number, pages: number): number[] {
   return out;
 }
 
+/** Phone-width window: the current page and its neighbours, three at most, so every button can be finger-sized. */
+export function compactWindow(page: number, pages: number): number[] {
+  const first = Math.max(1, Math.min(page - 1, pages - 2));
+  return Array.from({ length: Math.min(3, pages) }, (_, i) => first + i);
+}
+
 const arrow =
-  "grid size-8 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35";
+  "grid size-8 place-items-center max-md:size-11 rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35";
 
 /** One floating white pill: arrows, hairline dividers and a round marker on the current page. */
 export function PillPagination({
@@ -38,12 +45,13 @@ export function PillPagination({
   className?: string;
 }) {
   const id = useId();
+  const phone = useIsMobile();
   if (pages <= 1) return null;
   return (
     <nav
       aria-label={label}
       className={cn(
-        "inline-flex h-11 items-center gap-1 rounded-full border bg-card px-1.5 shadow-pop",
+        "inline-flex h-11 items-center gap-1 rounded-full border bg-card px-1.5 shadow-pop max-md:h-12 max-md:gap-0 max-md:px-0.5",
         className,
       )}
     >
@@ -58,7 +66,7 @@ export function PillPagination({
       </button>
       <span aria-hidden className="h-5 w-px bg-border" />
       <ul className="flex items-center gap-0.5 px-0.5">
-        {pageWindow(page, pages).map((n, i) =>
+        {(phone ? compactWindow(page, pages) : pageWindow(page, pages)).map((n, i) =>
           n === 0 ? (
             <li
               key={`gap-${i}`}
@@ -75,7 +83,7 @@ export function PillPagination({
                 aria-current={n === page ? "page" : undefined}
                 onClick={() => onPage(n)}
                 className={cn(
-                  "num relative grid size-8 place-items-center rounded-full text-[13px] font-semibold outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "num relative grid size-8 place-items-center rounded-full text-[13px] font-semibold max-md:size-11 outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   n === page
                     ? "text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -85,7 +93,7 @@ export function PillPagination({
                   <motion.span
                     layoutId={`page-${id}`}
                     transition={spring}
-                    className="absolute inset-0 rounded-full bg-primary"
+                    className="absolute inset-0 rounded-full bg-primary max-md:inset-1"
                   />
                 )}
                 <span className="relative">{n}</span>

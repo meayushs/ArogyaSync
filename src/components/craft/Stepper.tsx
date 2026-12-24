@@ -18,7 +18,7 @@ export function Stepper({
   className?: string;
 }) {
   return (
-    <ol aria-label={label} className={cn("flex items-center gap-2 sm:gap-3", className)}>
+    <ol aria-label={label} className={cn("flex items-center gap-2 sm:gap-3 max-md:items-start max-md:justify-center", className)}>
       {steps.map((step, i) => {
         const state = i < current ? "done" : i === current ? "active" : "upcoming";
         return (
@@ -26,7 +26,7 @@ export function Stepper({
             {i > 0 && (
               <li
                 aria-hidden
-                className="h-0.5 min-w-4 flex-1 overflow-hidden rounded-full bg-input"
+                className="h-0.5 min-w-4 flex-1 overflow-hidden rounded-full bg-input max-md:mt-[13px] max-md:max-w-16"
               >
                 <motion.span
                   className="block h-full origin-left bg-zone-normal"
@@ -39,7 +39,7 @@ export function Stepper({
             <li
               aria-current={state === "active" ? "step" : undefined}
               data-state={state}
-              className="flex min-w-0 items-center gap-2"
+              className="flex min-w-0 items-center gap-2 max-md:w-[4.5rem] max-md:flex-col max-md:gap-1.5 max-md:text-center"
             >
               <span className="grid size-7 shrink-0 place-items-center rounded-full border border-knob-border bg-knob shadow-knob">
                 {state === "done" ? (
@@ -67,7 +67,7 @@ export function Stepper({
               </span>
               <span
                 className={cn(
-                  "truncate text-xs font-medium sm:text-[13px]",
+                  "truncate text-xs font-medium sm:text-[13px] max-md:max-w-full max-md:whitespace-normal max-md:text-[11px] max-md:leading-tight",
                   state === "upcoming" ? "text-muted-foreground" : "text-foreground",
                 )}
               >

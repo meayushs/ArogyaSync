@@ -12,12 +12,12 @@ const FACTS: [string, string][] = [
 /** Shell for the sign-in and password pages: masthead, an editorial column and the form. */
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
       <header>
         <div className="mx-auto flex h-18 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link
             to="/auth"
-            className="flex items-center gap-2.5 rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex items-center gap-2.5 rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11"
           >
             <BrandMark />
             <span>
@@ -86,7 +86,7 @@ export function AuthField({
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={`h-12 w-full min-w-0 rounded-2xl border bg-card px-3.5 text-[15px] outline-hidden transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-ring/20 ${error ? "border-zone-danger" : "border-input"} ${className ?? ""}`}
+        className={`h-12 w-full min-w-0 rounded-2xl border bg-card px-3.5 text-base outline-hidden md:text-[15px] transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-ring/20 ${error ? "border-zone-danger" : "border-input"} ${className ?? ""}`}
         {...input}
       />
       {error ? (

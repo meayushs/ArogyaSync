@@ -243,6 +243,21 @@
   letter-spacing: -0.02em;
 }
 
+/* Phones: the control keeps its drawn size and gains an invisible tap area of at least 44px. Needs a positioned element. */
+@utility tap {
+  @media (width < 48rem) {
+    &::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      translate: -50% -50%;
+    }
+  }
+}
+
 /* Short vertical tick marks along a pill track */
 @utility ticks {
   background-image: repeating-linear-gradient(
@@ -357,6 +372,13 @@
 
 .wave-back {
   animation: wave-right 11s linear infinite;
+}
+
+/* Between 601px and the desktop breakpoint the phone dock is still showing, so notices sit above it. */
+@media (min-width: 601px) and (max-width: 767.98px) {
+  [data-sonner-toaster] {
+    --offset-bottom: 6rem !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

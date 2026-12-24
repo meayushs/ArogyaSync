@@ -117,10 +117,12 @@ function Overview() {
         />
 
         <div className="relative flex items-center justify-between gap-4 text-xs">
-          <span className="font-medium tracking-wide">ArogyaSync · your health record</span>
+          <span className="font-medium tracking-wide">
+            ArogyaSync<span className="max-[399px]:hidden"> · your health record</span>
+          </span>
           <Link
             to="/log"
-            className="shrink-0 whitespace-nowrap rounded-full bg-primary px-5 py-2.5 font-medium text-primary-foreground shadow-card transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
+            className="shrink-0 whitespace-nowrap rounded-full bg-primary px-5 py-2.5 font-medium max-md:py-3.5 text-primary-foreground shadow-card transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
           >
             Scan or log <ArrowUpRight className="ml-1 inline" size={13} strokeWidth={1.5} />
           </Link>

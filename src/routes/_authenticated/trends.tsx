@@ -105,7 +105,7 @@ function TrendsPage() {
               valueText={`Last ${days} days`}
               onChange={(next) => {
                 const picked = RANGES[next] ?? 7;
-                void navigate({ to: ".", search: picked === 7 ? {} : { range: `${picked}d` as RangeParam }, replace: true });
+                void navigate({ to: ".", search: picked === 7 ? {} : { range: `${picked}d` as RangeParam }, replace: true, resetScroll: false });
               }}
             />
             <div aria-hidden className="num mt-1 flex justify-between px-1.5 text-[11px] font-medium text-muted-foreground">
@@ -121,7 +121,7 @@ function TrendsPage() {
 
       <dl className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-5">
         {stats.map((s) => (
-          <div key={s.label} className="bg-card px-4 py-4">
+          <div key={s.label} className="bg-card px-4 py-4 max-sm:last:col-span-2">
             <dt className="text-xs text-muted-foreground">{s.label}</dt>
             <dd className="mt-2 flex items-baseline gap-1.5">
               <span className={`num text-2xl leading-none ${s.zone ? zoneText(s.zone) : ""}`}>{s.value}</span>

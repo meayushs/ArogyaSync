@@ -212,7 +212,7 @@ describe("sample data, summaries and diet rule", () => {
   });
 });
 
-import { pageWindow } from "@/components/craft/PillPagination";
+import { compactWindow, pageWindow } from "@/components/craft/PillPagination";
 import { checkEdits, editableValues, withEdits } from "@/lib/health/edit";
 import type { Entry as EditEntry } from "@/lib/health/types";
 
@@ -262,6 +262,17 @@ describe("history page numbers", () => {
     expect(pageWindow(6, 12)).toEqual([1, 0, 5, 6, 7, 0, 12]);
     expect(pageWindow(1, 12)).toEqual([1, 2, 3, 4, 0, 12]);
     expect(pageWindow(12, 12)).toEqual([1, 0, 9, 10, 11, 12]);
+  });
+});
+
+describe("history page numbers on a phone", () => {
+  it("shows the current page and its neighbours, three at most", () => {
+    expect(compactWindow(6, 12)).toEqual([5, 6, 7]);
+    expect(compactWindow(1, 12)).toEqual([1, 2, 3]);
+    expect(compactWindow(12, 12)).toEqual([10, 11, 12]);
+  });
+  it("shows every page when there are fewer than three", () => {
+    expect(compactWindow(2, 2)).toEqual([1, 2]);
   });
 });
 

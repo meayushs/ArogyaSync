@@ -73,7 +73,7 @@ export function HistoryLedger({
 
   return (
     <section aria-labelledby="history-title" className="surface">
-      <header className="flex flex-wrap items-center gap-3 border-b px-4 py-4 sm:px-6">
+      <header className="grid gap-3 border-b px-4 py-4 sm:px-6 md:flex md:flex-wrap md:items-center">
         <div className="mr-auto min-w-0">
           <h2 id="history-title" className="text-xl font-semibold leading-tight tracking-tight">
             Unified history
@@ -82,7 +82,11 @@ export function HistoryLedger({
             {rows.length} of {entries.length} records
           </p>
         </div>
+        {/* Phones: search and filter share a row of their own, so the title never moves when the search opens. */}
+        <div className="flex min-w-0 items-center gap-2 md:contents">
+        <div className="flex min-w-0 flex-1 md:contents">
         <SearchExpand value={query} onChange={onQuery} label="Search history" placeholder="Search readings, notes, labs" width={232} />
+        </div>
         <OriginMenu
           label="Filter records"
           trigger={
@@ -99,6 +103,7 @@ export function HistoryLedger({
             onSelect: () => onFilter(f.value),
           }))}
         />
+        </div>
       </header>
 
       {rows.length === 0 ? (
@@ -123,8 +128,8 @@ export function HistoryLedger({
                   transition={spring}
                   className="overflow-hidden border-b last:border-b-0"
                 >
-                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6">
-                    <span className="grid size-9 place-items-center rounded-full border bg-secondary text-muted-foreground">
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6 max-[399px]:grid-cols-[minmax(0,1fr)_auto]">
+                    <span className="grid size-9 place-items-center rounded-full border bg-secondary text-muted-foreground max-[399px]:hidden">
                       <Icon {...ic} />
                     </span>
                     <div className="min-w-0">

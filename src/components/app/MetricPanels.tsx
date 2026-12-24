@@ -42,7 +42,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
   const DetailIcon = detail ? PANEL_ICON[detail.group] : Activity;
   return (
     <>
-      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4">
         {panels.map((p) => {
           const shown = p.rows.slice(0, 4);
           const Icon = PANEL_ICON[p.group];
@@ -217,7 +217,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                   replace
                   aria-current={on ? "true" : undefined}
                   className={cn(
-                    "relative whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                    "relative whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-11 max-md:items-center",
                     on ? "text-primary" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -239,7 +239,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
         <table className="w-full min-w-[34rem] text-left text-sm">
           <thead>
             <tr className="eyebrow border-b text-[10px]">
-              <th scope="col" className="px-4 py-2.5 font-normal sm:px-6">
+              <th scope="col" className="px-4 py-2.5 font-normal sm:px-6 max-md:sticky max-md:left-0 max-md:z-[1] max-md:bg-card">
                 Metric
               </th>
               <th scope="col" className="px-3 py-2.5 text-right font-normal">
@@ -259,7 +259,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
           <tbody>
             {panel.rows.map((r) => (
               <tr key={r.id} className="border-b last:border-b-0">
-                <th scope="row" className="px-4 py-3 font-normal sm:px-6">
+                <th scope="row" className="px-4 py-3 font-normal sm:px-6 max-md:sticky max-md:left-0 max-md:z-[1] max-md:max-w-36 max-md:bg-card">
                   {r.label}
                 </th>
                 <td className="whitespace-nowrap px-3 py-3 text-right">
@@ -285,7 +285,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                         <button
                           type="button"
                           aria-label={`About the reference range for ${r.label}`}
-                          className="grid size-7 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-secondary data-[state=open]:text-primary"
+                          className="tap relative grid size-7 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-secondary data-[state=open]:text-primary"
                         >
                           <Info size={14} strokeWidth={1.5} />
                         </button>
@@ -320,7 +320,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                           <button
                             type="button"
                             onClick={close}
-                            className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
+                            className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-full bg-primary max-md:h-11 px-4 text-[13px] font-medium text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             Got it
                           </button>

@@ -44,7 +44,7 @@ export function SquashToggle<T extends string>({
             whileTap={{ scaleX: 1.07, scaleY: 0.88 }}
             transition={springSnappy}
             className={cn(
-              "relative inline-flex items-center justify-center gap-2 rounded-full font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "tap relative inline-flex items-center justify-center gap-2 rounded-full font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}

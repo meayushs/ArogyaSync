@@ -60,11 +60,12 @@ export function EditMetricModal({ entry, onClose }: { entry: Entry | null; onClo
     >
       <ul className="grid gap-px bg-border">
         {values.map((v) => (
-          <li key={id(v)} className="grid grid-cols-[minmax(0,1fr)_7rem_3.5rem] items-center gap-3 bg-card px-6 py-2.5">
+          <li key={id(v)} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 bg-card px-4 py-2.5 md:grid-cols-[minmax(0,1fr)_7rem_3.5rem] md:px-6">
             <label htmlFor={`edit-${id(v)}`} className="min-w-0">
               <span className="block truncate text-sm">{v.label}</span>
               <span className="num block text-[11px] text-muted-foreground">
                 {v.min}–{v.max} allowed
+                {v.unit && <span className="md:hidden"> · {v.unit}</span>}
               </span>
             </label>
             <input
@@ -76,9 +77,9 @@ export function EditMetricModal({ entry, onClose }: { entry: Entry | null; onClo
                 setDraft((d) => ({ ...d, [id(v)]: value }));
                 setError(null);
               }}
-              className={cn(inputCls, "num h-10 font-semibold")}
+              className={cn(inputCls, "num h-10 font-semibold max-md:h-11")}
             />
-            <span className="num truncate text-xs text-muted-foreground">{v.unit}</span>
+            <span className="num truncate text-xs text-muted-foreground max-md:hidden">{v.unit}</span>
           </li>
         ))}
       </ul>

@@ -41,7 +41,7 @@ export function TactileRadio<T extends string>({
             aria-checked={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "group inline-flex h-9 items-center gap-2 rounded-full pl-1.5 pr-3 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "group inline-flex h-9 items-center gap-2 rounded-full pl-1.5 pr-3 text-[13px] max-md:h-11 font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >

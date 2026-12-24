@@ -29,7 +29,7 @@ const TABS = [
 ] as const;
 
 const menuItem =
-  "flex items-center gap-2.5 rounded-full px-3 py-2 text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground";
+  "flex items-center gap-2.5 rounded-full px-3 py-2 text-sm outline-hidden max-md:py-3 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground";
 
 const TEAM = [
   "Ayush Bhoopesh Singh",
@@ -55,12 +55,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   )?.to;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
       <header className="sticky top-0 z-40 bg-canvas-top/85 backdrop-blur-md">
         <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
           <Link
             to="/"
-            className="flex min-w-0 items-center gap-2.5 justify-self-start rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-w-0 items-center gap-2.5 justify-self-start rounded-full outline-hidden max-md:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark />
             <span className="heading truncate text-lg leading-none">ArogyaSync</span>
@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </nav>
 
-          <div className="flex items-center gap-2.5 justify-self-end">
+          <div className="flex items-center gap-2 justify-self-end md:gap-2.5">
             <ThemeToggle />
             <HoverPopover
               label="Account"
@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   aria-label="Account"
-                  className="rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas-top"
+                  className="tap relative rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas-top"
                 >
                   <Avatar
                     name={profile.name}
@@ -139,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         close();
                         void signOut();
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-sm outline-hidden transition-colors hover:bg-zone-danger-tint hover:text-zone-danger focus-visible:bg-zone-danger-tint focus-visible:text-zone-danger"
+                      className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-sm max-md:py-3 outline-hidden transition-colors hover:bg-zone-danger-tint hover:text-zone-danger focus-visible:bg-zone-danger-tint focus-visible:text-zone-danger"
                     >
                       <LogOut {...ic} />
                       Logout
@@ -154,10 +154,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">{children}</main>
 
-      {/* Phones switch sections from a dock within reach of the thumb. */}
-      <nav
+      {/* Phones switch sections from a dock within reach of the thumb. layoutRoot keeps the sliding pill inside the dock while the page scrolls back to the top. */}
+      <motion.nav
+        layoutRoot
         aria-label="Main"
-        className="fixed inset-x-4 bottom-4 z-40 rounded-full border bg-card/90 p-1 shadow-pop backdrop-blur-md md:hidden"
+        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 rounded-full border bg-card/90 p-1 shadow-pop backdrop-blur-md md:hidden"
       >
         <div className="grid grid-cols-4">
           {TABS.map((tab) => {
@@ -186,9 +187,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </div>
-      </nav>
+      </motion.nav>
 
-      <footer className="mt-6 pb-24 md:pb-0">
+      <footer className="mt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">
         <div className="mx-auto grid w-full max-w-7xl gap-10 border-t border-foreground/10 px-4 py-10 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8 lg:gap-0 lg:py-12">
           <div>
             <div className="flex items-center gap-2.5">
@@ -207,7 +208,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <li key={tab.to}>
                   <Link
                     to={tab.to}
-                    className="group inline-flex items-center gap-3 rounded-full pr-3 font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group inline-flex items-center gap-3 rounded-full pr-3 font-medium outline-hidden max-md:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-ink-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                       <tab.icon {...ic} />

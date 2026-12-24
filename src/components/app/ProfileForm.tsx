@@ -25,7 +25,7 @@ import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
 import { ZoneBadge } from "./ZoneBadge";
 
 const chip =
-  "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium outline-hidden max-md:h-11 max-md:px-4 transition-colors focus-visible:ring-2 focus-visible:ring-ring";
 const chipOn = "border-primary bg-primary text-primary-foreground";
 const chipOff = "border-input bg-card text-foreground hover:bg-secondary";
 
@@ -189,7 +189,7 @@ export function ProfileForm() {
                 <button
                   type="button"
                   aria-label="Remove picture"
-                  className={cn(btnQuiet, "w-10 px-0")}
+                  className={cn(btnQuiet, "w-10 px-0 max-md:w-11")}
                   onClick={() => setAvatar(null)}
                 >
                   <Trash2 {...ic} />
@@ -492,7 +492,7 @@ function TagInput({
                 type="button"
                 aria-label={`Remove ${v}`}
                 onClick={() => onRemove(v)}
-                className="grid size-7 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-card hover:text-zone-danger focus-visible:ring-2 focus-visible:ring-ring"
+                className="tap relative grid size-7 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-card hover:text-zone-danger focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X size={14} strokeWidth={1.5} />
               </button>

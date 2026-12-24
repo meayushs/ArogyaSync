@@ -118,7 +118,7 @@ export function VitalsForm() {
             {b !== undefined && b >= 10 && b <= 70 && METRICS.bmi.zone(b) !== "normal" && <ZoneBadge zone={METRICS.bmi.zone(b)} />}
           </span>
         </legend>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field id="hr" label="Heart rate" unit="bpm" value={heartRate} onChange={setHeartRate} placeholder="72" min={30} max={220} />
           <Field id="spo2" label="SpO2" unit="%" value={spo2} onChange={setSpo2} placeholder="98" min={50} max={100} />
           <Field id="bmi" label="BMI" unit="" value={bmi} onChange={setBmi} placeholder="23.5" min={10} max={70} step={0.1} />
