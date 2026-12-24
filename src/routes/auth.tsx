@@ -1,27 +1,21 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, MailCheck } from "lucide-react";
+import { MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuthField, AuthLayout } from "@/components/app/AuthLayout";
 import { btnPrimary } from "@/components/app/styles";
-import { EMPTY_OTP, OtpInput } from "@/components/craft/OtpInput";
 import { SquashToggle } from "@/components/craft/SquashToggle";
-import { Stepper } from "@/components/craft/Stepper";
 import { TactileRadio } from "@/components/craft/TactileRadio";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  OTP_LENGTH,
   RESEND_WAIT_SECONDS,
   authMessage,
   countdownText,
   emailError,
-  otpMessage,
   signUpErrors,
   type FieldErrors,
 } from "@/lib/auth-rules";
 import { springSoft } from "@/lib/motion";
-import { getProfile } from "@/lib/records.functions";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -45,7 +39,6 @@ export const Route = createFileRoute("/auth")({
 });
 
 type Mode = "signin" | "signup" | "forgot";
-const SIGNUP_STEPS = ["Details", "Verify OTP"] as const;
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -59,11 +52,7 @@ function AuthPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<"reset" | null>(null);
-  // Sign-up step two: the 6-digit code sent to the email address.
-  const fetchProfile = useServerFn(getProfile);
   const [verifying, setVerifying] = useState(false);
-  const [code, setCode] = useState<string[]>(EMPTY_OTP);
-  const [codeError, setCodeError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(0);
   const [left, setLeft] = useState(0);
@@ -77,53 +66,27 @@ function AuthPage() {
     return () => window.clearInterval(id);
   }, [resendAt]);
 
-  const openVerify = (message: string | null) => {
-    setCode(EMPTY_OTP);
-    setCodeError(null);
+  const openInbox = (message: string | null) => {
     setNotice(message);
+    setFormError(null);
+    setLeft(RESEND_WAIT_SECONDS);
     setResendAt(Date.now() + RESEND_WAIT_SECONDS * 1000);
     setVerifying(true);
   };
 
-  const verify = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const token = code.join("");
-    if (token.length < OTP_LENGTH)
-      return setCodeError(`Enter all ${OTP_LENGTH} digits of the code.`);
-    setCodeError(null);
-    setNotice(null);
-    setBusy(true);
-    try {
-      const { data, error } = await supabase.auth.verifyOtp({
-        email: email.trim(),
-        token,
-        type: "signup",
-      });
-      if (error || !data.session)
-        return setCodeError(otpMessage(error?.message ?? "", error?.code));
-      // Creates the account's document; the home page repeats this read, so a miss here is not fatal.
-      await fetchProfile().catch(() => undefined);
-      void navigate({ to: "/", replace: true });
-    } catch (error) {
-      setCodeError(otpMessage(error instanceof Error ? error.message : "network"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const resend = async () => {
-    if (left > 0 || resending) return;
+    if (Date.now() < resendAt || resending || busy) return;
     setResending(true);
-    setCodeError(null);
+    setFormError(null);
     setNotice(null);
     try {
       const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
-      if (error) return setCodeError(otpMessage(error.message, error.code));
-      setCode(EMPTY_OTP);
+      if (error) return setFormError(authMessage(error.message));
+      setLeft(RESEND_WAIT_SECONDS);
       setResendAt(Date.now() + RESEND_WAIT_SECONDS * 1000);
-      setNotice("A new code is on its way. Earlier codes no longer work.");
+      setNotice("A new verification link is on its way. Check your inbox.");
     } catch (error) {
-      setCodeError(otpMessage(error instanceof Error ? error.message : "network"));
+      setFormError(authMessage(error instanceof Error ? error.message : "network"));
     } finally {
       setResending(false);
     }
@@ -146,6 +109,7 @@ function AuthPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy || resending) return;
     setFormError(null);
     const found: FieldErrors =
       mode === "signup"
@@ -161,13 +125,6 @@ function AuthPage() {
     try {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-        if (error && /email not confirmed/i.test(error.message)) {
-          // The account exists but its code was never entered: send a fresh one and ask for it.
-          const again = await supabase.auth.resend({ type: "signup", email: email.trim() });
-          if (again.error) return setFormError(otpMessage(again.error.message, again.error.code));
-          setMode("signup");
-          return openVerify("This email is not verified yet, so we sent a new code.");
-        }
         if (error) return setFormError(authMessage(error.message));
         void navigate({ to: "/", replace: true });
       } else if (mode === "signup") {
@@ -183,7 +140,7 @@ function AuthPage() {
         if (data.user && data.user.identities?.length === 0)
           return setFormError("An account with this email already exists. Sign in instead.");
         if (data.session) void navigate({ to: "/", replace: true });
-        else openVerify(null);
+        else if (data.user) openInbox(null);
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}/reset-password`,
@@ -221,14 +178,6 @@ function AuthPage() {
 
   return (
     <AuthLayout>
-      {mode === "signup" && (
-        <Stepper
-          className="mb-6"
-          label="Sign-up steps"
-          steps={SIGNUP_STEPS}
-          current={verifying ? 1 : 0}
-        />
-      )}
       <AnimatePresence mode="wait" initial={false}>
         {verifying ? (
           <motion.div
@@ -239,60 +188,25 @@ function AuthPage() {
             transition={springSoft}
           >
             <MailCheck size={24} strokeWidth={1.5} className="text-primary" />
-            <h1 className="mt-4 heading text-4xl leading-tight">Enter the 6-digit code</h1>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              We sent it to <span className="font-medium text-foreground">{email.trim()}</span>. It
-              can take a minute to arrive, so check spam too.
+            <h1 className="mt-4 heading text-4xl leading-tight">Check your inbox</h1>
+            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+              We sent a verification link to <span className="font-medium text-foreground">{email.trim()}</span>.
+              Open the link to confirm your email and sign in. Check spam if it has not arrived.
             </p>
-            <form onSubmit={(e) => void verify(e)} noValidate className="mt-6 grid gap-4">
-              <OtpInput
-                label="Verification code"
-                value={code}
-                onChange={(next) => {
-                  setCode(next);
-                  setCodeError(null);
-                }}
-                invalid={Boolean(codeError)}
-                disabled={busy}
-                describedBy="otp-status"
-              />
-              <p
-                id="otp-status"
-                role={codeError ? "alert" : "status"}
-                className={`min-h-5 text-sm ${codeError ? "text-zone-danger" : "text-muted-foreground"}`}
-              >
-                {codeError ?? notice}
-              </p>
-              <button type="submit" disabled={busy} className={`${btnPrimary} h-12 w-full`}>
-                {busy ? "Checking the code" : "Verify and continue"}
-              </button>
-            </form>
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-4 text-sm">
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 text-muted-foreground underline-offset-4 outline-hidden hover:text-foreground hover:underline focus-visible:underline"
-                onClick={() => setVerifying(false)}
-              >
-                <ArrowLeft size={15} strokeWidth={1.5} />
-                Change email
-              </button>
-              {left > 0 ? (
-                <p className="text-muted-foreground">
-                  Resend code in{" "}
-                  <span role="timer" className="num font-semibold text-foreground">
-                    {countdownText(left)}
-                  </span>
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  disabled={resending}
-                  className="font-medium text-primary underline-offset-4 outline-hidden hover:underline focus-visible:underline disabled:opacity-60"
-                  onClick={() => void resend()}
-                >
-                  {resending ? "Sending" : "Resend code"}
-                </button>
-              )}
+            <p role={formError ? "alert" : "status"} className={`mt-4 min-h-5 text-sm ${formError ? "text-zone-danger" : "text-muted-foreground"}`}>
+              {formError ?? notice}
+            </p>
+            <button type="button" disabled={left > 0 || resending || busy}
+              className={`${btnPrimary} mt-4 h-12 w-full`} onClick={() => void resend()}>
+              {resending ? "Sending" : "Resend verification link"}
+            </button>
+            {left > 0 && <p className="mt-3 text-center text-sm text-muted-foreground">
+              Resend available in <span role="timer" className="num font-semibold text-foreground">{countdownText(left)}</span>
+            </p>}
+            <div className="mt-5 border-t pt-4 text-sm">
+              <button type="button" disabled={busy || resending}
+                className="text-primary underline-offset-4 outline-hidden hover:underline focus-visible:underline disabled:opacity-60"
+                onClick={() => switchMode("signin")}>Back to Login</button>
             </div>
           </motion.div>
         ) : (

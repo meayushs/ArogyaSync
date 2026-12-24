@@ -9,6 +9,9 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { getProfile } from "../lib/records.functions";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "../components/ui/sonner";
@@ -131,16 +134,37 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const syncProfile = useServerFn(getProfile);
 
   // The one auth listener: re-run route guards when the signed-in identity changes.
   useEffect(() => {
+    const pending = new Set<ReturnType<typeof setTimeout>>();
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      if (event === "SIGNED_IN") {
+        // Leave the auth callback before the server-function middleware reads the session.
+        const timer = setTimeout(() => {
+          pending.delete(timer);
+          void syncProfile().then((result) => {
+            if (!result.ok) toast.error("Your profile could not sync. Open Profile to try again.");
+          }).catch(() => {
+            toast.error("Your profile could not sync. Open Profile to try again.");
+          });
+        }, 0);
+        pending.add(timer);
+      }
+      if (event === "SIGNED_OUT") {
+        pending.forEach(clearTimeout);
+        pending.clear();
+      }
       void router.invalidate();
       if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
     });
-    return () => data.subscription.unsubscribe();
-  }, [router, queryClient]);
+    return () => {
+      data.subscription.unsubscribe();
+      pending.forEach(clearTimeout);
+    };
+  }, [router, queryClient, syncProfile]);
 
   return (
     <QueryClientProvider client={queryClient}>
