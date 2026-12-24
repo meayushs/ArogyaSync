@@ -203,8 +203,8 @@ export function LabScanner() {
             pick(e.dataTransfer.files[0]);
           }}
           className={cn(
-            "relative grid h-72 place-items-center overflow-hidden rounded-xl border border-dashed bg-background transition-colors",
-            dragging && "border-primary bg-zone-normal-tint",
+            "relative grid h-72 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-secondary transition-colors",
+            dragging && "border-primary bg-accent",
           )}
         >
           {(!source || source.type === "manual") && (
@@ -288,7 +288,7 @@ export function LabScanner() {
           skeleton={
             <div className="grid gap-2">
               {[0, 1, 2, 3, 4, 5].map((i) => (
-                <Bone key={i} className="h-12 rounded-[10px]" />
+                <Bone key={i} className="h-12 rounded-xl" />
               ))}
             </div>
           }
@@ -368,7 +368,7 @@ export function LabScanner() {
                     setShowProblems(false);
                   }}
                 >
-                  <SelectTrigger aria-label="Add a missed value" className="h-10 w-full rounded-[10px] bg-card sm:w-72">
+                  <SelectTrigger aria-label="Add a missed value" className="h-10 w-full rounded-xl bg-card sm:w-72">
                     <div className="flex items-center gap-2 text-sm">
                       <Plus {...ic} />
                       <SelectValue placeholder="Add a missed value" />

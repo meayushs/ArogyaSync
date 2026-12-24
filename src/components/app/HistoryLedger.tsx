@@ -67,7 +67,7 @@ export function HistoryLedger({
     <section aria-labelledby="history-title" className="surface">
       <header className="flex flex-wrap items-center gap-3 border-b px-4 py-4 sm:px-6">
         <div className="mr-auto min-w-0">
-          <h2 id="history-title" className="font-serif text-2xl leading-none">
+          <h2 id="history-title" className="heading text-2xl leading-none">
             Unified history
           </h2>
           <p className="num mt-1.5 text-xs text-muted-foreground">
@@ -116,7 +116,7 @@ export function HistoryLedger({
                   className="overflow-hidden border-b last:border-b-0"
                 >
                   <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6">
-                    <span className="grid size-9 place-items-center rounded-full border bg-background text-muted-foreground">
+                    <span className="grid size-9 place-items-center rounded-full border bg-secondary text-muted-foreground">
                       <Icon {...ic} />
                     </span>
                     <div className="min-w-0">
@@ -211,7 +211,7 @@ function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
     }
   }
   return (
-    <div className="mx-4 mb-4 rounded-lg border bg-background px-4 py-3 sm:mx-6 sm:ml-[4.5rem]">
+    <div className="mx-4 mb-4 rounded-lg border bg-secondary px-4 py-3 sm:mx-6 sm:ml-[4.5rem]">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
         {cells.map((c) => (
           <div key={c.label}>

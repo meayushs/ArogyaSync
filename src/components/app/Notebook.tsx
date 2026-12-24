@@ -61,7 +61,7 @@ export function Notebook() {
     <section aria-labelledby="notebook-title" className="surface overflow-hidden">
       <header className="border-b px-5 py-5 sm:px-7">
         <div className="eyebrow">Consultation notebook</div>
-        <h2 id="notebook-title" className="mt-1.5 font-serif text-3xl leading-tight">
+        <h2 id="notebook-title" className="mt-1.5 heading text-3xl leading-tight">
           Ask about your day-to-day care
         </h2>
         <form
@@ -74,7 +74,7 @@ export function Notebook() {
           <label htmlFor="kaya-question" className="sr-only">
             Your question
           </label>
-          <div className="flex items-end gap-2 rounded-xl border bg-background p-2 focus-within:border-primary">
+          <div className="flex items-end gap-2 rounded-xl border border-input bg-card p-2 focus-within:border-primary">
             <textarea
               id="kaya-question"
               rows={2}
@@ -125,7 +125,7 @@ export function Notebook() {
                 <div>{fmtStamp(note.at)}</div>
               </div>
               <div className="min-w-0">
-                <p className="font-serif text-2xl italic leading-snug">{note.question}</p>
+                <p className="heading text-xl leading-snug">{note.question}</p>
                 <Handoff loading={note.answer === null && note.failure === null} skeleton={<AnswerSkeleton />} className="mt-4">
                   {note.answer && <Answer answer={note.answer} />}
                   {note.failure && (

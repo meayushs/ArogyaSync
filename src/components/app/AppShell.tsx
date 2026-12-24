@@ -1,7 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { FlaskConical, LogOut, MoreHorizontal } from "lucide-react";
+import {
+  FlaskConical,
+  LayoutGrid,
+  LineChart,
+  LogOut,
+  MoreHorizontal,
+  NotebookPen,
+  ScanLine,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { OriginMenu } from "@/components/craft/OriginMenu";
@@ -11,16 +19,21 @@ import { useHealth } from "@/lib/health/store";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./BrandMark";
-import { ic, iconBtn } from "./styles";
+import { ic } from "./styles";
 
 const TABS = [
-  { to: "/", label: "Overview" },
-  { to: "/log", label: "Scan & Log" },
-  { to: "/trends", label: "Vitals Trends" },
-  { to: "/kaya", label: "KayaSaiyam AI" },
+  { to: "/", label: "Overview", icon: LayoutGrid },
+  { to: "/log", label: "Scan & Log", icon: ScanLine },
+  { to: "/trends", label: "Vitals Trends", icon: LineChart },
+  { to: "/kaya", label: "KayaSaiyam AI", icon: NotebookPen },
 ] as const;
 
-const TEAM = ["Ayush Bhoopesh Singh", "Devang Tayade", "Jainil Mahaveer Mutha", "Sandesh Chhagan Supe"];
+const TEAM = [
+  "Ayush Bhoopesh Singh",
+  "Devang Tayade",
+  "Jainil Mahaveer Mutha",
+  "Sandesh Chhagan Supe",
+];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -34,16 +47,29 @@ export function AppShell({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     void navigate({ to: "/auth", replace: true });
   };
-  const current = TABS.find((t) => (t.to === "/" ? pathname === "/" : pathname.startsWith(t.to)))?.to;
+  const current = TABS.find((t) =>
+    t.to === "/" ? pathname === "/" : pathname.startsWith(t.to),
+  )?.to;
+
+  const detail = [
+    profile.age ? `${profile.age} y` : null,
+    profile.sex === "female" ? "Female" : profile.sex === "male" ? "Male" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b bg-background">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-4 sm:px-6">
-          <Link to="/" className="flex min-w-0 items-center gap-2.5 rounded-lg outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+      {/* Painted in the canvas colour so the bar reads as transparent while pages scroll beneath it. */}
+      <header className="sticky top-0 z-40 bg-canvas-top">
+        <div className="mx-auto flex h-18 w-full max-w-6xl items-center gap-4 px-4 sm:px-6">
+          <Link
+            to="/"
+            className="flex min-w-0 items-center gap-2.5 rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <BrandMark />
             <span className="min-w-0">
-              <span className="block font-serif text-[22px] leading-none">ArogyaSync</span>
+              <span className="heading block text-lg leading-none">ArogyaSync</span>
               <span className="eyebrow mt-1 block truncate text-[9.5px]">with KayaSaiyam AI</span>
             </span>
           </Link>
@@ -54,16 +80,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <div className="ml-auto flex items-center gap-2 md:ml-0">
             <ThemeToggle />
-            <div className="hidden max-w-40 text-right lg:block">
-              <div className="truncate text-sm font-medium leading-tight">{profile.name}</div>
-              <div className="num truncate text-[11px] text-muted-foreground">
-                {[profile.age ? `${profile.age} y` : null, profile.sex === "female" ? "Female" : profile.sex === "male" ? "Male" : null].filter(Boolean).join(" · ") || profile.email}
-              </div>
-            </div>
             <OriginMenu
               label="Account options"
               trigger={
-                <button type="button" aria-label="Account options" className={iconBtn}>
+                <button
+                  type="button"
+                  aria-label="Account options"
+                  className="inline-flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-full bg-card px-2.5 text-sm font-medium text-foreground shadow-card outline-hidden transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:text-primary sm:pl-4"
+                >
+                  <span className="hidden max-w-32 truncate sm:block">{profile.name}</span>
+                  {detail && (
+                    <span className="num hidden text-[11px] font-normal text-muted-foreground lg:block">
+                      {detail}
+                    </span>
+                  )}
                   <MoreHorizontal {...ic} />
                 </button>
               }
@@ -74,7 +104,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onSelect: () => {
                     void loadSample().then((ok) =>
                       ok
-                        ? toast("Sample records added", { description: "30 days of readings and three lab reports are now in your history." })
+                        ? toast("Sample records added", {
+                            description:
+                              "30 days of readings and three lab reports are now in your history.",
+                          })
                         : toast.error("The sample records could not be added. Try again."),
                     );
                   },
@@ -84,21 +117,63 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </div>
         </div>
-        <nav aria-label="Main" className="overflow-x-auto border-t px-3 py-2 md:hidden">
+        <nav aria-label="Main" className="overflow-x-auto px-3 pb-2 md:hidden">
           <TabRow current={current} group="mobile" />
         </nav>
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">{children}</main>
 
-      <footer className="border-t">
-        <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8 text-sm text-muted-foreground sm:px-6 md:grid-cols-[1fr_auto]">
+      <footer className="mt-6">
+        <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-10 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <BrandMark />
+              <span className="heading text-lg leading-none">ArogyaSync</span>
+            </div>
+            <p className="mt-4 max-w-xs leading-relaxed text-muted-foreground">
+              ArogyaSync supports conversations with your doctor. It does not diagnose or replace
+              medical advice.
+            </p>
+          </div>
+          <nav aria-label="Footer">
+            <div className="eyebrow">Go to</div>
+            <ul className="mt-4 grid gap-2.5">
+              {TABS.map((tab) => (
+                <li key={tab.to}>
+                  <Link
+                    to={tab.to}
+                    className="group inline-flex items-center gap-3 rounded-full pr-3 font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-ink-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                      <tab.icon {...ic} />
+                    </span>
+                    {tab.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
           <div>
             <div className="eyebrow">Built by ByteForce</div>
-            <p className="mt-2 max-w-xl leading-relaxed text-foreground">{TEAM.join(" · ")}</p>
+            <ul className="mt-4 grid gap-2 leading-relaxed">
+              {TEAM.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
           </div>
-          <p className="max-w-sm leading-relaxed md:text-right">
-            ArogyaSync supports conversations with your doctor. It does not diagnose or replace medical advice.
+          <div>
+            <div className="eyebrow">Clinical validation</div>
+            <p className="mt-4 font-medium">Dr. Prateek Jain, BHMS</p>
+            <p className="mt-1 leading-relaxed text-muted-foreground">
+              Senior Homeopathic Consultant. Benchmarks aligned with World Health Organization
+              guidelines.
+            </p>
+          </div>
+        </div>
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+          <p className="border-t border-foreground/10 py-5 text-xs text-muted-foreground">
+            ArogyaSync with KayaSaiyam AI · a ByteForce project
           </p>
         </div>
       </footer>
@@ -117,15 +192,15 @@ function TabRow({ current, group }: { current: string | undefined; group: string
             to={tab.to}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative whitespace-nowrap rounded-full px-2.5 py-2 text-[12.5px] sm:px-3.5 font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
-              active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+              "relative whitespace-nowrap rounded-full px-3 py-2 text-xs font-medium tracking-wide outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:px-4 sm:text-[13px]",
+              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {active && (
               <motion.span
                 layoutId={`tab-pill-${group}`}
                 transition={spring}
-                className="absolute inset-0 rounded-full border border-primary/15 bg-zone-normal-tint"
+                className="absolute inset-0 rounded-full bg-card shadow-card"
               />
             )}
             <span className="relative">{tab.label}</span>
@@ -136,12 +211,22 @@ function TabRow({ current, group }: { current: string | undefined; group: string
   );
 }
 
-export function PageHeader({ eyebrow, title, lead, aside }: { eyebrow: string; title: string; lead: string; aside?: ReactNode }) {
+export function PageHeader({
+  eyebrow,
+  title,
+  lead,
+  aside,
+}: {
+  eyebrow: string;
+  title: string;
+  lead: string;
+  aside?: ReactNode;
+}) {
   return (
     <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
         <div className="eyebrow">{eyebrow}</div>
-        <h1 className="mt-2 font-serif text-4xl leading-[1.05] sm:text-5xl">{title}</h1>
+        <h1 className="heading mt-2 text-4xl leading-[1.08] sm:text-5xl">{title}</h1>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">{lead}</p>
       </div>
       {aside && <div className="shrink-0">{aside}</div>}
@@ -154,7 +239,7 @@ export function PageSkeleton() {
     <div aria-busy className="space-y-6">
       <div className="shimmer h-4 w-32" />
       <div className="shimmer h-12 w-full max-w-md" />
-      <div className="shimmer h-56 w-full rounded-xl" />
+      <div className="shimmer h-56 w-full rounded-[28px]" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="shimmer h-32 rounded-xl" />

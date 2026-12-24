@@ -109,7 +109,7 @@ function TrendsPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="eyebrow">Blood pressure · last {days} days</div>
-            <h2 id="bp-chart-title" className="mt-1.5 font-serif text-3xl leading-tight">
+            <h2 id="bp-chart-title" className="mt-1.5 heading text-3xl leading-tight">
               Systolic against WHO bands
             </h2>
           </div>
@@ -133,7 +133,7 @@ function TrendsPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="eyebrow">Blood glucose · last {days} days</div>
-            <h2 id="glu-chart-title" className="mt-1.5 font-serif text-3xl leading-tight">
+            <h2 id="glu-chart-title" className="mt-1.5 heading text-3xl leading-tight">
               {gluType === "fasting" ? "Fasting glucose" : "Glucose two hours after meals"}
             </h2>
           </div>

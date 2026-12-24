@@ -55,11 +55,11 @@ export function ProgressButton({
         disabled={disabled || phase !== "idle"}
         aria-busy={running}
         initial={false}
-        animate={{ height: running ? 14 : 44, borderRadius: running ? 999 : 10 }}
+        animate={{ height: running ? 14 : 44, borderRadius: 999 }}
         transition={spring}
         className={cn(
-          "relative min-w-0 flex-1 overflow-hidden text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-          phase === "idle" && "bg-primary text-primary-foreground hover:bg-primary/92",
+          "relative min-w-0 flex-1 overflow-hidden text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+          phase === "idle" && "bg-primary text-primary-foreground hover:bg-primary-hover",
           phase === "running" && "bg-secondary",
           phase === "done" && "bg-zone-normal-tint text-zone-normal",
           disabled && phase === "idle" && "cursor-not-allowed opacity-45",

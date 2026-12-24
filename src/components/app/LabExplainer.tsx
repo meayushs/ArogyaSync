@@ -57,7 +57,7 @@ export function LabExplainer() {
   return (
     <section aria-labelledby="explainer-title" className="surface p-5 sm:p-6">
       <div className="eyebrow">Lab report explainer</div>
-      <h2 id="explainer-title" className="mt-1.5 font-serif text-3xl leading-tight">
+      <h2 id="explainer-title" className="mt-1.5 heading text-3xl leading-tight">
         Your report, in plain words
       </h2>
 
@@ -82,7 +82,7 @@ export function LabExplainer() {
         <ul className="flex flex-wrap gap-2">
           {flagged.length === 0 && <li className="text-sm text-muted-foreground">All values on this report are within range.</li>}
           {flagged.slice(0, 8).map((f) => (
-            <li key={f.label} className="flex items-center gap-2 rounded-full border bg-background py-1 pl-3 pr-1 text-xs">
+            <li key={f.label} className="flex items-center gap-2 rounded-full border bg-secondary py-1 pl-3 pr-1 text-xs">
               <span className="text-muted-foreground">{f.label}</span>
               <span className="num">{f.value}</span>
               <ZoneBadge zone={f.zone} className="h-5 px-2 text-[11px]" />

@@ -27,7 +27,7 @@ export function MealSwaps() {
   return (
     <section aria-labelledby="diet-title">
       <div className="eyebrow">Indian home diet engine</div>
-      <h2 id="diet-title" className="mt-1.5 font-serif text-3xl leading-tight">
+      <h2 id="diet-title" className="mt-1.5 heading text-3xl leading-tight">
         Swaps from your own kitchen
       </h2>
       <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
@@ -72,7 +72,7 @@ export function MealSwaps() {
                   </div>
                   <p className="mt-4 text-sm text-muted-foreground line-through decoration-border decoration-1">{swap.from}</p>
                   <ArrowDown size={14} strokeWidth={1.5} className="my-2 text-muted-foreground" />
-                  <h3 className="font-serif text-[22px] leading-snug text-zone-normal">{swap.to}</h3>
+                  <h3 className="heading text-[22px] leading-snug text-zone-normal">{swap.to}</h3>
                   <p className="mt-3 border-t pt-3 text-sm leading-relaxed text-muted-foreground">{swap.how}</p>
                 </article>
               </VelocityTilt>

@@ -95,7 +95,7 @@ function AuthPage() {
     return (
       <AuthLayout>
         <MailCheck size={24} strokeWidth={1.5} className="text-primary" />
-        <h1 className="mt-4 font-serif text-4xl leading-tight">Check your email</h1>
+        <h1 className="mt-4 heading text-4xl leading-tight">Check your email</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
           {sent === "confirm" ? "We sent a confirmation link to " : "If an account exists, a password reset link is on its way to "}
           <span className="num text-foreground">{email.trim()}</span>.{" "}
@@ -110,7 +110,7 @@ function AuthPage() {
 
   return (
     <AuthLayout>
-      <h1 className="font-serif text-4xl leading-tight">
+      <h1 className="heading text-4xl leading-tight">
         {mode === "signin" ? "Sign in to your record" : mode === "signup" ? "Create your account" : "Reset your password"}
       </h1>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">

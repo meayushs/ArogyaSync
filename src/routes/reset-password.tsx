@@ -53,7 +53,7 @@ function ResetPasswordPage() {
 
   return (
     <AuthLayout>
-      <h1 className="font-serif text-4xl leading-tight">Choose a new password</h1>
+      <h1 className="heading text-4xl leading-tight">Choose a new password</h1>
       {state === "checking" && <div className="shimmer mt-6 h-12 w-full" aria-busy />}
       {state === "expired" && (
         <>

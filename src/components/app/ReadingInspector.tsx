@@ -7,7 +7,7 @@ import { ZoneBadge } from "./ZoneBadge";
 /** Detail panel for the chart point that was clicked. */
 export function ReadingInspector({ entry, focus }: { entry: VitalsEntry | undefined; focus: "bp" | "glucose" }) {
   return (
-    <aside aria-live="polite" className="rounded-xl border bg-background p-5">
+    <aside aria-live="polite" className="rounded-xl border bg-secondary p-5">
       <div className="eyebrow">Selected reading</div>
       <AnimatePresence mode="wait" initial={false}>
         {entry ? (
