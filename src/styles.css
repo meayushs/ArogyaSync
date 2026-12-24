@@ -33,7 +33,7 @@
 
 @theme inline {
   --color-brand-name: var(--brand-name);
-  --color-brand-sync: var(--brand-sync);
+  --font-brand: "Lexend", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-num: "Manrope", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --color-knob: var(--knob);
@@ -106,12 +106,12 @@
 }
 
 :root {
-  --brand-badge: #0056B3;
-  --brand-name: #003B8E;
-  --brand-sync: #D9532F;
-  --brand-heart: #FFFFFF;
-  --brand-sky: #69B5E4;
-  --brand-pulse: #E6492D;
+  --brand-name: #0B0F17;
+  --brand-cobalt-start: #0B2A7A;
+  --brand-cobalt-end: #1E4EB8;
+  --brand-sky-start: #92C8F6;
+  --brand-sky-end: #BFE2FC;
+  --brand-overlap: #5C98E5;
   /* Sun and moon on the theme button */
   --sun: #F59E0B;
   --sun-fill: rgb(251 191 36 / 0.25);
@@ -207,8 +207,9 @@
   --sun-fill: rgb(251 191 36 / 0.2);
   --moon: #A5B4FC;
   --moon-fill: rgb(165 180 252 / 0.2);
-  --brand-name: #FFFFFF;
-  --brand-sync: #F06A43;
+  --brand-name: #F8FAFC;
+  --brand-cobalt-start: #1D4ED8;
+  --brand-cobalt-end: #2F66D8;
   --flora-blue: #3B76F6;
   --flora-ink: #0F131E;
   color-scheme: dark;

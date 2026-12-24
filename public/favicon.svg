@@ -1,6 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-        <rect width="64" height="64" rx="14" fill="#0056B3" />
-        <path d="M30 17C23 9 11 13 11 24c0 7 7 14 21 27 3 0 6-3 8-6" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="m28 24 8-8c7-7 17-2 17 8 0 7-7 14-17 23" fill="none" stroke="#69B5E4" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M20 33h7l2-2 2 4 3-10 3 13 2-5h5" fill="none" stroke="#E6492D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
+  <style>
+    :root { --cobalt-start: #0B2A7A; --cobalt-end: #1E4EB8; }
+    @media (prefers-color-scheme: dark) { :root { --cobalt-start: #1D4ED8; --cobalt-end: #2F66D8; } }
+  </style>
+  <defs>
+    <linearGradient id="cobalt" x1="16" y1="4" x2="36" y2="44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="var(--cobalt-start)"/><stop offset="1" stop-color="var(--cobalt-end)"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="29" y1="23" x2="55" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#92C8F6"/><stop offset="1" stop-color="#BFE2FC"/>
+    </linearGradient>
+  </defs>
+  <path d="M21 21V10Q21 2 29 2H40Q43 2 43 5V21C29 21 21 29 21 43H5Q2 43 2 40V29Q2 21 10 21Z" fill="url(#cobalt)"/>
+  <path d="M43 21H59Q62 21 62 24V35Q62 43 54 43H43V54Q43 62 35 62H24Q21 62 21 59V43C21 29 29 21 43 21Z" fill="url(#sky)"/>
+  <path d="M43 21C29 21 21 29 21 43C35 43 43 35 43 21Z" fill="#5C98E5" fill-opacity="0.64"/>
+</svg>

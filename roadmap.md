@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Supplied transparent blue cross and Lexend lettering in header, auth and footer, matching favicon; checked at 375px and 1280px in both themes (signed-in screens used a stand-in session)
+
 - [x] Full-body metrics (ranges, parser, balanced home page)
 - [x] PDF upload and editable review step
 - [x] Dark/light theme toggle
