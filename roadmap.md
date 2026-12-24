@@ -17,3 +17,5 @@
 - [x] Health profile page saved to MongoDB and sent to KayaSaiyam AI
 - [x] Settings page: theme, units, AI style, password, data export, clear AI history, delete account
 - [ ] Owner to confirm with a real account: change password, and delete a throwaway account end to end (signed-in checks are not available to the agent on this project)
+- [x] Sign-up confirmed with a 6-digit email code (six boxes, resend after 60 seconds, change email)
+- [ ] Owner to put the code into the Supabase "Confirm signup" email (`{{ .Token }}`) and keep the email code length at 6, then sign up once with a real inbox

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reviewStatus } from "@/components/app/LabScanner";
 import { validateVitals } from "@/components/app/VitalsForm";
-import { signUpErrors } from "@/lib/auth-rules";
+import { OTP_LENGTH, RESEND_WAIT_SECONDS, countdownText, otpDigits, otpMessage, signUpErrors } from "@/lib/auth-rules";
 import { DEFAULT_SETTINGS, EMPTY_PROFILE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
 import { isIndianHomeFood } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
@@ -313,5 +313,23 @@ describe("health profile", () => {
     expect(text).toMatch(/Jain: .*no onion, garlic/);
     expect(text).toContain("Reply style: detailed");
     expect(profileContext(base, DEFAULT_SETTINGS)).toContain("Reply style: concise");
+  });
+});
+
+describe("sign-up code", () => {
+  it("is 6 digits with a 60 second wait before another can be requested", () => {
+    expect(OTP_LENGTH).toBe(6);
+    expect(RESEND_WAIT_SECONDS).toBe(60);
+    expect(countdownText(60)).toBe("1:00");
+    expect(countdownText(9)).toBe("0:09");
+  });
+  it("keeps only the first 6 digits of pasted text", () => {
+    expect(otpDigits("Your code is 482 915.")).toBe("482915");
+    expect(otpDigits("12345678")).toBe("123456");
+    expect(otpDigits("abc")).toBe("");
+  });
+  it("explains an invalid or expired code", () => {
+    expect(otpMessage("Token has expired or is invalid", "otp_expired")).toMatch(/not valid or has expired/);
+    expect(otpMessage("For security purposes, you can only request this after 41 seconds.")).toMatch(/Wait a minute/);
   });
 });
