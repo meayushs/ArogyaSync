@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "framer-motion";
+import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import {
   LayoutGrid,
   LineChart,
@@ -10,7 +10,7 @@ import {
   Settings,
   UserRound,
 } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ContentReveal } from "@/components/craft/ContentReveal";
 import { HoverPopover } from "@/components/craft/HoverPopover";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
@@ -32,6 +32,61 @@ const TABS = [
 const menuItem =
   "flex items-center gap-2.5 rounded-full px-3 py-2 text-sm outline-hidden max-md:py-3 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground";
 
+// Animate the two edges separately: the destination-facing edge leads, then the tail snaps in.
+function LiquidTabPill({ current, variant }: { current: string; variant: "mobile" | "desktop" }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const left = useMotionValue(0);
+  const right = useMotionValue(0);
+  const ready = useRef(false);
+  const reducedMotion = useReducedMotion();
+
+  useLayoutEffect(() => {
+    const parent = ref.current?.parentElement;
+    if (!parent) return;
+    let stop = () => {};
+    let lastTarget = "";
+    const measure = (resize = false) => {
+      const target = parent.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!target || !parent.clientWidth) return;
+      const bounds = parent.getBoundingClientRect();
+      const tabBounds = target.getBoundingClientRect();
+      const targetLeft = tabBounds.left - bounds.left;
+      const targetRight = bounds.right - tabBounds.right;
+      const key = `${targetLeft}:${targetRight}`;
+      if (key === lastTarget) return;
+      lastTarget = key;
+      stop();
+      if (!ready.current || reducedMotion || resize) {
+        left.set(targetLeft);
+        right.set(targetRight);
+        ready.current = true;
+        return;
+      }
+      const forward = targetLeft >= left.get();
+      const front = { duration: 0.18, ease: [0.16, 1, 0.3, 1] as const };
+      const tail = { duration: 0.28, delay: 0.045, ease: [0.65, 0, 0.2, 1] as const };
+      const a = animate(left, targetLeft, forward ? tail : front);
+      const b = animate(right, targetRight, forward ? front : tail);
+      stop = () => { a.stop(); b.stop(); };
+    };
+    measure();
+    const observer = new ResizeObserver(() => measure(true));
+    observer.observe(parent);
+    for (const child of parent.querySelectorAll("a")) observer.observe(child);
+    return () => { stop(); observer.disconnect(); };
+  }, [current, left, right, reducedMotion]);
+
+  return (
+    <motion.span
+      ref={ref}
+      aria-hidden="true"
+      data-tab-highlight={variant}
+      style={{ left, right }}
+      className="pointer-events-none absolute inset-y-0 rounded-full bg-ink dark:bg-primary"
+    />
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   // The page that is on screen now, not the address being opened: the tab pill and the page fade
   // follow it, so neither runs ahead of the page.
@@ -40,8 +95,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { profile } = useHealth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const reducedMotion = useReducedMotion();
-  const pillTransition = { type: "tween" as const, duration: reducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] as const };
 
   const signOut = async () => {
     await queryClient.cancelQueries();
@@ -71,7 +124,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Main"
             className="hidden justify-self-center rounded-full border bg-card/90 p-1 shadow-card backdrop-blur-md md:block"
           >
-            <div className="flex items-center">
+            <div className="relative flex items-center">
+              {current && <LiquidTabPill current={current} variant="desktop" />}
               {TABS.map((tab) => {
                 const active = tab.to === current;
                 return (
@@ -84,13 +138,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                       active ? "text-ink-foreground dark:text-primary-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="tab-pill-desktop"
-                        transition={pillTransition}
-                        className="absolute inset-0 rounded-full bg-ink dark:bg-primary"
-                      />
-                    )}
                     <span className="relative">{tab.label}</span>
                   </Link>
                 );
@@ -168,16 +215,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 rounded-full border bg-card/90 p-1 shadow-pop backdrop-blur-md md:hidden"
       >
         <div className="relative grid grid-cols-4">
-          {current && (
-            <motion.span
-              aria-hidden="true"
-              data-tab-highlight="mobile"
-              initial={false}
-              animate={{ x: `${TABS.findIndex((tab) => tab.to === current) * 100}%` }}
-              transition={pillTransition}
-              className="pointer-events-none absolute inset-y-0 left-0 w-1/4 rounded-full bg-ink dark:bg-primary will-change-transform"
-            />
-          )}
+          {current && <LiquidTabPill current={current} variant="mobile" />}
           {TABS.map((tab) => {
             const active = tab.to === current;
             return (
