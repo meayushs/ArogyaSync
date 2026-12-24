@@ -169,7 +169,7 @@
   /* WHO threshold zones */
   --zone-normal: oklch(0.563 0.119 158.9); /* #1F8A5B */
   --zone-normal-tint: oklch(0.965 0.016 166.7); /* #EAF7F1 */
-  --zone-borderline: oklch(0.644 0.138 66.9); /* #C47A12 */
+  --zone-borderline: #8f5400;
   --zone-borderline-tint: oklch(0.976 0.02 81.8); /* #FEF6E8 */
   --zone-danger: oklch(0.564 0.176 27.2); /* #C83E37 */
   --zone-danger-tint: oklch(0.961 0.016 17.4); /* #FDEEEE */
@@ -187,7 +187,7 @@
   --scrim: oklch(0.211 0.025 270 / 0.42);
 
   --chart-1: var(--zone-normal);
-  --chart-2: var(--zone-borderline);
+  --chart-2: oklch(0.644 0.138 66.9); /* Preserve the existing chart amber. */
   --chart-3: var(--zone-danger);
   --chart-4: var(--muted-foreground);
   --chart-5: var(--royal);
@@ -244,6 +244,7 @@
   --zone-normal: oklch(0.727 0.125 162.3);
   --zone-normal-tint: oklch(0.253 0.029 165.5);
   --zone-borderline: oklch(0.755 0.127 73.1);
+  --chart-2: var(--zone-borderline);
   --zone-borderline-tint: oklch(0.261 0.027 81.1);
   --zone-danger: oklch(0.709 0.141 25.9);
   --zone-danger-tint: oklch(0.251 0.034 13.6);

@@ -5,12 +5,12 @@ import { ProgressButton } from "@/components/craft/ProgressButton";
 import { useHealth } from "@/lib/health/store";
 import { ic } from "./styles";
 
-export function ExportPdfButton({ className }: { className?: string }) {
+export function ExportPdfButton({ className, label = "Export 30-Day Doctor PDF" }: { className?: string; label?: string }) {
   const { entries, profile } = useHealth();
   return (
     <ProgressButton
       {...(className ? { className } : {})}
-      label="Export 30-Day Doctor PDF"
+      label={label}
       doneLabel="Summary downloaded"
       icon={<FileDown {...ic} />}
       onRun={async (setProgress) => {

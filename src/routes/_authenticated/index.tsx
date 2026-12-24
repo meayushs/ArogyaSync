@@ -108,33 +108,6 @@ function Overview() {
 
   return (
     <div className="space-y-8">
-      <section className="mx-auto max-w-4xl pt-2 text-center sm:pt-6">
-        <div className="eyebrow">{profile.name} · full-body overview</div>
-        <h1 className="heading mt-4 text-4xl leading-[1.12] sm:text-[3rem] sm:font-medium">
-          {failed
-            ? "Your records could not be loaded."
-            : measured
-              ? `${inRange} of ${measured} recorded values are within range.`
-              : "Start your record with a reading or a lab report."}
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
-          {failed
-            ? "Check your connection and reload the page."
-            : measured
-              ? attention.length
-                ? `${attention.length > 3 ? `${attention.length} of ${panels.length} panels` : attention.map((p) => p.label).join(", ")} ${attention.length === 1 ? "has" : "have"} values outside the reference range.${latest ? ` Last record ${fmtStamp(latest).toLowerCase()}.` : ""}`
-                : `Every panel you have recorded is within its reference range.${latest ? ` Last record ${fmtStamp(latest).toLowerCase()}.` : ""}`
-              : "Log vitals by hand, or upload a lab report PDF and review the values it finds. Each one is placed against its reference range."}
-        </p>
-        <Link to="/log" className={`${btnInk} mt-7`}>
-          Log or scan
-          <ArrowRight {...ic} />
-        </Link>
-        <div className="mt-4 flex justify-center">
-          <WatchPill />
-        </div>
-      </section>
-
       <section
         aria-label="Your record at a glance"
         className="relative isolate overflow-hidden rounded-[28px] border bg-card p-5 shadow-card sm:p-8"
@@ -158,10 +131,26 @@ function Overview() {
           </span>
         </div>
 
-        <div className="relative pb-4 pt-10 sm:pb-6 sm:pt-14">
-          <h2 className="heading text-center text-[clamp(2.5rem,8vw,7rem)] font-medium leading-[1.05] tracking-[-0.055em]">
+        <div className="relative pb-4 pt-6 sm:pb-6 sm:pt-8">
+          <h1 className="heading text-center text-[clamp(2.5rem,8vw,7rem)] font-medium leading-[1.05] tracking-[-0.055em]">
             Full-body health
-          </h2>
+          </h1>
+          <p className="mx-auto mt-4 max-w-2xl text-center text-[15px] leading-relaxed text-muted-foreground">
+            {failed
+              ? "Your records could not be loaded. Check your connection and reload the page."
+              : measured
+                ? "Your health overview is up to date"
+                : "Start your record with a reading or a lab report."}
+          </p>
+          <div className="mt-5 flex justify-center">
+            <Link to="/log" className={btnInk}>
+              Scan or log record
+              <ArrowRight {...ic} />
+            </Link>
+          </div>
+          <div className="mt-4 flex justify-center">
+            <WatchPill />
+          </div>
           <div className="mt-6 flex items-center justify-center gap-3">
             <LiquidHeart
               zone={measured ? zone : "normal"}
@@ -202,7 +191,7 @@ function Overview() {
               </dd>
             </div>
             <div className="rounded-2xl border bg-card p-4 shadow-pop">
-              <dt className="text-xs text-muted-foreground">Last record</dt>
+              <dt className="text-xs text-muted-foreground">Last updated</dt>
               <dd className="num mt-2 text-3xl leading-none">{latest ? fmtStamp(latest) : "None yet"}</dd>
             </div>
           </dl>
@@ -234,11 +223,11 @@ function Overview() {
           </form>
           {measured > 0 && (
             <div className="w-full sm:w-68">
-              <ExportPdfButton />
+              <ExportPdfButton label="Export report for doctor" />
             </div>
           )}
           {measured > 0 ? (
-            <Link to="/trends" className={`${btnQuiet} h-11`}>
+            <Link to="/trends" className={`${btnQuiet} h-11 border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-500 dark:bg-secondary dark:hover:bg-accent`}>
               Open trends
             </Link>
           ) : (
@@ -289,7 +278,7 @@ function Overview() {
         <article className="surface p-5 sm:p-6">
           <SectionHeader
             title="Aligned with World Health Organization guidelines"
-            subtitle="The systolic bands every blood pressure reading is placed in"
+            subtitle="How systolic blood pressure readings are categorized"
           />
           <dl className="mt-5 grid gap-px overflow-hidden rounded-lg border bg-border text-sm">
             {(

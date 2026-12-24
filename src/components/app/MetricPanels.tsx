@@ -8,6 +8,7 @@ import {
   Droplets,
   FlaskConical,
   ClipboardList,
+  ChevronRight,
   Info,
   Sun,
   TestTubes,
@@ -35,6 +36,13 @@ const PANEL_ICON: Record<MetricGroup, LucideIcon> = {
   thyroid: Sun,
 };
 
+/** Dashboard reference copy only; measured units and clinical ranges stay unchanged. */
+function referenceText(row: PanelSummary["rows"][number]) {
+  if (row.id === "spo2" && row.range === "95 or above") return ">= 95%";
+  if (row.id === "steps" && row.range === "–") return "No standard range";
+  return `${row.range} ${row.unit}`;
+}
+
 /** Equal-weight summary cards, one per panel of the checkup. */
 export function PanelCards({ panels, active }: { panels: PanelSummary[]; active: MetricGroup }) {
   const [openGroup, setOpenGroup] = useState<MetricGroup | null>(null);
@@ -58,7 +66,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                 aria-label={`${p.label}, open panel`}
                 onClick={() => setOpenGroup(p.group)}
                 className={cn(
-                  "surface relative flex h-full flex-col justify-between gap-4 p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring",
+                  "surface group relative flex h-full flex-col justify-between gap-4 p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring",
                   active === p.group && "border-primary/60",
                 )}
               >
@@ -67,6 +75,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                   <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-royal/60 bg-secondary text-royal">
                     <Icon size={15} strokeWidth={1.5} />
                   </span>
+                  <ChevronRight size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                 </div>
                 <h3 className="mt-3 truncate text-base font-semibold tracking-tight">{p.label}</h3>
                 <div className="mt-2">
@@ -128,12 +137,15 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
           );
         })}
         <li>
-          <Link to="/kaya" aria-label="Health Summary, open KayaSaiyam AI" className="surface relative flex h-full flex-col justify-between gap-4 p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring">
+          <Link to="/kaya" aria-label="Health summary, open KayaSaiyam AI" className="surface group relative flex h-full flex-col justify-between gap-4 p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring">
             <div>
+              <div className="flex items-center justify-between gap-2">
               <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-royal/60 bg-secondary text-royal">
                 <ClipboardList size={15} strokeWidth={1.5} aria-hidden />
               </span>
-              <h3 className="mt-3 truncate text-base font-semibold tracking-tight">Health Summary</h3>
+              <ChevronRight size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+              </div>
+              <h3 className="mt-3 truncate text-base font-semibold tracking-tight">Health summary</h3>
               <p className="mt-2 text-[11px] text-muted-foreground">Across your seven panels</p>
               <dl className="mt-4 grid gap-2.5">
                 {[
@@ -150,7 +162,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
               </dl>
             </div>
             <div className="grid gap-2.5 border-t pt-3 text-xs text-muted-foreground">
-              <TickedBar label="Health Summary: values in range" value={measured ? (inRange / measured) * 100 : 0} tone="primary" className="h-3" />
+              <TickedBar label="Health summary: values in range" value={measured ? (inRange / measured) * 100 : 0} tone="primary" className="h-3" />
               <span className="truncate">Discuss your values with KayaSaiyam AI</span>
             </div>
           </Link>
@@ -187,7 +199,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                   <dt className="min-w-0">
                     <span className="block truncate text-sm">{r.label}</span>
                     <span className="num block text-[11px] text-muted-foreground">
-                      ref. {r.range} {r.unit}
+                      ref. {referenceText(r)}
                     </span>
                   </dt>
                   <dd className="flex items-center gap-2.5">
@@ -303,7 +315,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                 </td>
                 <td className="num whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1">
-                    {r.range} {r.unit}
+                    {referenceText(r)}
                     <OriginPopover
                       label={`Reference range for ${r.label}`}
                       trigger={
@@ -323,7 +335,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                             <div className="flex items-baseline justify-between gap-3 bg-card px-3 py-2">
                               <dt className="text-muted-foreground">Reference</dt>
                               <dd className="num font-semibold">
-                                {r.range} {r.unit}
+                                {referenceText(r)}
                               </dd>
                             </div>
                             <div className="flex items-baseline justify-between gap-3 bg-card px-3 py-2">
