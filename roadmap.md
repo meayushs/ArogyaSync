@@ -55,3 +55,6 @@
 
 - [x] Profile photo: safety-only check on the server before it is saved, shrunk on the device, "Checking photo..." state, refusal notice
 - [ ] Owner to try a real profile photo while signed in (the check was run against Groq directly and the screen with a stand-in session; no nude, sexual, gory or self-harm test image was used)
+
+- [x] Smartwatch steps from Google's daily totals, sleep reconciled, days on the user's own clock; a repeat sync replaces a day's values
+- [ ] Owner to press Sync Now once with a real Google account and compare today's steps with the Google Health app (checked here with a stand-in for Google only)

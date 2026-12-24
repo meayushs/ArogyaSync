@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { isVitals } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
-import { SAMPLE_WATCH_NOTE, type WatchFailure } from "@/lib/health/watch";
+import { SAMPLE_WATCH_NOTE, localDay, type WatchFailure } from "@/lib/health/watch";
 import { disconnectGoogleHealth, getWatchStatus, loadSampleWatchData, startWatchConnect, syncGoogleHealthVitals } from "@/lib/watch.functions";
 
 const PROBLEM: Record<WatchFailure, string> = {
@@ -49,7 +49,11 @@ export function useWatch() {
   );
 
   const sync = useMutation({
-    mutationFn: () => runSync(),
+    mutationFn: () => {
+      // The device's own date and clock offset, so each day's total is for the wearer's day, not a UTC day.
+      const now = new Date();
+      return runSync({ data: { today: localDay(now), offsetMinutes: -now.getTimezoneOffset() } });
+    },
     onSuccess: async (res) => {
       await refresh();
       if (!res.ok) return void toast.error(watchProblem(res.reason, res.detail));

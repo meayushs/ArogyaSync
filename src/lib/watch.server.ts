@@ -1,19 +1,27 @@
 import type { Db } from "mongodb";
 import {
   SAMPLE_WATCH_NOTE,
-  WATCH_DAYS,
   WATCH_NOTE,
   WATCH_SCOPES,
   WATCH_TYPES,
+  addStepTotals,
   addWatchPoints,
   checkupFromWatchDay,
+  civilFilter,
+  dayStamp,
+  rollUpBody,
   sampleWatchWeek,
+  watchDayWrite,
   watchDays,
+  watchWindow,
+  wearerClock,
   type WatchDay,
   type WatchFailure,
   type WatchFold,
   type WatchPart,
   type WatchType,
+  type WatchWindow,
+  type WearerClock,
 } from "./health/watch";
 import { MongoError, withDb } from "./mongo.server";
 
@@ -271,36 +279,64 @@ class GoogleError extends Error {
   }
 }
 
-/** Reads one data type page by page into the running totals; returns how many points were used. */
-async function readType(token: string, type: (typeof WATCH_TYPES)[number], since: string, fold: WatchFold) {
+/**
+ * Reads one data type page by page into the running totals; returns how many points were used.
+ * Steps are Google's own daily totals (dailyRollUp), sleep is reconciled so overlapping nights count once,
+ * and every read is limited to the wearer's own calendar days.
+ */
+export async function readWatchType(token: string, type: (typeof WATCH_TYPES)[number], window: WatchWindow, fold: WatchFold, clock: WearerClock, now: Date) {
   let used = 0;
   let pageToken = "";
   for (let page = 0; page < type.maxPages; page += 1) {
-    const query = new URLSearchParams({ pageSize: String(type.pageSize), filter: `${type.time} >= "${since}"` });
-    if (pageToken) query.set("pageToken", pageToken);
-    const res = await fetch(`${API}/${type.path}/dataPoints?${query.toString()}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(20_000),
-    });
-    const body = (await res.json().catch(() => ({}))) as { dataPoints?: unknown; nextPageToken?: unknown; error?: { message?: unknown } };
+    let res: Response;
+    if (type.read === "dailyRollUp") {
+      res = await fetch(`${API}/${type.path}/dataPoints:dailyRollUp`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(rollUpBody(window, type.pageSize, pageToken || undefined)),
+        signal: AbortSignal.timeout(20_000),
+      });
+    } else {
+      const query = new URLSearchParams({ pageSize: String(type.pageSize), filter: civilFilter(type.time, window) });
+      if (pageToken) query.set("pageToken", pageToken);
+      res = await fetch(`${API}/${type.path}/dataPoints${type.read === "reconcile" ? ":reconcile" : ""}?${query.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(20_000),
+      });
+    }
+    const body = (await res.json().catch(() => ({}))) as { dataPoints?: unknown; rollupDataPoints?: unknown; nextPageToken?: unknown; error?: { message?: unknown } };
     if (!res.ok) throw new GoogleError(res.status, typeof body.error?.message === "string" ? body.error.message : `HTTP ${res.status}`);
-    used += addWatchPoints(fold, type.key, body.dataPoints);
+    used +=
+      type.read === "dailyRollUp"
+        ? addStepTotals(fold, body.rollupDataPoints, (date) => dayStamp(date, clock, now))
+        : addWatchPoints(fold, type.key, body.dataPoints);
     if (typeof body.nextPageToken !== "string" || !body.nextPageToken) break;
     pageToken = body.nextPageToken;
   }
   return used;
 }
 
-async function saveDays(db: Db, userId: string, days: WatchDay[], note: string) {
+const EMPTY_PANELS = ["glycemic", "lipid", "liver", "kidney", "cbc", "thyroidVitamins"] as const;
+
+/**
+ * Saves one record per day, keyed by user and day. Each value replaces the stored one and is never added to it;
+ * a value whose read failed (`kept`) stays as it was stored.
+ */
+async function saveDays(db: Db, userId: string, days: WatchDay[], note: string, kept: readonly WatchType[] = []) {
   if (!days.length) return;
   const now = new Date();
   const ops = await Promise.all(
     days.map(async (day) => {
-      const { id, recordedAt, ...rest } = checkupFromWatchDay(await watchDayId(userId, day.date), day, note);
+      const { id, recordedAt, panels: _panels, ...rest } = checkupFromWatchDay(await watchDayId(userId, day.date), day, note);
+      const { set, unset } = watchDayWrite(day, kept);
       return {
         updateOne: {
           filter: { _id: id, userId },
-          update: { $set: { ...rest, recordedAt: new Date(recordedAt), updatedAt: now }, $setOnInsert: { createdAt: now } },
+          update: {
+            $set: { ...rest, ...set, recordedAt: new Date(recordedAt), updatedAt: now },
+            ...(Object.keys(unset).length ? { $unset: unset } : {}),
+            $setOnInsert: { createdAt: now, ...Object.fromEntries(EMPTY_PANELS.map((name) => [`panels.${name}`, {}])) },
+          },
           upsert: true,
         },
       };
@@ -309,10 +345,22 @@ async function saveDays(db: Db, userId: string, days: WatchDay[], note: string) 
   await db.collection<{ _id: string; userId: string }>("checkups").bulkWrite(ops, { ordered: false });
 }
 
+/** Removes a step total stored by an earlier sync from days that Google now reports without one. */
+async function clearSteps(db: Db, userId: string, dates: string[]) {
+  if (!dates.length) return;
+  const ids = await Promise.all(dates.map((date) => watchDayId(userId, date)));
+  await db
+    .collection<{ _id: string; userId: string }>("checkups")
+    .updateMany({ _id: { $in: ids }, userId, source: "watch", note: WATCH_NOTE }, { $unset: { "panels.coreVitals.steps": "" } });
+}
+
 export type SyncResult = WatchResult<{ days: number; lastSyncedAt: string; parts: Record<WatchType, WatchPart> }>;
 
-/** Reads the last seven days from Google Health and saves one record per day. A data type that fails or is empty does not stop the others. */
-export const syncWatch = (userId: string): Promise<SyncResult> =>
+/**
+ * Reads the wearer's last seven calendar days from Google Health and saves one record per day.
+ * A data type that fails or is empty does not stop the others.
+ */
+export const syncWatch = (userId: string, device?: { today?: string | undefined; offsetMinutes?: number | undefined }): Promise<SyncResult> =>
   guarded(async () => {
     const cfg = config();
     if (!cfg) return { ok: false, reason: "not_configured" };
@@ -324,14 +372,17 @@ export const syncWatch = (userId: string): Promise<SyncResult> =>
         await connections(db).updateOne({ userId }, { $set: { needsReconnect: true } });
         return { ok: false, reason: "reconnect" };
       }
-      const since = new Date(Date.now() - WATCH_DAYS * 86_400_000).toISOString();
+      const started = new Date();
+      // Days are the wearer's own, taken from their device, so midnight falls where it does for them.
+      const clock = wearerClock(device, started);
+      const window = watchWindow(clock.today);
       const fold: WatchFold = new Map();
       const parts = {} as Record<WatchType, WatchPart>;
       const problems: GoogleError[] = [];
       await Promise.all(
         WATCH_TYPES.map(async (type) => {
           try {
-            parts[type.key] = (await readType(token, type, since, fold)) > 0 ? "ok" : "empty";
+            parts[type.key] = (await readWatchType(token, type, window, fold, clock, started)) > 0 ? "ok" : "empty";
           } catch (error) {
             parts[type.key] = "failed";
             const problem = error instanceof GoogleError ? error : new GoogleError(0, error instanceof Error ? error.name : "unknown error");
@@ -347,8 +398,17 @@ export const syncWatch = (userId: string): Promise<SyncResult> =>
         }
         return { ok: false, reason: "google", detail: problems[0]?.message.slice(0, 300) ?? "" };
       }
-      const days = watchDays(fold);
-      await saveDays(db, userId, days, WATCH_NOTE);
+      // A night that ended this morning can start before the window, but only days inside it are stored.
+      const days = watchDays(fold, window.days);
+      const failed = WATCH_TYPES.map((t) => t.key).filter((key) => parts[key] === "failed");
+      await saveDays(db, userId, days, WATCH_NOTE, failed);
+      if (parts.steps !== "failed") {
+        await clearSteps(
+          db,
+          userId,
+          window.days.filter((date) => !days.some((d) => d.date === date)),
+        );
+      }
       const now = new Date();
       await connections(db).updateOne({ userId }, { $set: { lastSyncedAt: now } });
       return { ok: true, days: days.length, lastSyncedAt: now.toISOString(), parts };

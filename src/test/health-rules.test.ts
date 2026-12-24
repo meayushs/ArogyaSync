@@ -11,7 +11,7 @@ import type { Entry } from "@/lib/health/types";
 import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
 import { buildSnapshot, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
-import { addWatchPoints, checkupFromWatchDay, sampleWatchWeek, sleepText, watchDays, type WatchFold } from "@/lib/health/watch";
+import { addStepTotals, addWatchPoints, checkupFromWatchDay, civilFilter, dayStamp, localDay, rollUpBody, sampleWatchWeek, sleepText, watchDayWrite, watchDays, watchWindow, wearerClock, type WatchFold } from "@/lib/health/watch";
 import { METRICS, systolicZone } from "@/lib/health/zones";
 
 describe("systolic bands", () => {
@@ -377,10 +377,74 @@ describe("smartwatch values from Google Health", () => {
     addWatchPoints(fold, "heartRate", [hr("2026-12-23T04:00:00Z", 23, "64"), hr("2026-12-23T15:00:00Z", 23, "81"), hr("2026-12-23T09:00:00Z", 23, "70"), hr("2026-12-24T03:00:00Z", 24, "66")]);
     expect(watchDays(fold).map((d) => [d.date, d.heartRate])).toEqual([["2026-12-24", 66], ["2026-12-23", 81]]);
   });
-  it("adds the step intervals of a day together", () => {
+  const total = (day: number, countSum?: string | number) => ({ civilStartTime: civil(day), civilEndTime: civil(day + 1), ...(countSum === undefined ? {} : { steps: { countSum } }) });
+  const noon = () => Date.parse("2026-12-24T06:30:00Z");
+
+  it("takes each day's steps from Google's daily total and never adds raw intervals together", () => {
     const fold: WatchFold = new Map();
-    addWatchPoints(fold, "steps", [steps("2026-12-23T04:00:00Z", "2026-12-23T04:01:00Z", 23, "120"), steps("2026-12-23T10:00:00Z", "2026-12-23T10:01:00Z", 23, "80"), steps("2026-12-24T04:00:00Z", "2026-12-24T04:01:00Z", 24, "30")]);
-    expect(watchDays(fold).map((d) => d.steps)).toEqual([30, 200]);
+    // Raw intervals overlap between a phone and a watch, so they are not counted at all.
+    expect(addWatchPoints(fold, "steps", [steps("2026-12-23T04:00:00Z", "2026-12-23T04:01:00Z", 23, "120"), steps("2026-12-23T04:00:00Z", "2026-12-23T04:01:00Z", 23, "120")])).toBe(0);
+    expect(addStepTotals(fold, [total(23, "8432"), total(24, 3120)], noon)).toBe(2);
+    expect(watchDays(fold).map((d) => [d.date, d.steps])).toEqual([["2026-12-24", 3120], ["2026-12-23", 8432]]);
+  });
+  it("replaces a day's step total on a repeat read instead of adding to it", () => {
+    const fold: WatchFold = new Map();
+    addStepTotals(fold, [total(24, "3120")], noon);
+    addStepTotals(fold, [total(24, "3120")], noon);
+    addStepTotals(fold, [total(24, "3475")], noon);
+    expect(watchDays(fold).map((d) => d.steps)).toEqual([3475]);
+  });
+  it("leaves a day without steps when Google sends no total, a zero or something unreadable", () => {
+    const fold: WatchFold = new Map();
+    expect(addStepTotals(fold, [total(22), total(23, "0"), total(24, "many"), { steps: { countSum: "500" } }, null], noon)).toBe(0);
+    expect(addStepTotals(fold, undefined, noon)).toBe(0);
+    expect(watchDays(fold)).toEqual([]);
+  });
+  it("also reads the day from start.date, and keeps the time of a real reading over the daily total's stand-in", () => {
+    const fold: WatchFold = new Map();
+    addStepTotals(fold, [{ start: civil(24), steps: { countSum: "900" } }], noon);
+    expect(watchDays(fold)).toEqual([{ date: "2026-12-24", at: "2026-12-24T06:30:00.000Z", steps: 900 }]);
+    addWatchPoints(fold, "heartRate", [hr("2026-12-24T03:00:00Z", 24, "66")]);
+    expect(watchDays(fold)).toEqual([{ date: "2026-12-24", at: "2026-12-24T03:00:00.000Z", heartRate: 66, steps: 900 }]);
+  });
+  it("asks for seven of the wearer's own days, from six days ago at midnight to tomorrow at midnight", () => {
+    const window = watchWindow("2027-01-02");
+    expect(window.days).toEqual(["2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(rollUpBody(window, 90)).toEqual({
+      range: {
+        start: { date: { year: 2026, month: 12, day: 27 }, time: { hours: 0, minutes: 0, seconds: 0 } },
+        end: { date: { year: 2027, month: 1, day: 3 }, time: { hours: 0, minutes: 0, seconds: 0 } },
+      },
+      windowSizeDays: 1,
+      pageSize: 90,
+    });
+    expect(rollUpBody(window, 90, "next")).toMatchObject({ pageToken: "next" });
+    expect(civilFilter("sleep.interval.civil_end_time", window)).toBe('sleep.interval.civil_end_time >= "2026-12-27" AND sleep.interval.civil_end_time < "2027-01-03"');
+  });
+  it("uses the device's date, not the UTC date, when the two differ around midnight", () => {
+    // 20:00 UTC on the 23rd is already 01:30 on the 24th in India.
+    const now = new Date("2026-12-23T20:00:00Z");
+    expect(wearerClock({ today: "2026-12-24", offsetMinutes: 330 }, now)).toEqual({ today: "2026-12-24", offsetMinutes: 330 });
+    expect(wearerClock(undefined, now)).toEqual({ today: "2026-12-23", offsetMinutes: 0 });
+    // A date that is not today anywhere is not trusted.
+    expect(wearerClock({ today: "2026-12-30", offsetMinutes: 330 }, now)).toEqual({ today: "2026-12-23", offsetMinutes: 0 });
+    expect(localDay(new Date(2026, 11, 4, 0, 5))).toBe("2026-12-04");
+    // A past day with only a daily total is dated at the end of that day on the wearer's clock; today is dated now.
+    expect(new Date(dayStamp("2026-12-22", { today: "2026-12-24", offsetMinutes: 330 }, now)).toISOString()).toBe("2026-12-22T18:29:59.000Z");
+    expect(dayStamp("2026-12-24", { today: "2026-12-24", offsetMinutes: 330 }, now)).toBe(now.getTime());
+  });
+  it("stores only the days inside the window", () => {
+    const fold: WatchFold = new Map();
+    addWatchPoints(fold, "heartRate", [hr("2026-12-10T04:00:00Z", 10, "64"), hr("2026-12-24T03:00:00Z", 24, "66")]);
+    expect(watchDays(fold, watchWindow("2026-12-24").days).map((d) => d.date)).toEqual(["2026-12-24"]);
+  });
+  it("writes each watch value over the stored one, removes one that is gone and keeps one whose read failed", () => {
+    const day = { date: "2026-12-24", at: "2026-12-24T03:00:00.000Z", heartRate: 66, steps: 3475 };
+    expect(watchDayWrite(day)).toEqual({
+      set: { "panels.coreVitals.heartRate": 66, "panels.coreVitals.steps": 3475 },
+      unset: { "panels.coreVitals.spo2": "", "panels.coreVitals.sleepMinutes": "" },
+    });
+    expect(watchDayWrite({ date: "2026-12-24", at: day.at, heartRate: 66 }, ["steps"]).unset).toEqual({ "panels.coreVitals.spo2": "", "panels.coreVitals.sleepMinutes": "" });
   });
   it("reads sleep as minutes asleep, on the day the night ended", () => {
     const fold: WatchFold = new Map();
