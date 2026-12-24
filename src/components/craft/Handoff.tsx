@@ -1,9 +1,9 @@
-import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { ContentReveal } from "./ContentReveal";
 
 /**
- * Skeleton and content share one grid cell, so the box keeps its size while one fades into the other.
+ * Skeleton and content share one grid cell; the replacement enters without an exit delay.
  * Give the skeleton the same structure as the content.
  */
 export function Handoff({
@@ -19,32 +19,21 @@ export function Handoff({
 }) {
   return (
     <div className={cn("grid", className)} aria-busy={loading}>
-      <AnimatePresence initial={false}>
         {loading ? (
-          <motion.div
+          <ContentReveal
             key="skeleton"
-            aria-hidden
             className="col-start-1 row-start-1 min-w-0"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
           >
-            {skeleton}
-          </motion.div>
+            <div aria-hidden>{skeleton}</div>
+          </ContentReveal>
         ) : (
-          <motion.div
+          <ContentReveal
             key="content"
             className="col-start-1 row-start-1 min-w-0"
-            initial={{ opacity: 0, filter: "blur(6px)" }}
-            animate={{ opacity: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
           >
             {children}
-          </motion.div>
+          </ContentReveal>
         )}
-      </AnimatePresence>
     </div>
   );
 }

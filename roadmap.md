@@ -25,3 +25,5 @@
 - [ ] Owner to check the Groq key's access to llama-3.3-70b-versatile (Groq answers 404 for it, so openai/gpt-oss-120b is answering)
 - [x] Phone audit (320–767px): no sideways scrolling, 44px tap areas, dock 12px from the edges, stacked review cards, phone chart, full-width history search, pinned AI question bar, pop-ups that fit the screen; desktop layout unchanged
 - [ ] Owner to try the phone layout once on a real iPhone and Android phone (checked here in a simulated touch browser only)
+
+- [x] Subtle enter-only page and section reveals with reduced-motion support; navigation, scroll and form state checked with a stand-in session

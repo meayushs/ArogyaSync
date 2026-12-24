@@ -1,5 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { ContentReveal } from "@/components/craft/ContentReveal";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { BrandMark } from "./BrandMark";
 
@@ -11,6 +12,7 @@ const FACTS: [string, string][] = [
 
 /** Shell for the sign-in and password pages: masthead, an editorial column and the form. */
 export function AuthLayout({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
       <header>
@@ -51,7 +53,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           </dl>
         </div>
         <div className="w-full rounded-[28px] border bg-card p-6 shadow-card sm:p-8">
-          {children}
+          <ContentReveal key={pathname}>{children}</ContentReveal>
         </div>
       </main>
       <footer className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">

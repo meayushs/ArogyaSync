@@ -1,5 +1,4 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "framer-motion";
 import { MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuthField, AuthLayout } from "@/components/app/AuthLayout";
@@ -15,7 +14,7 @@ import {
   signUpErrors,
   type FieldErrors,
 } from "@/lib/auth-rules";
-import { springSoft } from "@/lib/motion";
+import { ContentReveal } from "@/components/craft/ContentReveal";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -178,15 +177,8 @@ function AuthPage() {
 
   return (
     <AuthLayout>
-      <AnimatePresence mode="wait" initial={false}>
         {verifying ? (
-          <motion.div
-            key="verify"
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 24 }}
-            transition={springSoft}
-          >
+          <ContentReveal key="verify">
             <MailCheck size={24} strokeWidth={1.5} className="text-primary" />
             <h1 className="mt-4 heading text-4xl leading-tight">Check your inbox</h1>
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
@@ -208,15 +200,9 @@ function AuthPage() {
                 className="text-primary underline-offset-4 outline-hidden hover:underline focus-visible:underline disabled:opacity-60 max-md:inline-flex max-md:min-h-11 max-md:items-center"
                 onClick={() => switchMode("signin")}>Back to Login</button>
             </div>
-          </motion.div>
+          </ContentReveal>
         ) : (
-          <motion.div
-            key="form"
-            initial={{ opacity: 0, x: -24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -24 }}
-            transition={springSoft}
-          >
+          <ContentReveal key={mode}>
             <h1 className="heading text-4xl leading-tight">
               {mode === "signin"
                 ? "Sign in to your record"
@@ -343,9 +329,8 @@ function AuthPage() {
                 </button>
               )}
             </div>
-          </motion.div>
+          </ContentReveal>
         )}
-      </AnimatePresence>
     </AuthLayout>
   );
 }

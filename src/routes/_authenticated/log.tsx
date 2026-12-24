@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "framer-motion";
 import { PenLine, ScanLine } from "lucide-react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
 import { HistoryLedger, type HistoryFilter } from "@/components/app/HistoryLedger";
@@ -7,6 +6,7 @@ import { LabScanner } from "@/components/app/LabScanner";
 import { VitalsForm } from "@/components/app/VitalsForm";
 import { ic } from "@/components/app/styles";
 import { TactileRadio } from "@/components/craft/TactileRadio";
+import { ContentReveal } from "@/components/craft/ContentReveal";
 import { useHealth } from "@/lib/health/store";
 
 type Mode = "manual" | "scan";
@@ -78,8 +78,7 @@ function LogPage() {
       />
 
       <section className="surface p-5 sm:p-7">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={mode} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }}>
+          <ContentReveal key={mode}>
             {mode === "manual" ? (
               <div className="mx-auto max-w-xl">
                 <VitalsForm />
@@ -87,8 +86,7 @@ function LogPage() {
             ) : (
               <LabScanner />
             )}
-          </motion.div>
-        </AnimatePresence>
+          </ContentReveal>
       </section>
 
       <div className="mt-8">
