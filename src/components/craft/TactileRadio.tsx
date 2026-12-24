@@ -41,15 +41,21 @@ export function TactileRadio<T extends string>({
             aria-checked={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "group inline-flex h-9 items-center gap-2 rounded-full pl-1.5 pr-3 text-[13px] max-md:h-11 font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "group inline-flex h-9 items-center gap-2 rounded-full pl-2 pr-3 text-[13px] max-md:h-11 font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <motion.span
               whileTap={{ scale: 0.88 }}
               transition={springSnappy}
-              className="grid size-6 shrink-0 place-items-center rounded-full border border-knob-border bg-knob shadow-knob group-active:scale-90"
+              data-radio-knob
+              // Even geometry (16px face, 8px dot, ring instead of border) keeps the dot centred at every screen density.
+              className={cn(
+                "relative box-border inline-flex aspect-square h-4 w-4 shrink-0 items-center justify-center rounded-full bg-knob p-0 leading-none shadow-knob ring-1 ring-knob-border group-active:scale-90",
+                tone === "normal" ? "text-zone-normal" : "text-primary",
+              )}
             >
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <AnimatePresence initial={false}>
                 {active && (
                   <motion.span
@@ -57,13 +63,12 @@ export function TactileRadio<T extends string>({
                     animate={{ scale: 1 }}
                     exit={{ scale: 0 }}
                     transition={springSnappy}
-                    className={cn(
-                      "block size-3 rounded-full",
-                      tone === "normal" ? "bg-zone-normal" : "bg-primary",
-                    )}
+                    data-radio-dot
+                    className="block h-2 w-2 rounded-full bg-current"
                   />
                 )}
               </AnimatePresence>
+              </span>
             </motion.span>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               {option.icon}

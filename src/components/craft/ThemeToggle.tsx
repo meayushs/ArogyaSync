@@ -1,47 +1,36 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Moon, Sun } from "lucide-react";
-import { useState } from "react";
 import { useTheme } from "@/lib/theme";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+// Both icons are always present and layered; the theme class on <html> decides which one shows,
+// so the right icon is there before the first paint and the swap runs in parallel on the compositor.
+const icon =
+  "pointer-events-none absolute inset-0 m-auto size-[18px] will-change-transform transition-[opacity,scale,rotate] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:scale-100! motion-reduce:rotate-0! motion-reduce:transition-none";
 
-/** Round light/dark button: the sun turns out as the moon turns in. The saved choice is untouched. */
+/** Round light/dark button: an amber sun and an indigo moon turn past each other. The saved choice is untouched. */
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
-  const dark = theme === "dark";
-  const reduced = useReducedMotion();
-  // The saved theme is read after the page loads; that first correction must not play as a swap.
-  const [touched, setTouched] = useState(false);
-  const Icon = dark ? Moon : Sun;
-  // Reduced motion keeps the same properties with nothing to travel, so server and browser markup agree.
-  const hidden = (rotate: number) => ({ opacity: 0, rotate: reduced ? 0 : rotate, scale: reduced ? 1 : 0.6 });
-  const shown = { opacity: 1, rotate: 0, scale: 1 };
 
   return (
     <button
       type="button"
       role="switch"
-      aria-checked={dark}
+      aria-checked={theme === "dark"}
       aria-label="Dark theme"
-      onClick={() => {
-        setTouched(true);
-        toggle();
-      }}
-      className="tap relative grid size-10 shrink-0 place-items-center rounded-full border bg-card/70 text-muted-foreground outline-hidden transition-colors hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas-top"
+      onClick={toggle}
+      className="tap relative flex size-10 shrink-0 items-center justify-center rounded-full border bg-card/70 outline-hidden transition-[background-color,scale] duration-150 hover:bg-card active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas-top"
     >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={theme}
-          data-theme-icon={theme}
-          initial={hidden(-90)}
-          animate={shown}
-          exit={hidden(90)}
-          transition={{ duration: touched ? 0.22 : 0, ease: EASE }}
-          className="grid place-items-center"
-        >
-          <Icon aria-hidden size={18} strokeWidth={1.5} />
-        </motion.span>
-      </AnimatePresence>
+      <Sun
+        aria-hidden
+        data-theme-icon="light"
+        strokeWidth={1.5}
+        className={`${icon} rotate-0 scale-100 fill-sun-fill text-sun opacity-100 dark:rotate-90 dark:scale-50 dark:opacity-0`}
+      />
+      <Moon
+        aria-hidden
+        data-theme-icon="dark"
+        strokeWidth={1.5}
+        className={`${icon} -rotate-90 scale-50 fill-moon-fill text-moon opacity-0 dark:rotate-0 dark:scale-100 dark:opacity-100`}
+      />
     </button>
   );
 }

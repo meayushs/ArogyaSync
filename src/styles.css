@@ -37,6 +37,10 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-num: "Manrope", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --color-knob: var(--knob);
+  --color-sun: var(--sun);
+  --color-sun-fill: var(--sun-fill);
+  --color-moon: var(--moon);
+  --color-moon-fill: var(--moon-fill);
   --color-knob-border: var(--knob-border);
   --color-scrim: var(--scrim);
   --color-zone-normal: var(--zone-normal);
@@ -103,6 +107,11 @@
   --brand-heart: #FFFFFF;
   --brand-sky: #69B5E4;
   --brand-pulse: #E6492D;
+  /* Sun and moon on the theme button */
+  --sun: #F59E0B;
+  --sun-fill: rgb(251 191 36 / 0.25);
+  --moon: #6366F1;
+  --moon-fill: rgb(99 102 241 / 0.2);
   /* Footer flower bed */
   --flora-blue: #2B63D9;
   --flora-periwinkle: #9DB2EA;
@@ -181,6 +190,10 @@
 
 /* Dark theme: the same periwinkle and royal-blue family on midnight navy. */
 .dark {
+  --sun: #FBBF24;
+  --sun-fill: rgb(251 191 36 / 0.2);
+  --moon: #A5B4FC;
+  --moon-fill: rgb(165 180 252 / 0.2);
   --brand-name: #FFFFFF;
   --brand-sync: #F06A43;
   --flora-blue: #3B76F6;

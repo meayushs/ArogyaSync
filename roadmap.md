@@ -41,3 +41,5 @@
 
 - [x] Instant switching between the four main pages: sign-in confirmed once instead of on every switch, pages fetched ahead, tab pill in step with the page, short fade that never goes blank
 - [ ] Owner to try the switching once on the demo site with a real account and on a real phone (timed here with a stand-in session only)
+
+- [x] Radio dots re-centred everywhere (16px face, 8px dot) and Sun/Moon button in amber and indigo with a quicker side-by-side swap
