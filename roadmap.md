@@ -10,3 +10,6 @@
 - [x] Report reader: blood pressure and heart rate only when present, Total / HDL ratio with or without spaces
 - [x] Records, profile and AI exchanges stored in MongoDB Atlas
 - [ ] Sign in once and confirm records load and save on the preview and on the published site (signed-in checks are not available to the agent on this project)
+- [x] Panel Detail pop-up (opens from a panel card)
+- [x] Edit Metric pop-up (correct a saved value from history)
+- [x] Manrope numbers and the seven kit controls (stepper, ticked progress, slider, pop-up window, pointer pop-up, pagination, radio)

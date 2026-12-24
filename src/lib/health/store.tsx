@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { toast } from "sonner";
-import { deleteCheckup, getCheckups, getProfile, saveCheckups } from "@/lib/records.functions";
+import { deleteCheckup, editCheckup, getCheckups, getProfile, saveCheckups } from "@/lib/records.functions";
+import { withEdits, type ValueEdit } from "./edit";
 import { checkupFromEntry, entryFromCheckup } from "./rows";
 import { buildSeed } from "./seed";
 import { buildSnapshot, sortDesc, type Snapshot } from "./snapshot";
@@ -18,6 +19,8 @@ interface HealthStore {
   profile: Profile;
   addEntry: (entry: Entry) => void;
   removeEntry: (id: string) => void;
+  /** Corrects values of a saved record; the change is undone if it cannot be saved. */
+  editEntry: (entry: Entry, edits: ValueEdit[]) => void;
   /** Adds the sample 30 days of readings and three lab reports to this account. */
   loadSample: () => Promise<boolean>;
 }
@@ -36,6 +39,7 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   const fetchProfile = useServerFn(getProfile);
   const save = useServerFn(saveCheckups);
   const remove = useServerFn(deleteCheckup);
+  const patch = useServerFn(editCheckup);
 
   const entriesKey = useMemo(() => ["health-entries", userId] as const, [userId]);
   const entriesQuery = useQuery({
@@ -110,6 +114,25 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
     [queryClient, entriesKey, setEntries, remove],
   );
 
+  const editEntry = useCallback(
+    (entry: Entry, edits: ValueEdit[]) => {
+      const swap = (next: Entry) => setEntries((list) => list.map((e) => (e.id === entry.id ? next : e)));
+      swap(withEdits(entry, edits));
+      const panels: Record<string, Record<string, number>> = {};
+      for (const e of edits) (panels[e.panel] ??= {})[e.key] = e.value;
+      void patch({ data: { id: entry.id, panels } })
+        .then((res) => (res.ok ? null : res.reason))
+        .catch((error: unknown) => (error instanceof Error ? error.message : "unknown"))
+        .then((problem) => {
+          if (!problem) return;
+          console.error("Editing a record failed:", problem);
+          swap(entry);
+          toast.error("That change could not be saved. Check your connection and try again.");
+        });
+    },
+    [setEntries, patch],
+  );
+
   const loadSample = useCallback(async () => {
     const sample = buildSeed(new Date());
     try {
@@ -127,8 +150,8 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   const ready = !entriesQuery.isPending && !profileQuery.isPending;
   const failed = entriesQuery.isError || profileQuery.isError;
   const value = useMemo(
-    () => ({ ready, failed, entries, snapshot, profile, addEntry, removeEntry, loadSample }),
-    [ready, failed, entries, snapshot, profile, addEntry, removeEntry, loadSample],
+    () => ({ ready, failed, entries, snapshot, profile, addEntry, removeEntry, editEntry, loadSample }),
+    [ready, failed, entries, snapshot, profile, addEntry, removeEntry, editEntry, loadSample],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

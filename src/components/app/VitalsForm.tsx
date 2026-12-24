@@ -1,7 +1,8 @@
 import { Moon, Sunrise } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { SquashToggle } from "@/components/craft/SquashToggle";
+import { TactileRadio } from "@/components/craft/TactileRadio";
+import { TactileSlider } from "@/components/craft/TactileSlider";
 import { newId, useHealth } from "@/lib/health/store";
 import type { GlucoseType, VitalsEntry } from "@/lib/health/types";
 import { METRICS, glucoseZone, heartRateZone, systolicZone } from "@/lib/health/zones";
@@ -82,8 +83,8 @@ export function VitalsForm() {
           <span className="h-6">{s !== undefined && s >= 60 && s <= 260 && <ZoneBadge zone={systolicZone(s)} />}</span>
         </legend>
         <div className="grid grid-cols-2 gap-3">
-          <Field id="sys" label="Systolic" unit="mmHg" value={systolic} onChange={setSystolic} placeholder="120" />
-          <Field id="dia" label="Diastolic" unit="mmHg" value={diastolic} onChange={setDiastolic} placeholder="80" />
+          <Field id="sys" label="Systolic" unit="mmHg" value={systolic} onChange={setSystolic} placeholder="120" min={60} max={260} />
+          <Field id="dia" label="Diastolic" unit="mmHg" value={diastolic} onChange={setDiastolic} placeholder="80" min={30} max={160} />
         </div>
       </fieldset>
 
@@ -92,8 +93,7 @@ export function VitalsForm() {
           <span className="text-sm font-medium">Blood glucose</span>
           <span className="flex items-center gap-2">
             {g !== undefined && g >= 20 && g <= 600 && <ZoneBadge zone={glucoseZone(g, glucoseType)} />}
-            <SquashToggle
-              size="sm"
+            <TactileRadio
               label="Glucose timing"
               value={glucoseType}
               onChange={setGlucoseType}
@@ -105,7 +105,7 @@ export function VitalsForm() {
           </span>
         </legend>
         <div className="grid gap-3">
-          <Field id="glu" label={glucoseType === "fasting" ? "Fasting glucose" : "2 hours after meal"} unit="mg/dL" value={glucose} onChange={setGlucose} placeholder="100" />
+          <Field id="glu" label={glucoseType === "fasting" ? "Fasting glucose" : "2 hours after meal"} unit="mg/dL" value={glucose} onChange={setGlucose} placeholder="100" min={20} max={600} />
         </div>
       </fieldset>
 
@@ -119,9 +119,9 @@ export function VitalsForm() {
           </span>
         </legend>
         <div className="grid grid-cols-3 gap-3">
-          <Field id="hr" label="Heart rate" unit="bpm" value={heartRate} onChange={setHeartRate} placeholder="72" />
-          <Field id="spo2" label="SpO2" unit="%" value={spo2} onChange={setSpo2} placeholder="98" />
-          <Field id="bmi" label="BMI" unit="" value={bmi} onChange={setBmi} placeholder="23.5" />
+          <Field id="hr" label="Heart rate" unit="bpm" value={heartRate} onChange={setHeartRate} placeholder="72" min={30} max={220} />
+          <Field id="spo2" label="SpO2" unit="%" value={spo2} onChange={setSpo2} placeholder="98" min={50} max={100} />
+          <Field id="bmi" label="BMI" unit="" value={bmi} onChange={setBmi} placeholder="23.5" min={10} max={70} step={0.1} />
         </div>
       </fieldset>
 
@@ -144,7 +144,9 @@ export function VitalsForm() {
   );
 }
 
-function Field({ id, label, unit, value, onChange, placeholder }: { id: string; label: string; unit: string; value: string; onChange: (v: string) => void; placeholder: string }) {
+function Field({ id, label, unit, value, onChange, placeholder, min, max, step = 1 }: { id: string; label: string; unit: string; value: string; onChange: (v: string) => void; placeholder: string; min: number; max: number; step?: number }) {
+  const typed = value.trim() === "" ? Number.NaN : Number(value);
+  const unset = !Number.isFinite(typed);
   return (
     <div className="grid gap-1.5">
       <label htmlFor={id} className="text-xs text-muted-foreground">
@@ -161,6 +163,16 @@ function Field({ id, label, unit, value, onChange, placeholder }: { id: string; 
         />
         <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">{unit}</span>
       </div>
+      <TactileSlider
+        label={`${label} slider`}
+        value={unset ? Number(placeholder) : typed}
+        unset={unset}
+        min={min}
+        max={max}
+        step={step}
+        valueText={unset ? "Not entered" : `${value} ${unit}`.trim()}
+        onChange={(v) => onChange(String(step < 1 ? Math.round(v * 10) / 10 : v))}
+      />
     </div>
   );
 }

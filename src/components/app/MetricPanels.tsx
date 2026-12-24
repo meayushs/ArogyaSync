@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
+import { useState } from "react";
 import {
   Activity,
   Bean,
@@ -7,10 +8,14 @@ import {
   Droplets,
   FlaskConical,
   Heart,
+  Info,
   Sun,
   TestTubes,
   type LucideIcon,
 } from "lucide-react";
+import { OriginPopover } from "@/components/craft/OriginPopover";
+import { RefinedModal } from "@/components/craft/RefinedModal";
+import { TickedBar } from "@/components/craft/TickedBar";
 import { fmtDate } from "@/lib/health/format";
 import type { PanelSummary } from "@/lib/health/snapshot";
 import type { MetricGroup } from "@/lib/health/types";
@@ -31,85 +36,152 @@ const PANEL_ICON: Record<MetricGroup, LucideIcon> = {
 
 /** Equal-weight summary cards, one per panel of the checkup. */
 export function PanelCards({ panels, active }: { panels: PanelSummary[]; active: MetricGroup }) {
+  const [openGroup, setOpenGroup] = useState<MetricGroup | null>(null);
+  const detail = panels.find((p) => p.group === openGroup);
+  const DetailIcon = detail ? PANEL_ICON[detail.group] : Activity;
   return (
-    <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-      {panels.map((p) => {
-        const shown = p.rows.slice(0, 4);
-        const Icon = PANEL_ICON[p.group];
-        return (
-          <li key={p.group}>
-            <Link
-              to="/"
-              search={{ panel: p.group }}
-              resetScroll={false}
-              aria-label={`${p.label}, open panel`}
-              className={cn(
-                "surface flex h-full flex-col p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring",
-                active === p.group && "border-primary/60",
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-primary/60 bg-secondary text-primary">
-                  <Icon size={15} strokeWidth={1.5} />
-                </span>
-                <Heart
-                  size={18}
-                  strokeWidth={1.5}
-                  aria-hidden
-                  className={p.zone ? zoneText(p.zone) : "text-muted-foreground/50"}
-                />
-              </div>
-              <h3 className="mt-3 text-[15px] font-semibold tracking-tight">{p.label}</h3>
-              <div className="mt-2">
-                {p.zone ? (
-                  <ZoneBadge zone={p.zone} className="h-5 px-2 text-[11px]" />
-                ) : (
-                  <span className="text-[11px] text-muted-foreground">Not recorded</span>
+    <>
+      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {panels.map((p) => {
+          const shown = p.rows.slice(0, 4);
+          const Icon = PANEL_ICON[p.group];
+          return (
+            <li key={p.group}>
+              <Link
+                to="/"
+                search={{ panel: p.group }}
+                resetScroll={false}
+                aria-label={`${p.label}, open panel`}
+                onClick={() => setOpenGroup(p.group)}
+                className={cn(
+                  "surface flex h-full flex-col p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring",
+                  active === p.group && "border-primary/60",
                 )}
-              </div>
-              <dl className="mt-3 grid gap-2">
-                {shown.map((r) => (
-                  <div
-                    key={r.id}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3"
-                  >
-                    <dt className="truncate text-[13px] text-muted-foreground">{r.label}</dt>
-                    <dd className="flex items-baseline gap-1.5">
-                      <span
-                        className={cn(
-                          "num text-sm",
-                          r.zone && r.zone !== "normal"
-                            ? zoneText(r.zone)
-                            : r.value
-                              ? ""
-                              : "text-muted-foreground",
-                        )}
-                      >
-                        {r.value ?? "–"}
-                      </span>
-                      <span
-                        className={cn(
-                          "size-1.5 self-center rounded-full",
-                          r.zone ? `bg-current ${zoneText(r.zone)}` : "bg-input",
-                        )}
-                        aria-hidden
-                      />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="mt-auto pt-4 text-[11px] text-muted-foreground">
-                <div className="border-t pt-3">
-                  {p.measured
-                    ? `${p.inRange} of ${p.measured} in range · ${p.at ? fmtDate(p.at) : ""}`
-                    : `${p.rows.length} values to record`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-primary/60 bg-secondary text-primary">
+                    <Icon size={15} strokeWidth={1.5} />
+                  </span>
+                  <Heart
+                    size={18}
+                    strokeWidth={1.5}
+                    aria-hidden
+                    className={p.zone ? zoneText(p.zone) : "text-muted-foreground/50"}
+                  />
                 </div>
-              </div>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+                <h3 className="mt-3 text-[15px] font-semibold tracking-tight">{p.label}</h3>
+                <div className="mt-2">
+                  {p.zone ? (
+                    <ZoneBadge zone={p.zone} className="h-5 px-2 text-[11px]" />
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground">Not recorded</span>
+                  )}
+                </div>
+                <dl className="mt-3 grid gap-2">
+                  {shown.map((r) => (
+                    <div
+                      key={r.id}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3"
+                    >
+                      <dt className="truncate text-[13px] text-muted-foreground">{r.label}</dt>
+                      <dd className="flex items-baseline gap-1.5">
+                        <span
+                          className={cn(
+                            "num text-sm",
+                            r.zone && r.zone !== "normal"
+                              ? zoneText(r.zone)
+                              : r.value
+                                ? ""
+                                : "text-muted-foreground",
+                          )}
+                        >
+                          {r.value ?? "–"}
+                        </span>
+                        <span
+                          className={cn(
+                            "size-1.5 self-center rounded-full",
+                            r.zone ? `bg-current ${zoneText(r.zone)}` : "bg-input",
+                          )}
+                          aria-hidden
+                        />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-auto pt-4 text-[11px] text-muted-foreground">
+                  <div className="grid gap-2.5 border-t pt-3">
+                    <TickedBar
+                      label={`${p.label}: values in range`}
+                      value={p.measured ? (p.inRange / p.measured) * 100 : 0}
+                      tone={p.zone ?? "primary"}
+                      className="h-3"
+                    />
+                    <span className="num">
+                      {p.measured
+                        ? `${p.inRange} of ${p.measured} in range · ${p.at ? fmtDate(p.at) : ""}`
+                        : `${p.rows.length} values to record`}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <RefinedModal
+        open={detail !== undefined}
+        onOpenChange={(open) => !open && setOpenGroup(null)}
+        icon={<DetailIcon size={18} strokeWidth={1.5} />}
+        title={detail?.label ?? ""}
+        description={
+          detail?.measured
+            ? `${detail.inRange} of ${detail.measured} recorded values are within their reference range${detail.at ? `. Last recorded ${fmtDate(detail.at)}.` : "."}`
+            : "Nothing in this panel has been recorded yet."
+        }
+        action="Done"
+        onAction={() => setOpenGroup(null)}
+      >
+        {detail && (
+          <>
+            <div className="bg-card px-6 py-4">
+              <TickedBar
+                label={`${detail.label}: values in range`}
+                value={detail.measured ? (detail.inRange / detail.measured) * 100 : 0}
+                tone={detail.zone ?? "primary"}
+              />
+            </div>
+            <dl className="grid gap-px border-t bg-border">
+              {detail.rows.map((r) => (
+                <div
+                  key={r.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 bg-card px-6 py-2.5"
+                >
+                  <dt className="min-w-0">
+                    <span className="block truncate text-sm">{r.label}</span>
+                    <span className="num block text-[11px] text-muted-foreground">
+                      ref. {r.range} {r.unit}
+                    </span>
+                  </dt>
+                  <dd className="flex items-center gap-2.5">
+                    <span
+                      className={cn(
+                        "num text-[15px] font-semibold",
+                        r.zone && r.zone !== "normal"
+                          ? zoneText(r.zone)
+                          : !r.value && "text-muted-foreground",
+                      )}
+                    >
+                      {r.value ?? "–"}
+                    </span>
+                    {r.zone && <ZoneBadge zone={r.zone} className="h-5 px-2 text-[11px]" />}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+      </RefinedModal>
+    </>
   );
 }
 
@@ -200,8 +272,58 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                     {r.value ?? "–"}
                   </span>
                 </td>
-                <td className="num whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
-                  {r.range} {r.unit}
+                <td className="num whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1">
+                    {r.range} {r.unit}
+                    <OriginPopover
+                      label={`Reference range for ${r.label}`}
+                      trigger={
+                        <button
+                          type="button"
+                          aria-label={`About the reference range for ${r.label}`}
+                          className="grid size-7 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-secondary data-[state=open]:text-primary"
+                        >
+                          <Info size={14} strokeWidth={1.5} />
+                        </button>
+                      }
+                    >
+                      {(close) => (
+                        <div className="font-sans tracking-normal text-foreground">
+                          <div className="text-sm font-semibold">{r.label}</div>
+                          <dl className="mt-3 grid gap-px overflow-hidden rounded-xl border bg-border text-[13px]">
+                            <div className="flex items-baseline justify-between gap-3 bg-card px-3 py-2">
+                              <dt className="text-muted-foreground">Reference</dt>
+                              <dd className="num font-semibold">
+                                {r.range} {r.unit}
+                              </dd>
+                            </div>
+                            <div className="flex items-baseline justify-between gap-3 bg-card px-3 py-2">
+                              <dt className="text-muted-foreground">Your latest</dt>
+                              <dd
+                                className={cn(
+                                  "num font-semibold",
+                                  r.zone && r.zone !== "normal" && zoneText(r.zone),
+                                )}
+                              >
+                                {r.value ?? "Not recorded"}
+                              </dd>
+                            </div>
+                          </dl>
+                          <p className="mt-3 whitespace-normal text-xs leading-relaxed text-muted-foreground">
+                            Ranges follow WHO and standard clinical references, and adjust for sex
+                            where it matters.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={close}
+                            className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            Got it
+                          </button>
+                        </div>
+                      )}
+                    </OriginPopover>
+                  </span>
                 </td>
                 <td className="px-3 py-3">
                   {r.zone ? (

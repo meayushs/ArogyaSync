@@ -55,12 +55,12 @@ export function ProgressButton({
         disabled={disabled || phase !== "idle"}
         aria-busy={running}
         initial={false}
-        animate={{ height: running ? 14 : 44, borderRadius: 999 }}
+        animate={{ height: running ? 16 : 44, borderRadius: 999 }}
         transition={spring}
         className={cn(
           "relative min-w-0 flex-1 overflow-hidden text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
           phase === "idle" && "bg-primary text-primary-foreground hover:bg-primary-hover",
-          phase === "running" && "bg-secondary",
+          phase === "running" && "ticks border bg-secondary",
           phase === "done" && "bg-zone-normal-tint text-zone-normal",
           disabled && phase === "idle" && "cursor-not-allowed opacity-45",
         )}
@@ -72,21 +72,37 @@ export function ProgressButton({
             aria-valuemax={100}
             aria-valuenow={pct}
             aria-label={label}
-            className="absolute inset-y-0 left-0 rounded-full bg-primary"
+            className="ticks-fill absolute inset-y-0 left-0 min-w-4 rounded-full bg-primary"
             initial={{ width: "0%" }}
             animate={{ width: `${pct}%` }}
             transition={spring}
-          />
+          >
+            <span className="absolute right-1 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary-foreground" />
+          </motion.span>
         )}
         <AnimatePresence mode="wait" initial={false}>
           {phase === "idle" && (
-            <motion.span key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex items-center justify-center gap-2 px-4">
+            <motion.span
+              key="idle"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.12 }}
+              className="flex items-center justify-center gap-2 px-4"
+            >
               {icon}
               <span className="truncate">{label}</span>
             </motion.span>
           )}
           {phase === "done" && (
-            <motion.span key="done" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={spring} className="flex items-center justify-center gap-2 px-4">
+            <motion.span
+              key="done"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={spring}
+              className="flex items-center justify-center gap-2 px-4"
+            >
               <Check size={16} strokeWidth={1.5} />
               <span className="truncate">{doneLabel}</span>
             </motion.span>

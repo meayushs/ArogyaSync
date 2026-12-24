@@ -33,7 +33,10 @@
 
 @theme inline {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-num: "Manrope", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-knob: var(--knob);
+  --color-knob-border: var(--knob-border);
+  --color-scrim: var(--scrim);
   --color-zone-normal: var(--zone-normal);
   --color-zone-normal-tint: var(--zone-normal-tint);
   --color-zone-borderline: var(--zone-borderline);
@@ -48,6 +51,7 @@
   --color-glow-b: var(--glow-b);
   --shadow-card: var(--shadow-card);
   --shadow-pop: var(--shadow-pop);
+  --shadow-knob: var(--shadow-knob);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -137,6 +141,13 @@
 
   --shimmer-peak: oklch(0.99 0.004 268);
 
+  /* Raised faces of sliders, radios and step dots */
+  --knob: oklch(1 0 0);
+  --knob-border: oklch(0.93 0.019 266);
+  --shadow-knob: 0 1px 2px oklch(0.28 0.068 269.9 / 0.14), 0 4px 10px -2px oklch(0.28 0.068 269.9 / 0.18);
+  --tick: oklch(0.511 0.033 268 / 0.3);
+  --scrim: oklch(0.211 0.025 270 / 0.42);
+
   --chart-1: var(--zone-normal);
   --chart-2: var(--zone-borderline);
   --chart-3: var(--zone-danger);
@@ -189,6 +200,11 @@
   --shadow-card: 0 10px 30px oklch(0 0 0 / 0.28);
   --shadow-pop: 0 18px 44px -14px oklch(0 0 0 / 0.6);
   --shimmer-peak: oklch(0.32 0.04 269);
+  --knob: oklch(0.37 0.046 269);
+  --knob-border: oklch(0.45 0.05 269);
+  --shadow-knob: 0 1px 2px oklch(0 0 0 / 0.4), 0 4px 10px -2px oklch(0 0 0 / 0.5);
+  --tick: oklch(0.681 0.04 268.7 / 0.32);
+  --scrim: oklch(0.1 0.02 270 / 0.62);
 }
 
 @layer base {
@@ -219,9 +235,40 @@
 
 /* Data type: every reading, date and lab value */
 @utility num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings:
+    "tnum" 1,
+    "lnum" 1;
+  letter-spacing: -0.02em;
+}
+
+/* Short vertical tick marks along a pill track */
+@utility ticks {
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent 4px,
+    var(--tick) 4px,
+    var(--tick) 5px
+  );
+  background-size: calc(100% - 14px) 50%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* The same marks, darker, on the filled part of a track */
+@utility ticks-fill {
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent 4px,
+    oklch(0 0 0 / 0.16) 4px,
+    oklch(0 0 0 / 0.16) 5px
+  );
+  background-size: calc(100% - 14px) 50%;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 /* Display type: every page and section heading */
@@ -293,6 +340,15 @@
   to {
     transform: translateX(0);
   }
+}
+
+.recharts-cartesian-axis-tick-value {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings:
+    "tnum" 1,
+    "lnum" 1;
+  letter-spacing: -0.02em;
 }
 
 .wave-front {

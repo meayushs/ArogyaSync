@@ -6,7 +6,7 @@ import { HistoryLedger, type HistoryFilter } from "@/components/app/HistoryLedge
 import { LabScanner } from "@/components/app/LabScanner";
 import { VitalsForm } from "@/components/app/VitalsForm";
 import { ic } from "@/components/app/styles";
-import { SquashToggle } from "@/components/craft/SquashToggle";
+import { TactileRadio } from "@/components/craft/TactileRadio";
 import { useHealth } from "@/lib/health/store";
 
 type Mode = "manual" | "scan";
@@ -63,7 +63,7 @@ function LogPage() {
         title="Log today's readings"
         lead="Enter a reading in a few seconds, or upload a lab report PDF or photo and review every value it finds before saving."
         aside={
-          <SquashToggle
+          <TactileRadio
             label="Logging mode"
             value={mode}
             onChange={(next) =>

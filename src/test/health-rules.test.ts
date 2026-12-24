@@ -210,3 +210,56 @@ describe("sample data, summaries and diet rule", () => {
     expect(isIndianHomeFood("2 jowar bhakri with moong dal")).toBe(true);
   });
 });
+
+import { pageWindow } from "@/components/craft/PillPagination";
+import { checkEdits, editableValues, withEdits } from "@/lib/health/edit";
+import type { Entry as EditEntry } from "@/lib/health/types";
+
+describe("correcting a saved value", () => {
+  const record: EditEntry = {
+    id: "3f2b8c1e-6d4a-4f0b-9a57-0c1d2e3f4a5b",
+    kind: "lab",
+    at: "2026-12-20T04:00:00.000Z",
+    title: "Full body checkup",
+    source: "Entered by hand",
+    systolic: 134,
+    diastolic: 86,
+    metrics: [
+      { key: "ldl", value: 142 },
+      { key: "hdl", value: 44 },
+    ],
+  };
+
+  it("lists only the values the record holds", () => {
+    expect(editableValues(record).map((v) => v.key)).toEqual(["systolic", "diastolic", "ldl", "hdl"]);
+  });
+
+  it("changes the edited value and leaves every other value and the date alone", () => {
+    const next = withEdits(record, [{ panel: "lipid", key: "ldl", value: 128 }]);
+    expect(next).toEqual({ ...record, via: "pdf_ocr", metrics: [{ key: "ldl", value: 128 }, { key: "hdl", value: 44 }] });
+  });
+
+  it("refuses a value outside the plausible range", () => {
+    expect(checkEdits(record, [{ panel: "coreVitals", key: "systolic", value: 400 }])).toMatch(/between 60 and 260/);
+    expect(checkEdits(record, [{ panel: "coreVitals", key: "systolic", value: 128 }])).toBeNull();
+  });
+
+  it("refuses a diastolic that is not below the systolic", () => {
+    expect(checkEdits(record, [{ panel: "coreVitals", key: "diastolic", value: 140 }])).toBe("Diastolic should be lower than systolic.");
+  });
+
+  it("refuses a value the record never held", () => {
+    expect(checkEdits(record, [{ panel: "liver", key: "sgpt", value: 30 }])).toBe("That value is not part of this record.");
+  });
+});
+
+describe("history page numbers", () => {
+  it("shows every page when there are few", () => {
+    expect(pageWindow(2, 4)).toEqual([1, 2, 3, 4]);
+  });
+  it("keeps the first, the last and the neighbours of the current page", () => {
+    expect(pageWindow(6, 12)).toEqual([1, 0, 5, 6, 7, 0, 12]);
+    expect(pageWindow(1, 12)).toEqual([1, 2, 3, 4, 0, 12]);
+    expect(pageWindow(12, 12)).toEqual([1, 0, 9, 10, 11, 12]);
+  });
+});

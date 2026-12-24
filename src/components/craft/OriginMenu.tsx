@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { caretCls } from "./Caret";
 
 export interface OriginMenuItem {
   label: string;
@@ -33,21 +34,28 @@ export function OriginMenu({
       <AnimatePresence>
         {open && (
           <Menu.Portal forceMount>
-            <Menu.Content forceMount asChild align={align} sideOffset={6} collisionPadding={12} aria-label={label}>
+            <Menu.Content
+              forceMount
+              asChild
+              align={align}
+              sideOffset={10}
+              collisionPadding={12}
+              aria-label={label}
+            >
               <motion.div
                 initial={{ opacity: 0, scale: 0.92 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.92 }}
                 transition={spring}
                 style={{ transformOrigin: "var(--radix-dropdown-menu-content-transform-origin)" }}
-                className="z-50 min-w-48 rounded-xl border bg-popover p-1 text-popover-foreground shadow-pop outline-hidden"
+                className="z-50 min-w-52 rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-pop outline-hidden"
               >
                 {items.map((item) => (
                   <Menu.Item
                     key={item.label}
                     onSelect={item.onSelect}
                     className={cn(
-                      "flex cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-hidden data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
+                      "flex cursor-default select-none items-center gap-2.5 rounded-full px-3 py-2 text-sm outline-hidden data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
                     )}
                   >
                     {selectable && (
@@ -57,9 +65,14 @@ export function OriginMenu({
                     )}
                     {item.icon}
                     <span className="flex-1">{item.label}</span>
-                    {item.hint && <span className="num text-xs text-muted-foreground">{item.hint}</span>}
+                    {item.hint && (
+                      <span className="num text-xs text-muted-foreground">{item.hint}</span>
+                    )}
                   </Menu.Item>
                 ))}
+                <Menu.Arrow asChild>
+                  <span className={caretCls} />
+                </Menu.Arrow>
               </motion.div>
             </Menu.Content>
           </Menu.Portal>

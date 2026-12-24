@@ -1,8 +1,10 @@
-import { Camera, FileText, PenLine, Plus, ScanLine, Upload, X } from "lucide-react";
+import { Camera, Eye, FileText, PenLine, Plus, ScanLine, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bone, Handoff } from "@/components/craft/Handoff";
 import { ProgressButton } from "@/components/craft/ProgressButton";
+import { RefinedModal } from "@/components/craft/RefinedModal";
+import { Stepper } from "@/components/craft/Stepper";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SAMPLE_LAB_TEXT, parseLabText, type ParsedLab } from "@/lib/health/lab-parser";
@@ -51,6 +53,8 @@ export function reviewStatus(key: FieldKey, raw: string, sex?: Sex): Zone | "che
   return METRICS[key].zone(n, sex);
 }
 
+const STEPS = ["Upload report", "Review & edit", "Saved"] as const;
+
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function LabScanner() {
@@ -63,6 +67,8 @@ export function LabScanner() {
   const [kind, setKind] = useState<DocEntry["kind"]>("lab");
   const [dragging, setDragging] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [preview, setPreview] = useState(false);
   const nextId = useRef(1);
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
@@ -78,6 +84,7 @@ export function LabScanner() {
 
   const start = (next: Source, name: string, review = false) => {
     setSource(next);
+    setSaved(false);
     setPhase(review ? "review" : "empty");
     setRows([]);
     setShowProblems(false);
@@ -103,6 +110,7 @@ export function LabScanner() {
     setRows([]);
     setTitle("");
     setShowProblems(false);
+    setPreview(false);
   };
 
   const apply = (parsed: ParsedLab) => {
@@ -180,6 +188,7 @@ export function LabScanner() {
     });
     toast("Saved to your profile", { description: `${rows.length} ${rows.length === 1 ? "value is" : "values are"} now in your history and overview.` });
     clear();
+    setSaved(true);
   };
 
   const used = new Set(rows.map((r) => r.key));
@@ -188,8 +197,16 @@ export function LabScanner() {
     return status === "borderline" || status === "danger";
   }).length;
 
+  const hasReport = !!source && source.type !== "manual";
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
+      <Stepper
+        label="Report scan progress"
+        steps={STEPS}
+        current={saved ? STEPS.length : phase === "review" ? 1 : 0}
+        className="border-b pb-5 lg:col-span-2"
+      />
       <div className="grid content-start gap-4">
         <div
           onDragOver={(e) => {
@@ -236,11 +253,17 @@ export function LabScanner() {
             </div>
           )}
           {source?.type === "sample" && (
-            <pre className="num h-full w-full overflow-auto bg-card p-4 text-[9.5px] leading-[1.55] text-foreground/80" aria-label="Sample lab report">
+            <pre className="h-full font-mono w-full overflow-auto bg-card p-4 text-[9.5px] leading-[1.55] text-foreground/80" aria-label="Sample lab report">
               {SAMPLE_LAB_TEXT}
             </pre>
           )}
-          {source && source.type !== "manual" && (
+          {hasReport && (
+            <button type="button" onClick={() => setPreview(true)} className="absolute left-2 top-2 inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium text-foreground shadow-knob outline-hidden transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring">
+              <Eye size={14} strokeWidth={1.5} />
+              Preview report
+            </button>
+          )}
+          {hasReport && (
             <button type="button" aria-label="Remove report" onClick={clear} className="absolute right-2 top-2 grid size-8 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground">
               <X size={14} strokeWidth={1.5} />
             </button>
@@ -253,7 +276,7 @@ export function LabScanner() {
           label="Extract Lab Report"
           doneLabel="Values extracted"
           icon={<ScanLine {...ic} />}
-          disabled={!source || source.type === "manual"}
+          disabled={!hasReport}
           onRun={extract}
           onError={() => toast.error("The report could not be read. Try a sharper photo, or a PDF downloaded from the lab.")}
         />
@@ -419,6 +442,40 @@ export function LabScanner() {
           </button>
         </div>
       </div>
+
+      <RefinedModal
+        open={preview && hasReport}
+        onOpenChange={setPreview}
+        icon={<FileText size={18} strokeWidth={1.5} />}
+        title="Report preview"
+        description="This is the report being read on this device. Check it is the right one before extracting its values."
+        action="Close preview"
+        onAction={() => setPreview(false)}
+        wide
+      >
+        {source?.type === "file" && source.url && <img src={source.url} alt="Uploaded report" className="mx-auto max-h-[52vh] w-auto object-contain" />}
+        {source?.type === "file" && !source.url && (
+          <dl className="grid gap-px bg-border text-sm">
+            <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 bg-card px-6 py-3">
+              <dt className="text-muted-foreground">File</dt>
+              <dd className="truncate font-medium">{source.file.name}</dd>
+            </div>
+            <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 bg-card px-6 py-3">
+              <dt className="text-muted-foreground">Type</dt>
+              <dd>PDF document</dd>
+            </div>
+            <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 bg-card px-6 py-3">
+              <dt className="text-muted-foreground">Size</dt>
+              <dd className="num">{(source.file.size / 1024 / 1024).toFixed(2)} MB</dd>
+            </div>
+          </dl>
+        )}
+        {source?.type === "sample" && (
+          <pre className="overflow-auto bg-card px-6 py-4 font-mono text-[11px] leading-[1.6] text-foreground/85" aria-label="Sample lab report text">
+            {SAMPLE_LAB_TEXT}
+          </pre>
+        )}
+      </RefinedModal>
     </div>
   );
 }

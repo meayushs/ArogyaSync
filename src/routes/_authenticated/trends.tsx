@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
 import { ReadingInspector } from "@/components/app/ReadingInspector";
 import { BandLegend, TrendChart, type TrendPoint } from "@/components/app/TrendChart";
-import { SquashToggle } from "@/components/craft/SquashToggle";
+import { TactileRadio } from "@/components/craft/TactileRadio";
+import { TactileSlider } from "@/components/craft/TactileSlider";
 import { fmtStamp } from "@/lib/health/format";
 import { isVitals, withinDays } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
@@ -11,8 +12,14 @@ import type { GlucoseType, Zone } from "@/lib/health/types";
 import { GLUCOSE_THRESHOLDS, ZONE_LABEL, glucoseZone, systolicZone } from "@/lib/health/zones";
 import { zoneText } from "@/components/app/ZoneBadge";
 
+const RANGES = [7, 14, 21, 30] as const;
+type RangeParam = "14d" | "21d" | "30d";
+
 export const Route = createFileRoute("/_authenticated/trends")({
-  validateSearch: (search: Record<string, unknown>): { range?: "30d" } => (search["range"] === "30d" ? { range: "30d" } : {}),
+  validateSearch: (search: Record<string, unknown>): { range?: RangeParam } => {
+    const range = search["range"];
+    return range === "14d" || range === "21d" || range === "30d" ? { range } : {};
+  },
   head: () => ({
     meta: [
       { title: "Vitals Trends — ArogyaSync" },
@@ -30,7 +37,8 @@ function TrendsPage() {
   const { ready, entries } = useHealth();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const days = search.range === "30d" ? 30 : 7;
+  const days = search.range ? Number.parseInt(search.range, 10) : 7;
+  const stop = Math.max(0, RANGES.indexOf(days as (typeof RANGES)[number]));
   const [bpId, setBpId] = useState<string>();
   const [gluId, setGluId] = useState<string>();
   const [gluType, setGluType] = useState<GlucoseType>("fasting");
@@ -81,15 +89,31 @@ function TrendsPage() {
         title="Vitals trends"
         lead="Each point is one reading, coloured by the band it falls in. Click a point to see what was happening that day."
         aside={
-          <SquashToggle
-            label="Time range"
-            value={days === 30 ? "30" : "7"}
-            onChange={(next) => void navigate({ to: ".", search: next === "30" ? { range: "30d" as const } : {}, replace: true })}
-            options={[
-              { value: "7", label: "Mon–Sun" },
-              { value: "30", label: "30 days" },
-            ]}
-          />
+          <div className="w-full rounded-2xl border bg-card px-4 pb-2.5 pt-3 shadow-card md:w-72">
+            <div className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="text-muted-foreground">Time range</span>
+              <span className="num font-semibold">Last {days} days</span>
+            </div>
+            <TactileSlider
+              className="mt-1.5"
+              label="Time range"
+              value={stop}
+              min={0}
+              max={RANGES.length - 1}
+              valueText={`Last ${days} days`}
+              onChange={(next) => {
+                const picked = RANGES[next] ?? 7;
+                void navigate({ to: ".", search: picked === 7 ? {} : { range: `${picked}d` as RangeParam }, replace: true });
+              }}
+            />
+            <div aria-hidden className="num mt-1 flex justify-between px-1.5 text-[11px] font-medium text-muted-foreground">
+              {RANGES.map((d) => (
+                <span key={d} className={d === days ? "text-foreground" : ""}>
+                  {d}
+                </span>
+              ))}
+            </div>
+          </div>
         }
       />
 
@@ -137,8 +161,7 @@ function TrendsPage() {
               {gluType === "fasting" ? "Fasting glucose" : "Glucose two hours after meals"}
             </h2>
           </div>
-          <SquashToggle
-            size="sm"
+          <TactileRadio
             label="Glucose timing"
             value={gluType}
             onChange={(next) => {

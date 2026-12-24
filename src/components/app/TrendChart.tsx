@@ -17,8 +17,8 @@ interface DotProps {
   payload?: TrendPoint;
 }
 
-const MONO = "var(--font-mono)";
-const tick = { fontSize: 11, fontFamily: MONO, fill: "var(--muted-foreground)" } as const;
+const NUM = "var(--font-num)";
+const tick = { fontSize: 11, fontWeight: 500, fontFamily: NUM, fill: "var(--muted-foreground)" } as const;
 
 /** Time series over dashed threshold bands. Dots take the colour of the band they sit in; click one to inspect it. */
 export function TrendChart({

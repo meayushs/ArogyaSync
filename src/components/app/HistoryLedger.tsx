@@ -1,15 +1,17 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, ChevronDown, Copy, Eye, EyeOff, FlaskConical, ListFilter, MoreHorizontal, Pill } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Activity, ChevronDown, Copy, Eye, EyeOff, FlaskConical, ListFilter, MoreHorizontal, PencilLine, Pill } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { HoldToDelete } from "@/components/craft/HoldToDelete";
 import { OriginMenu } from "@/components/craft/OriginMenu";
+import { PillPagination } from "@/components/craft/PillPagination";
 import { SearchExpand } from "@/components/craft/SearchExpand";
 import { entrySearchText, entrySummary, entryTitle, fmtDate, fmtTime } from "@/lib/health/format";
 import { useHealth } from "@/lib/health/store";
 import type { Entry, Sex, Zone } from "@/lib/health/types";
 import { METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "@/lib/health/zones";
 import { spring } from "@/lib/motion";
+import { EditMetricModal } from "./EditMetricModal";
 import { ZoneBadge, zoneText } from "./ZoneBadge";
 import { btnQuiet, ic, iconBtn } from "./styles";
 
@@ -35,7 +37,7 @@ function entryZone(e: Entry, sex?: Sex): Zone | null {
 }
 
 const KIND_ICON = { vitals: Activity, lab: FlaskConical, prescription: Pill } as const;
-const PAGE = 12;
+const PAGE = 8;
 
 export function HistoryLedger({
   query,
@@ -50,7 +52,8 @@ export function HistoryLedger({
 }) {
   const { entries, removeEntry, profile } = useHealth();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [limit, setLimit] = useState(PAGE);
+  const [wanted, setWanted] = useState(1);
+  const [editId, setEditId] = useState<string | null>(null);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -62,6 +65,11 @@ export function HistoryLedger({
     return c;
   }, [entries]);
   const active = FILTERS.find((f) => f.value === filter) ?? FILTERS[0];
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const page = Math.min(wanted, pages);
+
+  // A new search or filter starts again from the first page.
+  useEffect(() => setWanted(1), [query, filter]);
 
   return (
     <section aria-labelledby="history-title" className="surface">
@@ -100,7 +108,7 @@ export function HistoryLedger({
       ) : (
         <ul>
           <AnimatePresence initial={false}>
-            {rows.slice(0, limit).map((e) => {
+            {rows.slice((page - 1) * PAGE, page * PAGE).map((e) => {
               const Icon = KIND_ICON[e.kind];
               const zone = entryZone(e, profile.sex);
               const open = openId === e.id;
@@ -146,6 +154,11 @@ export function HistoryLedger({
                             onSelect: () => setOpenId(open ? null : e.id),
                           },
                           {
+                            label: "Edit metric",
+                            icon: <PencilLine {...ic} />,
+                            onSelect: () => setEditId(e.id),
+                          },
+                          {
                             label: "Copy summary",
                             icon: <Copy {...ic} />,
                             onSelect: () => {
@@ -180,13 +193,16 @@ export function HistoryLedger({
         </ul>
       )}
 
-      {rows.length > limit && (
-        <div className="border-t px-4 py-3 text-center sm:px-6">
-          <button type="button" className={btnQuiet} onClick={() => setLimit((l) => l + PAGE)}>
-            Show {Math.min(PAGE, rows.length - limit)} more
-          </button>
+      {pages > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-4 sm:px-6">
+          <p className="num text-xs text-muted-foreground">
+            {(page - 1) * PAGE + 1}–{Math.min(page * PAGE, rows.length)} of {rows.length}
+          </p>
+          <PillPagination label="History pages" page={page} pages={pages} onPage={setWanted} />
         </div>
       )}
+
+      <EditMetricModal entry={entries.find((e) => e.id === editId) ?? null} onClose={() => setEditId(null)} />
     </section>
   );
 }

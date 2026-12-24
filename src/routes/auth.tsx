@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AuthField, AuthLayout } from "@/components/app/AuthLayout";
 import { btnPrimary } from "@/components/app/styles";
 import { SquashToggle } from "@/components/craft/SquashToggle";
+import { TactileRadio } from "@/components/craft/TactileRadio";
 import { supabase } from "@/integrations/supabase/client";
 import { authMessage, emailError, signUpErrors, type FieldErrors } from "@/lib/auth-rules";
 
@@ -144,8 +145,8 @@ function AuthPage() {
                 <span id="auth-sex-label" className="text-xs text-muted-foreground">
                   Sex
                 </span>
-                <SquashToggle
-                  className="grid h-12 w-full grid-cols-2 items-center"
+                <TactileRadio
+                  className="h-12 gap-x-3"
                   label="Sex"
                   value={sex}
                   onChange={setSex}
