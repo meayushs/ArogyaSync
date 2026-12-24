@@ -31,3 +31,7 @@
 - [x] Opacity-only fades, stable scrollbar gutter, and supplied responsive header logo; checked at 320–1280px and with reduced motion using a stand-in session
 
 - [x] Transparent inline header branding, theme colors and matching favicon; checked both themes at 320–1280px with a stand-in session
+
+- [x] Footer with link columns and flower doodle, Sun/Moon theme button
+- [x] Footer icons: GitHub, LinkedIn, X, Email (owner's links)
+- [ ] LinkedIn and X addresses, and Privacy and Terms pages, still to come from the owner

@@ -19,8 +19,8 @@ import { useHealth } from "@/lib/health/store";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
-import { BrandMark } from "./BrandMark";
 import { BrandLogo } from "./BrandLogo";
+import { SiteFooter } from "./SiteFooter";
 import { ic } from "./styles";
 
 const TABS = [
@@ -32,13 +32,6 @@ const TABS = [
 
 const menuItem =
   "flex items-center gap-2.5 rounded-full px-3 py-2 text-sm outline-hidden max-md:py-3 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground";
-
-const TEAM = [
-  "Ayush Bhoopesh Singh",
-  "Devang Tayade",
-  "Jainil Mahaveer Mutha",
-  "Sandesh Chhagan Supe",
-];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -192,59 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </motion.nav>
 
-      <footer className="mt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">
-        <div className="mx-auto grid w-full max-w-7xl gap-10 border-t border-foreground/10 px-4 py-10 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8 lg:gap-0 lg:py-12">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <BrandMark />
-              <span className="heading text-lg leading-none">ArogyaSync</span>
-            </div>
-            <p className="mt-4 max-w-xs leading-relaxed text-muted-foreground">
-              ArogyaSync supports conversations with your doctor. It does not diagnose or replace
-              medical advice.
-            </p>
-          </div>
-          <nav aria-label="Footer" className="lg:border-l lg:border-foreground/10 lg:px-6">
-            <div className="eyebrow">Go to</div>
-            <ul className="mt-4 grid gap-2.5">
-              {TABS.map((tab) => (
-                <li key={tab.to}>
-                  <Link
-                    to={tab.to}
-                    className="group inline-flex items-center gap-3 rounded-full pr-3 font-medium outline-hidden max-md:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-ink-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                      <tab.icon {...ic} />
-                    </span>
-                    {tab.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="lg:border-l lg:border-foreground/10 lg:px-6">
-            <div className="eyebrow">Built by ByteForce</div>
-            <ul className="mt-4 grid gap-2 leading-relaxed">
-              {TEAM.map((name) => (
-                <li key={name}>{name}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="lg:border-l lg:border-foreground/10 lg:pl-6">
-            <div className="eyebrow">Clinical validation</div>
-            <p className="mt-4 font-medium">Dr. Prateek Jain, BHMS</p>
-            <p className="mt-1 leading-relaxed text-muted-foreground">
-              Senior Homeopathic Consultant. Benchmarks aligned with World Health Organization
-              guidelines.
-            </p>
-          </div>
-        </div>
-        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-          <p className="border-t border-foreground/10 py-5 text-xs text-muted-foreground">
-            ArogyaSync with KayaSaiyam AI · a ByteForce project
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

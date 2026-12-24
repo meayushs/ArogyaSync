@@ -31,9 +31,11 @@ function KayaPage() {
       />
       <div className="grid items-start gap-8 max-md:grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <Notebook />
-        <LabExplainer />
+        <div id="lab-explainer" className="min-w-0 scroll-mt-24">
+          <LabExplainer />
+        </div>
       </div>
-      <div className="mt-8">
+      <div id="diet-plans" className="mt-8 scroll-mt-24">
         <MealSwaps />
       </div>
     </div>
