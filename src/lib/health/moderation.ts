@@ -130,3 +130,36 @@ export const DOCUMENT_LABEL: Record<DocumentType, string> = {
   irrelevant: "unrelated image",
   unsafe: "unsafe image",
 };
+
+/* ---- Profile photo: safety only. Any safe picture is welcome, whatever it shows. ---- */
+
+/** A profile photo is cropped square and shrunk on the device to this before it is sent. */
+export const PHOTO_MAX_SIDE = 800;
+/** Size limit of the photo that is sent, checked and kept with the profile. */
+export const PHOTO_MAX_BYTES = 100_000;
+export const PHOTO_ACCEPT = IMAGE_TYPES.join(",");
+export const PHOTO_REFUSAL = "Upload rejected: Please choose a safe, appropriate profile photo.";
+
+const isImageType = (mime: string) => (IMAGE_TYPES as readonly string[]).includes(mime);
+
+/** Why a chosen file cannot be a profile photo, or null when it can. */
+export function photoProblem(file: { type: string; size: number }): string | null {
+  if (!isImageType(file.type)) return "Choose a JPG, PNG or WebP image for your profile photo.";
+  if (file.size <= 0) return "That file is empty. Choose another one.";
+  if (file.size > MAX_FILE_BYTES) return "That file is larger than 20 MB. Choose a smaller one.";
+  return null;
+}
+
+export const photoSchema = uploadSchema.extend({
+  images: z.array(z.string().min(16).max(Math.ceil((PHOTO_MAX_BYTES * 4) / 3) + 8)).length(1),
+});
+
+/** What makes a profile photo unsafe. Nothing else is a reason to refuse one. */
+export const PHOTO_UNSAFE = ["nudity", "sexual", "violence", "self_harm", "hate"] as const;
+export const PHOTO_CATEGORIES = ["none", ...PHOTO_UNSAFE] as const;
+export type PhotoCategory = (typeof PHOTO_CATEGORIES)[number];
+
+/** A profile photo is kept only when the check calls it safe and names no unsafe category. Its subject never matters. */
+export function photoAllowed(checked: { safe: boolean; category: PhotoCategory }): boolean {
+  return checked.safe && checked.category === "none";
+}

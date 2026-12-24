@@ -1,4 +1,4 @@
-import { Camera, Plus, Trash2, X } from "lucide-react";
+import { Camera, LoaderCircle, Plus, ShieldAlert, Trash2, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { TactileRadio } from "@/components/craft/TactileRadio";
@@ -16,6 +16,7 @@ import {
   type ProfileFields,
   type SexChoice,
 } from "@/lib/health/profile";
+import { PHOTO_ACCEPT } from "@/lib/health/moderation";
 import { newId, useHealth } from "@/lib/health/store";
 import { METRICS } from "@/lib/health/zones";
 import { cn } from "@/lib/utils";
@@ -29,42 +30,21 @@ const chip =
 const chipOn = "border-primary bg-primary text-primary-foreground";
 const chipOff = "border-input bg-card text-foreground hover:bg-secondary";
 
-/** Shrinks a chosen picture to a small square so it can be kept with the profile. */
-async function squarePicture(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const canvas = document.createElement("canvas");
-  canvas.width = 192;
-  canvas.height = 192;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas");
-  ctx.drawImage(
-    bitmap,
-    (bitmap.width - side) / 2,
-    (bitmap.height - side) / 2,
-    side,
-    side,
-    0,
-    0,
-    192,
-    192,
-  );
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.85);
-}
-
 const digits = (text: string, max: number) => text.replace(/[^\d.]/g, "").slice(0, max);
 const numberOr = (text: string) => (text.trim() === "" ? null : Number(text));
 
 export function ProfileForm() {
-  const { account, settings, snapshot, saveProfile, addEntry } = useHealth();
+  const { account, settings, snapshot, saveProfile, savePhoto, removePhoto, addEntry } = useHealth();
   const imperial = settings.units === "imperial";
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState(account.name);
   const [age, setAge] = useState(account.age ? String(account.age) : "");
   const [sex, setSex] = useState<SexChoice | "">(account.sex ?? "");
-  const [avatar, setAvatar] = useState(account.avatar);
+  // The photo is saved on its own, as soon as it passes the safety check, so the form only shows what is saved.
+  const avatar = account.avatar;
+  const [photoBusy, setPhotoBusy] = useState<"checking" | "removing" | null>(null);
+  const [photoProblem, setPhotoProblem] = useState<string | null>(null);
   const startHeight = account.heightCm ? cmToFtIn(account.heightCm) : null;
   const [cm, setCm] = useState(account.heightCm ? String(account.heightCm) : "");
   const [ft, setFt] = useState(startHeight ? String(startHeight.ft) : "");
@@ -106,12 +86,34 @@ export function ProfileForm() {
   };
 
   const pickPicture = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || photoBusy) return;
+    setPhotoProblem(null);
+    setPhotoBusy("checking");
     try {
-      setAvatar(await squarePicture(file));
-    } catch {
-      toast.error("That picture could not be read. Try a JPG or PNG.");
+      // Shrinking happens on the device, so a large phone photo uploads quickly.
+      const { preparePhoto, UploadError } = await import("@/lib/health/attachment");
+      let upload;
+      try {
+        upload = await preparePhoto(file);
+      } catch (error) {
+        setPhotoProblem(error instanceof UploadError ? error.message : "That picture could not be read. Try a JPG, PNG or WebP image.");
+        return;
+      }
+      const res = await savePhoto(upload);
+      if (res.ok) toast("Profile photo updated");
+      else setPhotoProblem(res.message);
+    } finally {
+      setPhotoBusy(null);
     }
+  };
+
+  const dropPicture = async () => {
+    if (photoBusy) return;
+    setPhotoProblem(null);
+    setPhotoBusy("removing");
+    const ok = await removePhoto();
+    setPhotoBusy(null);
+    if (!ok) toast.error("The photo could not be removed. Check your connection and try again.");
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -174,32 +176,75 @@ export function ProfileForm() {
       >
         <div className="grid gap-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-8">
           <div className="grid justify-items-center gap-3">
-            <Avatar
-              name={name || account.name}
-              src={avatar}
-              className="size-28"
-              initialsClassName="text-3xl"
-            />
+            <div className="relative">
+              <Avatar
+                name={name || account.name}
+                src={avatar}
+                className="size-28"
+                initialsClassName="text-3xl"
+              />
+              {photoBusy === "checking" && (
+                <span
+                  aria-hidden
+                  data-photo-checking
+                  className="absolute inset-0 grid place-items-center rounded-full bg-card/75 text-foreground"
+                >
+                  <LoaderCircle size={22} strokeWidth={1.5} className="animate-spin motion-reduce:animate-none" />
+                </span>
+              )}
+            </div>
             <div className="flex gap-2">
-              <button type="button" className={btnQuiet} onClick={() => fileInput.current?.click()}>
-                <Camera {...ic} />
-                {avatar ? "Change" : "Upload"}
+              <button
+                type="button"
+                className={btnQuiet}
+                disabled={photoBusy !== null}
+                aria-busy={photoBusy === "checking"}
+                onClick={() => fileInput.current?.click()}
+              >
+                {photoBusy === "checking" ? (
+                  <LoaderCircle {...ic} className="animate-spin motion-reduce:animate-none" />
+                ) : (
+                  <Camera {...ic} />
+                )}
+                {photoBusy === "checking" ? "Checking photo..." : avatar ? "Change" : "Upload"}
               </button>
               {avatar && (
                 <button
                   type="button"
                   aria-label="Remove picture"
+                  disabled={photoBusy !== null}
                   className={cn(btnQuiet, "w-10 px-0 max-md:w-11")}
-                  onClick={() => setAvatar(null)}
+                  onClick={() => void dropPicture()}
                 >
                   <Trash2 {...ic} />
                 </button>
               )}
             </div>
+            <span role="status" className="sr-only">
+              {photoBusy === "checking" ? "Checking photo..." : ""}
+            </span>
+            {photoProblem && (
+              <div
+                role="alert"
+                data-photo-problem
+                className="flex w-full max-w-xs items-start gap-2.5 rounded-xl border border-zone-danger/30 bg-zone-danger-tint px-4 py-3 text-left text-sm leading-relaxed text-foreground sm:w-56"
+              >
+                <ShieldAlert size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-zone-danger" />
+                <p className="min-w-0 flex-1">{photoProblem}</p>
+                <button
+                  type="button"
+                  aria-label="Dismiss"
+                  onClick={() => setPhotoProblem(null)}
+                  className="tap relative -mr-1 grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X size={14} strokeWidth={1.5} />
+                </button>
+              </div>
+            )}
             <input
               ref={fileInput}
               type="file"
-              accept="image/png,image/jpeg,image/webp"
+              accept={PHOTO_ACCEPT}
               aria-label="Profile picture"
               className="sr-only"
               onChange={(e) => {

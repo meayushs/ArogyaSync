@@ -52,3 +52,6 @@
 - [ ] Owner to add the new Groq key on Vercel too, and note Groq's free tier allows about two image checks a minute
 
 - [x] Controls in Charcoal Blue (light) and Icy Blue (dark); tab pill with the matching 1px border
+
+- [x] Profile photo: safety-only check on the server before it is saved, shrunk on the device, "Checking photo..." state, refusal notice
+- [ ] Owner to try a real profile photo while signed in (the check was run against Groq directly and the screen with a stand-in session; no nude, sexual, gory or self-harm test image was used)

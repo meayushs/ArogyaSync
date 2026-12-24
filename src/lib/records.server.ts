@@ -212,6 +212,8 @@ export const writeProfile = (userId: string, claims: Claims, fields: ProfileFiel
       const set: Record<string, unknown> = { updatedAt: new Date() };
       const unset: Record<string, ""> = {};
       for (const [key, value] of Object.entries(fields)) {
+        // The picture is only ever written by writeAvatar, after its safety check.
+        if (key === "avatar") continue;
         if (value === null || (Array.isArray(value) && value.length === 0)) unset[key] = "";
         else set[key] = value;
       }
@@ -220,6 +222,21 @@ export const writeProfile = (userId: string, claims: Claims, fields: ProfileFiel
         .updateOne(
           { userId },
           { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}), $setOnInsert: { userId, createdAt: new Date() } },
+          { upsert: true },
+        );
+      return { ok: true as const, profile: await readProfile(db, userId, claims) };
+    }),
+  );
+
+/** Sets or removes the profile picture. Called only after the picture has passed its safety check. */
+export const writeAvatar = (userId: string, claims: Claims, avatar: string | null) =>
+  attempt<{ profile: UserProfile }>(() =>
+    withDb(async (db) => {
+      await db
+        .collection("users")
+        .updateOne(
+          { userId },
+          { ...(avatar ? { $set: { avatar, updatedAt: new Date() } } : { $set: { updatedAt: new Date() }, $unset: { avatar: "" } }), $setOnInsert: { userId, createdAt: new Date() } },
           { upsert: true },
         );
       return { ok: true as const, profile: await readProfile(db, userId, claims) };

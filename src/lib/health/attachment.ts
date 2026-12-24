@@ -1,5 +1,5 @@
 /** Prepares a chosen file for the upload safety check, in the browser: validates it and shrinks it to a small JPEG copy. */
-import { IMAGE_MAX_SIDE, IMAGE_QUALITY, MAX_IMAGE_BYTES, MAX_PAGES, MAX_TOTAL_BYTES, PDF_TYPE, fileProblem, type UploadPayload } from "./moderation";
+import { IMAGE_MAX_SIDE, IMAGE_QUALITY, MAX_IMAGE_BYTES, MAX_PAGES, MAX_TOTAL_BYTES, PDF_TYPE, PHOTO_MAX_BYTES, PHOTO_MAX_SIDE, fileProblem, photoProblem, type UploadPayload } from "./moderation";
 
 /** A file that cannot be uploaded; the message is written for the person who chose it. */
 export class UploadError extends Error {}
@@ -96,4 +96,31 @@ export async function prepareUpload(file: File): Promise<UploadPayload> {
     }
   }
   return { name: file.name.slice(0, 200), mime: file.type, size: file.size, head, images };
+}
+
+/**
+ * The profile photo that is sent, checked and kept: the middle square of the picture as one JPEG of at most 800px.
+ * Throws UploadError with a plain message when the file is not an allowed image or cannot be read.
+ */
+export async function preparePhoto(file: File): Promise<UploadPayload> {
+  const problem = photoProblem(file);
+  if (problem) throw new UploadError(problem);
+  const head = await base64Of(file.slice(0, 16));
+  const picture = await decode(file);
+  try {
+    const square = Math.min(picture.width, picture.height);
+    const side = Math.max(1, Math.min(square, PHOTO_MAX_SIDE));
+    const canvas = document.createElement("canvas");
+    canvas.width = side;
+    canvas.height = side;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new UploadError("This browser cannot prepare images for upload.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, side, side);
+    ctx.drawImage(picture.source, (picture.width - square) / 2, (picture.height - square) / 2, square, square, 0, 0, side, side);
+    const image = await toJpeg(canvas, side, side, PHOTO_MAX_SIDE, PHOTO_MAX_BYTES);
+    return { name: file.name.slice(0, 200), mime: file.type, size: file.size, head, images: [image] };
+  } finally {
+    picture.done();
+  }
 }

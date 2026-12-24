@@ -5,7 +5,7 @@ import { RESEND_WAIT_SECONDS, authMessage, countdownText, signUpErrors } from "@
 import { DEFAULT_SETTINGS, EMPTY_PROFILE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
 import { isIndianHomeFood, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
-import { SEEN, fileProblem, sniffType, verdict } from "@/lib/health/moderation";
+import { PHOTO_CATEGORIES, PHOTO_REFUSAL, PHOTO_UNSAFE, SEEN, fileProblem, photoAllowed, photoProblem, sniffType, verdict } from "@/lib/health/moderation";
 import { NO_FILTERS, RANGE_KEYS, RANGE_LABEL, activeFilterCount, axisTicks, customRangeProblem, filterReadings, rangeWindow, tickFormat, toggleMetric, trendReadings, type RangeKey, type TrendFilters } from "@/lib/health/trends";
 import type { Entry } from "@/lib/health/types";
 import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
@@ -464,6 +464,32 @@ describe("upload safety check", () => {
   it("points to the other record type when a report and a prescription are mixed up", () => {
     expect(verdict("lab", { safe: true, seen: "prescription" }).message).toMatch(/Switch the record type to Prescription/);
     expect(verdict("prescription", { safe: true, seen: "lab_report" }).message).toMatch(/Switch the record type to Lab report/);
+  });
+});
+
+describe("profile photo check", () => {
+  it("keeps any safe photo, whatever it shows", () => {
+    expect(photoAllowed({ safe: true, category: "none" })).toBe(true);
+  });
+
+  it("refuses nudity, sexual imagery, graphic violence, self-harm and hate symbols", () => {
+    expect([...PHOTO_UNSAFE]).toEqual(["nudity", "sexual", "violence", "self_harm", "hate"]);
+    for (const category of PHOTO_UNSAFE) {
+      expect(photoAllowed({ safe: false, category })).toBe(false);
+      expect(photoAllowed({ safe: true, category })).toBe(false);
+    }
+    expect(photoAllowed({ safe: false, category: "none" })).toBe(false);
+    expect(PHOTO_CATEGORIES).toHaveLength(6);
+  });
+
+  it("takes JPG, PNG and WebP images only", () => {
+    for (const type of ["image/jpeg", "image/png", "image/webp"]) expect(photoProblem({ type, size: 4_000_000 })).toBeNull();
+    for (const type of ["application/pdf", "image/gif", "image/heic", "video/mp4", ""]) expect(photoProblem({ type, size: 1000 })).not.toBeNull();
+    expect(photoProblem({ type: "image/jpeg", size: 0 })).not.toBeNull();
+  });
+
+  it("uses the owner's refusal wording", () => {
+    expect(PHOTO_REFUSAL).toBe("Upload rejected: Please choose a safe, appropriate profile photo.");
   });
 });
 

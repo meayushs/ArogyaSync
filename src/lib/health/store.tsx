@@ -3,8 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { toast } from "sonner";
 import { deleteCheckup, editCheckup, getCheckups, getProfile, saveCheckups, updateProfile, updateSettings } from "@/lib/records.functions";
+import { removeProfilePhoto, setProfilePhoto } from "@/lib/photo.functions";
 import { withEdits, type ValueEdit } from "./edit";
 import { DEFAULT_SETTINGS, EMPTY_PROFILE, GLUCOSE_UNIT_LABEL, glucoseRangeText, glucoseText, type ProfileFields, type Settings } from "./profile";
+import type { UploadPayload } from "./moderation";
 import { checkupFromEntry, entryFromCheckup } from "./rows";
 import { buildSeed } from "./seed";
 import { buildSnapshot, sortDesc, type Snapshot } from "./snapshot";
@@ -25,6 +27,10 @@ interface HealthStore {
   settings: Settings;
   /** Saves the health profile; resolves false when it could not be saved. */
   saveProfile: (fields: ProfileFields) => Promise<boolean>;
+  /** Sends a prepared photo for its safety check; it is saved and shown only when it passes. */
+  savePhoto: (upload: UploadPayload) => Promise<PhotoOutcome>;
+  /** Removes the profile photo; resolves false when it could not be removed. */
+  removePhoto: () => Promise<boolean>;
   /** Applies a preference at once and undoes it if it cannot be saved. */
   saveSettings: (next: Settings) => void;
   addEntry: (entry: Entry) => void;
@@ -34,6 +40,9 @@ interface HealthStore {
   /** Adds the sample 30 days of readings and three lab reports to this account. */
   loadSample: () => Promise<boolean>;
 }
+
+export type PhotoOutcome = { ok: true } | { ok: false; refused: boolean; message: string };
+const PHOTO_UNCHECKED = "The photo could not be checked right now, so it was not saved. Try again in a minute.";
 
 const Ctx = createContext<HealthStore | null>(null);
 const EMPTY: Entry[] = [];
@@ -52,6 +61,8 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   const patch = useServerFn(editCheckup);
   const putProfile = useServerFn(updateProfile);
   const putSettings = useServerFn(updateSettings);
+  const putPhoto = useServerFn(setProfilePhoto);
+  const dropPhoto = useServerFn(removeProfilePhoto);
 
   const entriesKey = useMemo(() => ["health-entries", userId] as const, [userId]);
   const profileKey = useMemo(() => ["profile", userId] as const, [userId]);
@@ -110,6 +121,37 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
     },
     [putProfile, queryClient, profileKey],
   );
+
+  const savePhoto = useCallback(
+    async (upload: UploadPayload): Promise<PhotoOutcome> => {
+      try {
+        const res = await putPhoto({ data: upload });
+        if (res.ok) {
+          queryClient.setQueryData<Row>(profileKey, res.profile);
+          return { ok: true };
+        }
+        if (res.refused) return { ok: false, refused: true, message: res.message };
+        console.error("The profile photo check could not run:", res.reason, res.detail ?? "");
+        return { ok: false, refused: false, message: res.reason === "rate_limit" ? "The photo check is busy. Wait a minute and try again." : PHOTO_UNCHECKED };
+      } catch (error) {
+        console.error("Saving the profile photo failed:", error instanceof Error ? error.message : error);
+        return { ok: false, refused: false, message: PHOTO_UNCHECKED };
+      }
+    },
+    [putPhoto, queryClient, profileKey],
+  );
+
+  const removePhoto = useCallback(async () => {
+    try {
+      const res = await dropPhoto();
+      if (!res.ok) throw new Error(res.reason);
+      queryClient.setQueryData<Row>(profileKey, res.profile);
+      return true;
+    } catch (error) {
+      console.error("Removing the profile photo failed:", error instanceof Error ? error.message : error);
+      return false;
+    }
+  }, [dropPhoto, queryClient, profileKey]);
 
   const saveSettings = useCallback(
     (next: Settings) => {
@@ -204,8 +246,8 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   const ready = !entriesQuery.isPending && !profileQuery.isPending;
   const failed = entriesQuery.isError || profileQuery.isError;
   const value = useMemo(
-    () => ({ userId, ready, failed, entries, snapshot, profile, account, settings, saveProfile, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
-    [userId, ready, failed, entries, snapshot, profile, account, settings, saveProfile, saveSettings, addEntry, removeEntry, editEntry, loadSample],
+    () => ({ userId, ready, failed, entries, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
+    [userId, ready, failed, entries, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
