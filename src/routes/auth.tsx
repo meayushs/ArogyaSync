@@ -257,7 +257,7 @@ function AuthPage() {
                         Sex
                       </span>
                       <TactileRadio
-                        className="h-12 gap-x-3"
+                        className="h-12 gap-x-3 max-md:h-auto max-md:min-h-12"
                         label="Sex"
                         value={sex}
                         onChange={setSex}
