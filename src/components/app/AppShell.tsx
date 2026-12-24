@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   LayoutGrid,
   LineChart,
@@ -16,7 +16,6 @@ import { HoverPopover } from "@/components/craft/HoverPopover";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
 import { useHealth } from "@/lib/health/store";
-import { springNav } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
 import { BrandLogo } from "./BrandLogo";
@@ -41,6 +40,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { profile } = useHealth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const reducedMotion = useReducedMotion();
+  const pillTransition = { type: "tween" as const, duration: reducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] as const };
 
   const signOut = async () => {
     await queryClient.cancelQueries();
@@ -86,7 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {active && (
                       <motion.span
                         layoutId="tab-pill-desktop"
-                        transition={springNav}
+                        transition={pillTransition}
                         className="absolute inset-0 rounded-full bg-ink dark:bg-primary"
                       />
                     )}
@@ -166,7 +167,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Main"
         className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 rounded-full border bg-card/90 p-1 shadow-pop backdrop-blur-md md:hidden"
       >
-        <div className="grid grid-cols-4">
+        <div className="relative grid grid-cols-4">
+          {current && (
+            <motion.span
+              aria-hidden="true"
+              data-tab-highlight="mobile"
+              initial={false}
+              animate={{ x: `${TABS.findIndex((tab) => tab.to === current) * 100}%` }}
+              transition={pillTransition}
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/4 rounded-full bg-ink dark:bg-primary will-change-transform"
+            />
+          )}
           {TABS.map((tab) => {
             const active = tab.to === current;
             return (
@@ -180,13 +191,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   active ? "text-ink-foreground dark:text-primary-foreground" : "text-muted-foreground",
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="tab-pill-mobile"
-                    transition={springNav}
-                    className="absolute inset-0 rounded-full bg-ink dark:bg-primary"
-                  />
-                )}
                 <tab.icon {...ic} className="relative" />
                 <span className="relative max-w-full truncate">{tab.short}</span>
               </Link>
