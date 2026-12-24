@@ -50,9 +50,15 @@ const SUGGESTIONS = [
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Question and answer log laid out as a consultation notebook, newest entry first. */
-export function Notebook() {
+export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
   const ask = useServerFn(askKaya);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialPrompt);
+  const lastPrompt = useRef(initialPrompt);
+  useEffect(() => {
+    if (lastPrompt.current === initialPrompt) return;
+    lastPrompt.current = initialPrompt;
+    if (initialPrompt) setText(initialPrompt);
+  }, [initialPrompt]);
   const [busy, setBusy] = useState(false);
   const counter = useRef(0);
   const [notes, setNotes] = useState<NoteEntry[]>([]);

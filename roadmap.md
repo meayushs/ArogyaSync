@@ -60,3 +60,5 @@
 
 - [x] Smartwatch steps from Google's daily totals, sleep reconciled, days on the user's own clock; a repeat sync replaces a day's values
 - [ ] Owner to press Sync Now once with a real Google account and compare today's steps with the Google Health app (checked here with a stand-in for Google only)
+
+- [x] Overview polish: eighth summary card, no panel hearts, one primary CTA, matching stat cards, typed AI draft handoff; verified at 375px, 768px and 1280px in both themes with a stand-in session

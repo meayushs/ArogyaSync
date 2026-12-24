@@ -3,7 +3,7 @@ import { reviewStatus } from "@/components/app/LabScanner";
 import { validateVitals } from "@/components/app/VitalsForm";
 import { RESEND_WAIT_SECONDS, authMessage, countdownText, signUpErrors } from "@/lib/auth-rules";
 import { DEFAULT_SETTINGS, EMPTY_PROFILE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
-import { isIndianHomeFood, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
+import { isIndianHomeFood, questionDraft, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
 import { PHOTO_CATEGORIES, PHOTO_REFUSAL, PHOTO_UNSAFE, SEEN, fileProblem, photoAllowed, photoProblem, sniffType, verdict } from "@/lib/health/moderation";
 import { NO_FILTERS, RANGE_KEYS, RANGE_LABEL, activeFilterCount, axisTicks, customRangeProblem, filterReadings, rangeWindow, tickFormat, toggleMetric, trendReadings, type RangeKey, type TrendFilters } from "@/lib/health/trends";
@@ -13,6 +13,20 @@ import { buildSeed } from "@/lib/health/seed";
 import { buildSnapshot, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
 import { addStepTotals, addWatchPoints, checkupFromWatchDay, civilFilter, dayStamp, localDay, rollUpBody, sampleWatchWeek, sleepText, watchDayWrite, watchDays, watchWindow, wearerClock, type WatchFold } from "@/lib/health/watch";
 import { METRICS, systolicZone } from "@/lib/health/zones";
+
+describe("Overview AI question handoff", () => {
+  it("preserves a typed question as an editable draft", () => {
+    expect(questionDraft("  What do my values mean?  ")).toBe("What do my values mean?");
+  });
+  it("does not navigate with an empty or non-text question", () => {
+    expect(questionDraft(" \n ")).toBe("");
+    expect(questionDraft(undefined)).toBe("");
+    expect(questionDraft(42)).toBe("");
+  });
+  it("fits the existing 500-character question limit", () => {
+    expect(questionDraft("a".repeat(501))).toBe("a".repeat(500));
+  });
+});
 
 describe("systolic bands", () => {
   it("is normal below 125 mmHg", () => {

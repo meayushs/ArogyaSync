@@ -4,8 +4,13 @@ import { LabExplainer } from "@/components/app/LabExplainer";
 import { MealSwaps } from "@/components/app/MealSwaps";
 import { Notebook } from "@/components/app/Notebook";
 import { useHealth } from "@/lib/health/store";
+import { questionDraft } from "@/lib/health/kaya";
 
 export const Route = createFileRoute("/_authenticated/kaya")({
+  validateSearch: (search: Record<string, unknown>): { prompt?: string } => {
+    const prompt = questionDraft(search["prompt"]);
+    return prompt ? { prompt } : {};
+  },
   head: () => ({
     meta: [
       { title: "KayaSaiyam AI — ArogyaSync" },
@@ -23,6 +28,7 @@ export const Route = createFileRoute("/_authenticated/kaya")({
 
 function KayaPage() {
   const { ready } = useHealth();
+  const { prompt } = Route.useSearch();
   if (!ready) return <PageSkeleton />;
   return (
     <div>
@@ -32,7 +38,7 @@ function KayaPage() {
         lead="A care companion that reads your own log before it answers. It explains, suggests and tells you when a doctor should be involved."
       />
       <div className="grid items-start gap-8 max-md:grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <Notebook />
+        <Notebook initialPrompt={prompt ?? ""} />
         <div id="lab-explainer" className="min-w-0 scroll-mt-24">
           <LabExplainer />
         </div>

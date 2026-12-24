@@ -7,7 +7,7 @@ import {
   Droplet,
   Droplets,
   FlaskConical,
-  Heart,
+  ClipboardList,
   Info,
   Sun,
   TestTubes,
@@ -40,6 +40,9 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
   const [openGroup, setOpenGroup] = useState<MetricGroup | null>(null);
   const detail = panels.find((p) => p.group === openGroup);
   const DetailIcon = detail ? PANEL_ICON[detail.group] : Activity;
+  const measured = panels.reduce((sum, p) => sum + p.measured, 0);
+  const inRange = panels.reduce((sum, p) => sum + p.inRange, 0);
+  const recorded = panels.filter((p) => p.measured > 0).length;
   return (
     <>
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4">
@@ -55,7 +58,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                 aria-label={`${p.label}, open panel`}
                 onClick={() => setOpenGroup(p.group)}
                 className={cn(
-                  "surface flex h-full flex-col justify-between gap-4 p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring",
+                  "surface relative flex h-full flex-col justify-between gap-4 p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring",
                   active === p.group && "border-primary/60",
                 )}
               >
@@ -64,12 +67,6 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                   <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-royal/60 bg-secondary text-royal">
                     <Icon size={15} strokeWidth={1.5} />
                   </span>
-                  <Heart
-                    size={18}
-                    strokeWidth={1.5}
-                    aria-hidden
-                    className={p.zone ? zoneText(p.zone) : "text-muted-foreground/50"}
-                  />
                 </div>
                 <h3 className="mt-3 truncate text-base font-semibold tracking-tight">{p.label}</h3>
                 <div className="mt-2">
@@ -130,6 +127,34 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
             </li>
           );
         })}
+        <li>
+          <Link to="/kaya" aria-label="Health Summary, open KayaSaiyam AI" className="surface relative flex h-full flex-col justify-between gap-4 p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring">
+            <div>
+              <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-royal/60 bg-secondary text-royal">
+                <ClipboardList size={15} strokeWidth={1.5} aria-hidden />
+              </span>
+              <h3 className="mt-3 truncate text-base font-semibold tracking-tight">Health Summary</h3>
+              <p className="mt-2 text-[11px] text-muted-foreground">Across your seven panels</p>
+              <dl className="mt-4 grid gap-2.5">
+                {[
+                  ["Panels recorded", `${recorded} of ${panels.length}`],
+                  ["Values recorded", measured],
+                  ["Within range", inRange],
+                  ["Outside range", measured - inRange],
+                ].map(([label, value]) => (
+                  <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
+                    <dt className="truncate text-sm text-muted-foreground">{label}</dt>
+                    <dd className="num whitespace-nowrap text-base font-semibold leading-none">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className="grid gap-2.5 border-t pt-3 text-xs text-muted-foreground">
+              <TickedBar label="Health Summary: values in range" value={measured ? (inRange / measured) * 100 : 0} tone="primary" className="h-3" />
+              <span className="truncate">Discuss your values with KayaSaiyam AI</span>
+            </div>
+          </Link>
+        </li>
       </ul>
       <RefinedModal
         open={detail !== undefined}

@@ -8,6 +8,11 @@ export interface ChatTurn {
 export const HISTORY_LIMIT = 12;
 export const TURN_MAX = 4000;
 
+/** An editable question carried from Overview; blank or non-text input is not a draft. */
+export function questionDraft(raw: unknown): string {
+  return typeof raw === "string" ? raw.trim().slice(0, 500) : "";
+}
+
 /** The most recent messages of a conversation, oldest first, ready to send with the next question. */
 export function recentTurns(turns: ChatTurn[], limit = HISTORY_LIMIT): ChatTurn[] {
   return turns

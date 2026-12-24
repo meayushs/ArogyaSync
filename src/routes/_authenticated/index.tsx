@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, Languages, Pill } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { ArrowRight, Brain, Languages, Pill } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageSkeleton } from "@/components/app/AppShell";
 import { ExportPdfButton } from "@/components/app/ExportPdfButton";
@@ -12,6 +12,7 @@ import { ZoneBadge } from "@/components/app/ZoneBadge";
 import { btnInk, btnQuiet, ic } from "@/components/app/styles";
 import { LiquidHeart } from "@/components/craft/LiquidHeart";
 import { fmtStamp } from "@/lib/health/format";
+import { questionDraft } from "@/lib/health/kaya";
 import { panelSummaries } from "@/lib/health/snapshot";
 import { useGlucose, useHealth } from "@/lib/health/store";
 import type { MetricGroup, Zone } from "@/lib/health/types";
@@ -62,6 +63,7 @@ function Overview() {
   const { sync } = useWatch();
   const glu = useGlucose();
   const returned = search.health;
+  const [question, setQuestion] = useState("");
 
   // Back from Google: say what happened once, read the watch straight away, and tidy the address.
   const handled = useRef(false);
@@ -154,12 +156,6 @@ function Overview() {
           <span className="font-medium tracking-wide">
             ArogyaSync<span className="max-[399px]:hidden"> · your health record</span>
           </span>
-          <Link
-            to="/log"
-            className="shrink-0 whitespace-nowrap rounded-full bg-primary px-5 py-2.5 font-medium max-md:py-3.5 text-primary-foreground shadow-card transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Scan or log <ArrowUpRight className="ml-1 inline" size={13} strokeWidth={1.5} />
-          </Link>
         </div>
 
         <div className="relative pb-4 pt-10 sm:pb-6 sm:pt-14">
@@ -188,42 +184,54 @@ function Overview() {
               : "Your balance appears here once a value is recorded"}
           </p>
 
-          <dl className="mt-8 grid grid-cols-2 gap-3 sm:mt-7 sm:grid-cols-[150px_150px_minmax(0,1fr)] lg:items-start lg:gap-4">
-            <div className="rounded-2xl border bg-card p-4 shadow-pop lg:-rotate-2">
+          <dl className="mt-8 grid grid-cols-1 gap-3 sm:mt-7 sm:grid-cols-3 sm:gap-4">
+            <div className="rounded-2xl border bg-card p-4 shadow-pop">
               <dt className="text-xs text-muted-foreground">Values recorded</dt>
               <dd className="num mt-2 text-3xl leading-none">{measured}</dd>
               <dd className="mt-2 text-xs text-muted-foreground">
                 across {recorded} of {panels.length} panels
               </dd>
             </div>
-            <div className="rounded-2xl bg-ink p-4 text-ink-foreground shadow-pop sm:translate-y-3 lg:rotate-2">
-              <dt className="text-xs opacity-70">Outside range</dt>
-              <dd className="num mt-2 text-3xl leading-none">{measured - inRange}</dd>
-              <dd className="mt-2 text-xs opacity-70">
+            <div className="rounded-2xl border bg-card p-4 shadow-pop">
+              <dt className="text-xs text-muted-foreground">Outside range</dt>
+              <dd className={`num mt-2 text-3xl leading-none${measured > inRange ? " text-zone-borderline" : ""}`}>{measured - inRange}</dd>
+              <dd className="mt-2 text-xs text-muted-foreground">
                 {attention.length
                   ? `in ${attention.length} ${attention.length === 1 ? "panel" : "panels"}`
                   : "nothing to review"}
               </dd>
             </div>
-            <div className="col-span-2 flex items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-4 shadow-pop sm:col-span-1 sm:ml-auto sm:max-w-72 sm:flex-col sm:items-start sm:px-5 lg:-translate-y-2">
+            <div className="rounded-2xl border bg-card p-4 shadow-pop">
               <dt className="text-xs text-muted-foreground">Last record</dt>
-              <dd className="num text-sm">{latest ? fmtStamp(latest) : "None yet"}</dd>
+              <dd className="num mt-2 text-3xl leading-none">{latest ? fmtStamp(latest) : "None yet"}</dd>
             </div>
           </dl>
         </div>
 
         <div className="relative mx-auto mt-3 flex max-w-lg flex-wrap items-center justify-center gap-3 sm:mt-6">
-          <Link
-            to="/kaya"
-            className="group flex w-full min-w-0 items-center gap-3 rounded-full border bg-card py-2 pl-5 pr-2 shadow-pop outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          <form
+            aria-label="Ask KayaSaiyam AI about these values"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const prompt = questionDraft(question);
+              if (prompt) void navigate({ to: "/kaya", search: { prompt } });
+            }}
+            className="flex w-full min-w-0 items-center gap-2 rounded-2xl border border-input bg-secondary/60 p-2 pl-3 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring"
           >
-            <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-              Ask KayaSaiyam AI about these values
-            </span>
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-colors group-hover:bg-primary-hover">
-              <ArrowUpRight {...ic} />
-            </span>
-          </Link>
+            <Brain {...ic} aria-hidden className="shrink-0 text-muted-foreground" />
+            <input
+              type="text"
+              aria-label="Ask KayaSaiyam AI about these values"
+              placeholder="Ask KayaSaiyam AI about these values..."
+              value={question}
+              maxLength={500}
+              onChange={(e) => setQuestion(e.target.value)}
+              className="h-11 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground/70 md:text-sm"
+            />
+            <button type="submit" aria-label="Send question to KayaSaiyam AI" disabled={!questionDraft(question)} className="grid size-11 shrink-0 place-items-center rounded-xl text-primary outline-hidden transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
+              <ArrowRight {...ic} />
+            </button>
+          </form>
           {measured > 0 && (
             <div className="w-full sm:w-68">
               <ExportPdfButton />
@@ -253,7 +261,7 @@ function Overview() {
         <SectionHeader
           id="panel-cards-title"
           title="Your checkup, panel by panel"
-          subtitle="Seven panels with their latest values"
+          subtitle="Seven panels with their latest values and a health summary"
           className="mb-5"
           actions={
             <Link to="/log" className={btnQuiet}>
