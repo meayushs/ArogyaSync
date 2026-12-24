@@ -33,6 +33,8 @@ export const Route = createFileRoute("/_authenticated/trends")({
     ],
   }),
   component: TrendsPage,
+  // Shown in place of the page only while its code is still arriving.
+  pendingComponent: PageSkeleton,
 });
 
 type WatchSeries = "heartRate" | "spo2" | "steps" | "sleep";

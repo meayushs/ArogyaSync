@@ -49,7 +49,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           </dl>
         </div>
         <div className="w-full rounded-[28px] border bg-card p-6 shadow-card sm:p-8">
-          <ContentReveal key={pathname}>{children}</ContentReveal>
+          <ContentReveal page key={pathname}>{children}</ContentReveal>
         </div>
       </main>
       <footer className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">

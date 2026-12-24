@@ -38,3 +38,6 @@
 
 - [x] Smartwatch card (Google Health): connect, sync, sample watch data, Overview status, watch chart on Trends
 - [ ] Owner to add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI, then connect a real Google account once (the live Google sync has not been run against Google)
+
+- [x] Instant switching between the four main pages: sign-in confirmed once instead of on every switch, pages fetched ahead, tab pill in step with the page, short fade that never goes blank
+- [ ] Owner to try the switching once on the demo site with a real account and on a real phone (timed here with a stand-in session only)

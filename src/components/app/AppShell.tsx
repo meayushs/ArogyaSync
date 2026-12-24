@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import {
   LayoutGrid,
@@ -10,13 +10,13 @@ import {
   Settings,
   UserRound,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { ContentReveal } from "@/components/craft/ContentReveal";
 import { HoverPopover } from "@/components/craft/HoverPopover";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
 import { useHealth } from "@/lib/health/store";
-import { spring } from "@/lib/motion";
+import { springNav } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
 import { BrandLogo } from "./BrandLogo";
@@ -34,7 +34,10 @@ const menuItem =
   "flex items-center gap-2.5 rounded-full px-3 py-2 text-sm outline-hidden max-md:py-3 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground";
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
+  // The page that is on screen now, not the address being opened: the tab pill and the page fade
+  // follow it, so neither runs ahead of the page.
+  const shown = useRouterState({ select: (s) => s.matches[s.matches.length - 1]?.routeId ?? "" });
+  const router = useRouter();
   const { profile } = useHealth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -45,9 +48,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     void navigate({ to: "/auth", replace: true });
   };
-  const current = TABS.find((t) =>
-    t.to === "/" ? pathname === "/" : pathname.startsWith(t.to),
-  )?.to;
+  const current = TABS.find((t) => shown === (t.to === "/" ? "/_authenticated/" : `/_authenticated${t.to}`))?.to;
+
+  // Phones have no hover, so the four main pages are fetched once the app is idle.
+  useEffect(() => {
+    const warm = () => {
+      for (const tab of TABS) void router.preloadRoute({ to: tab.to }).catch(() => undefined);
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(warm, 200);
+    return () => clearTimeout(timer);
+  }, [router]);
 
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
@@ -80,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {active && (
                       <motion.span
                         layoutId="tab-pill-desktop"
-                        transition={spring}
+                        transition={springNav}
                         className="absolute inset-0 rounded-full bg-ink dark:bg-primary"
                       />
                     )}
@@ -147,7 +161,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <ContentReveal key={pathname}>{children}</ContentReveal>
+        <ContentReveal page key={shown}>{children}</ContentReveal>
       </main>
 
       {/* Phones switch sections from a dock within reach of the thumb. layoutRoot keeps the sliding pill inside the dock while the page scrolls back to the top. */}
@@ -173,7 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {active && (
                   <motion.span
                     layoutId="tab-pill-mobile"
-                    transition={spring}
+                    transition={springNav}
                     className="absolute inset-0 rounded-full bg-ink dark:bg-primary"
                   />
                 )}

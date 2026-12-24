@@ -51,6 +51,8 @@ export const Route = createFileRoute("/_authenticated/")({
     ],
   }),
   component: Overview,
+  // Shown in place of the page only while its code is still arriving.
+  pendingComponent: PageSkeleton,
 });
 
 function Overview() {

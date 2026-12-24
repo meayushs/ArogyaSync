@@ -238,7 +238,7 @@
   }
 
   body {
-    scrollbar-gutter: stable;
+    overflow-x: clip;
     min-height: 100vh;
     background-color: var(--color-background);
     background-image: linear-gradient(to bottom, var(--canvas-top), var(--canvas-bottom));
@@ -247,6 +247,21 @@
     font-family: var(--font-sans);
     font-feature-settings: "ss01", "cv11";
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Taps act at once: no double-tap zoom wait on anything that can be pressed. */
+  a,
+  button,
+  label,
+  summary,
+  input,
+  select,
+  textarea,
+  [role="button"],
+  [role="switch"],
+  [role="tab"],
+  [role="menuitem"] {
+    touch-action: manipulation;
   }
 
   ::selection {

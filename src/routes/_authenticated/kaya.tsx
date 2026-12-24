@@ -17,6 +17,8 @@ export const Route = createFileRoute("/_authenticated/kaya")({
     ],
   }),
   component: KayaPage,
+  // Shown in place of the page only while its code is still arriving.
+  pendingComponent: PageSkeleton,
 });
 
 function KayaPage() {

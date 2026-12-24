@@ -35,6 +35,8 @@ export const Route = createFileRoute("/_authenticated/log")({
     ],
   }),
   component: LogPage,
+  // Shown in place of the page only while its code is still arriving.
+  pendingComponent: PageSkeleton,
 });
 
 type LogSearch = { mode?: Mode; q?: string; type?: HistoryFilter };

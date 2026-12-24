@@ -16,6 +16,7 @@ import { getProfile } from "../lib/records.functions";
 import appCss from "../styles.css?url";
 import { Toaster } from "../components/ui/sonner";
 import { supabase } from "../integrations/supabase/client";
+import { forgetSignedInUser } from "../lib/session-user";
 import { THEME_BOOT_SCRIPT } from "../lib/theme";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -157,6 +158,8 @@ function RootComponent() {
         pending.forEach(clearTimeout);
         pending.clear();
       }
+      // The page guard remembers the confirmed user; a new identity must be confirmed again.
+      forgetSignedInUser();
       void router.invalidate();
       if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
     });
