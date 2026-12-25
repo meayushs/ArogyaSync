@@ -1,9 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { MailCheck } from "lucide-react";
+import { LoaderCircle, MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuthField, AuthLayout } from "@/components/app/AuthLayout";
 import { btnPrimary } from "@/components/app/styles";
-import { SquashToggle } from "@/components/craft/SquashToggle";
 import { TactileRadio } from "@/components/craft/TactileRadio";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -156,9 +155,9 @@ function AuthPage() {
 
   if (sent) {
     return (
-      <AuthLayout>
+      <AuthLayout mode={mode} onSwitch={() => switchMode(mode === "signup" ? "signin" : "signup")}>
         <MailCheck size={24} strokeWidth={1.5} className="text-royal" />
-        <h1 className="mt-4 heading text-4xl leading-tight">Check your email</h1>
+        <h2 className="mt-4 heading text-2xl leading-tight">Check your email</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
           If an account exists, a password reset link is on its way to{" "}
           <span className="num text-foreground">{email.trim()}</span>. Open it to choose a new
@@ -176,11 +175,11 @@ function AuthPage() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout mode={mode} onSwitch={() => switchMode(mode === "signup" ? "signin" : "signup")}>
         {verifying ? (
           <ContentReveal key="verify">
             <MailCheck size={24} strokeWidth={1.5} className="text-royal" />
-            <h1 className="mt-4 heading text-4xl leading-tight">Check your inbox</h1>
+            <h2 className="mt-4 heading text-2xl leading-tight">Check your inbox</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
               We sent a verification link to <span className="font-medium text-foreground">{email.trim()}</span>.
               Open the link to confirm your email and sign in. Check spam if it has not arrived.
@@ -203,13 +202,13 @@ function AuthPage() {
           </ContentReveal>
         ) : (
           <ContentReveal key={mode}>
-            <h1 className="heading text-4xl leading-tight">
+            <h2 className="heading text-2xl leading-tight">
               {mode === "signin"
                 ? "Sign in to your record"
                 : mode === "signup"
                   ? "Create your account"
                   : "Reset your password"}
-            </h1>
+            </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {mode === "signin"
                 ? "Your readings and reports are private to your account."
@@ -217,19 +216,6 @@ function AuthPage() {
                   ? "It takes a minute. Age and sex are used to read each value against the right range."
                   : "Enter the email you signed up with and we will send a reset link."}
             </p>
-
-            {mode !== "forgot" && (
-              <SquashToggle
-                className="mt-6 grid w-full grid-cols-2"
-                label="Account action"
-                value={mode}
-                onChange={switchMode}
-                options={[
-                  { value: "signin", label: "Log in" },
-                  { value: "signup", label: "Sign up" },
-                ]}
-              />
-            )}
 
             <form onSubmit={(e) => void submit(e)} noValidate className="mt-6 grid gap-4">
               {mode === "signup" && (
@@ -286,6 +272,7 @@ function AuthPage() {
                   id="auth-password"
                   label="Password"
                   type="password"
+                  revealPassword
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   maxLength={72}
@@ -300,6 +287,7 @@ function AuthPage() {
               </p>
 
               <button type="submit" disabled={busy} className={`${btnPrimary} h-12 w-full`}>
+                {busy && <LoaderCircle aria-hidden="true" size={16} className="animate-spin motion-reduce:animate-none" />}
                 {busy
                   ? "One moment"
                   : mode === "signin"

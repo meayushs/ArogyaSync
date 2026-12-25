@@ -1,5 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ArrowUpRight, Eye, EyeOff } from "lucide-react";
 import { ContentReveal } from "@/components/craft/ContentReveal";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { BrandLogo } from "./BrandLogo";
@@ -11,8 +12,35 @@ const FACTS: [string, string][] = [
 ];
 
 /** Shell for the sign-in and password pages: masthead, an editorial column and the form. */
-export function AuthLayout({ children }: { children: ReactNode }) {
+export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; mode?: "signin" | "signup" | "forgot"; onSwitch?: () => void }) {
   const { pathname } = useLocation();
+  if (mode) {
+    const signup = mode === "signup";
+    return (
+      <div className="auth-canvas flex min-h-screen flex-col items-center justify-center p-3 sm:p-6 lg:p-10">
+        <div className="mb-3 flex w-full max-w-5xl justify-end"><ThemeToggle /></div>
+        <main className="auth-stage relative isolate grid w-full max-w-5xl gap-7 overflow-hidden rounded-2xl p-5 sm:rounded-[28px] sm:p-8 lg:min-h-[620px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12 lg:p-10">
+          <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10" />
+          <section className="auth-intro flex min-w-0 flex-col items-start">
+            <Link to="/" className="inline-flex min-h-11 items-center rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-auth-ice"><BrandLogo /></Link>
+            <div className="mt-6 lg:mt-14">
+              <p className="text-sm text-auth-ice">{signup ? "Get started" : mode === "forgot" ? "Let’s get you back in" : "Welcome back"}</p>
+              <h1 className="mt-3 max-w-sm text-3xl font-bold leading-[1.08] tracking-tight text-auth-white sm:text-4xl lg:text-[44px]">
+                {signup ? "Start tracking with clarity." : mode === "forgot" ? "Back to your health record." : "Your health, all in one place."}
+              </h1>
+              <p className="mt-4 max-w-sm text-sm leading-relaxed text-auth-soft sm:text-base">Sync smartwatch vitals, scan lab reports, and explore personalized insights with KayaSaiyam AI.</p>
+            </div>
+            <div className="mt-auto hidden pt-14 lg:block"><AccountSwitch signup={signup} onSwitch={onSwitch} /></div>
+          </section>
+          <section aria-label="Account form" className="auth-form min-w-0 self-center rounded-2xl border p-5 sm:p-7 lg:p-8">
+            <ContentReveal page key={pathname}>{children}</ContentReveal>
+          </section>
+          <div className="lg:hidden"><AccountSwitch signup={signup} onSwitch={onSwitch} /></div>
+        </main>
+        <p className="mt-5 w-full max-w-5xl text-xs leading-relaxed text-muted-foreground">Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports conversations with your doctor and does not diagnose.</p>
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
       <header>
@@ -62,31 +90,49 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   );
 }
 
+function AccountSwitch({ signup, onSwitch }: { signup: boolean; onSwitch?: (() => void) | undefined }) {
+  return <div className="text-sm text-auth-soft">
+    <p>{signup ? "Already have an account?" : "New to ArogyaSync?"}</p>
+    <button type="button" onClick={onSwitch} className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold text-auth-white underline underline-offset-4 outline-hidden hover:text-auth-ice focus-visible:ring-2 focus-visible:ring-auth-ice">
+      {signup ? "Sign in" : "Create an account"}<ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.5} />
+    </button>
+  </div>;
+}
+
 export function AuthField({
   id,
   label,
   error,
   hint,
   className,
+  revealPassword = false,
   ...input
 }: {
   id: string;
   label: string;
   error?: string | undefined;
   hint?: string;
+  revealPassword?: boolean;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const [visible, setVisible] = useState(false);
   return (
     <div className="grid gap-1.5">
       <label htmlFor={id} className="text-xs text-muted-foreground">
         {label}
       </label>
+      <div className="relative">
       <input
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={`h-12 w-full min-w-0 rounded-2xl border bg-card px-3.5 text-base outline-hidden md:text-[15px] transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-ring/20 ${error ? "border-zone-danger" : "border-input"} ${className ?? ""}`}
+        className={`h-12 w-full min-w-0 rounded-2xl border bg-card px-3.5 text-base outline-hidden md:text-[15px] transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-ring/20 ${error ? "border-zone-danger" : "border-input"} ${revealPassword ? "pr-12" : ""} ${className ?? ""}`}
         {...input}
+        type={revealPassword && visible ? "text" : input.type}
       />
+      {revealPassword && <button type="button" aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} onClick={() => setVisible(!visible)} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-xl text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+        {visible ? <EyeOff aria-hidden="true" size={18} strokeWidth={1.5} /> : <Eye aria-hidden="true" size={18} strokeWidth={1.5} />}
+      </button>}
+      </div>
       {error ? (
         <p id={`${id}-error`} className="text-xs text-zone-danger">
           {error}
