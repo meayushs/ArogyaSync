@@ -17,6 +17,7 @@ export function ProgressButton({
   onRun,
   onError,
   disabled,
+  fullWidth,
   className,
 }: {
   label: string;
@@ -28,6 +29,8 @@ export function ProgressButton({
   onRun: (setProgress: (pct: number) => void) => Promise<void>;
   onError?: (error: unknown) => void;
   disabled?: boolean;
+  /** Stretch the pill to match the container width (e.g. aligning with the upload dropzone above). */
+  fullWidth?: boolean;
   className?: string;
 }) {
   const reduced = useReducedMotion();
@@ -59,11 +62,12 @@ export function ProgressButton({
     <div
       className={cn(
         "flex min-h-11 flex-col justify-center",
-        running ? "w-full gap-1.5" : "items-start",
+        running || fullWidth ? "w-full" : "items-start",
+        running && "gap-1.5",
         className,
       )}
     >
-      <div className={cn("flex items-center gap-3", running ? "w-full" : "w-auto")}>
+      <div className={cn("flex items-center gap-3", running || fullWidth ? "w-full" : "w-auto")}>
         <motion.button
           type="button"
           onClick={run}
@@ -74,11 +78,14 @@ export function ProgressButton({
           animate={{ height: running ? 10 : 44, borderRadius: 999 }}
           transition={reduced ? { duration: 0 } : spring}
           className={cn(
-            "press-feedback relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+            "press-feedback relative inline-flex items-center justify-center overflow-hidden rounded-full text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
             phase === "idle" &&
-              "w-fit bg-primary px-5 text-primary-foreground hover:bg-primary-hover",
+              (fullWidth ? "w-full" : "w-fit shrink-0") +
+                " bg-primary px-5 text-primary-foreground hover:bg-primary-hover",
             phase === "running" && "w-full shrink border border-input bg-secondary p-0",
-            phase === "done" && "w-fit bg-zone-normal-tint px-5 text-zone-normal",
+            phase === "done" &&
+              (fullWidth ? "w-full" : "w-fit shrink-0") +
+                " bg-zone-normal-tint px-5 text-zone-normal",
             disabled && phase === "idle" && "cursor-not-allowed opacity-45",
           )}
         >

@@ -305,8 +305,8 @@ function FacetPane({
                 mobile ? "min-h-12 py-2.5" : "py-2.5",
                 focusRing,
                 active
-                  ? "border-primary/40 bg-primary/8 text-foreground dark:bg-primary/12"
-                  : "border-transparent bg-secondary/40 text-foreground/85 hover:bg-secondary/70",
+                  ? "border-primary/45 bg-accent text-accent-foreground"
+                  : "border-transparent bg-secondary/45 text-foreground/85 hover:bg-secondary/75",
               )}
             >
               <span
@@ -342,8 +342,8 @@ function FacetPane({
               mobile ? "min-h-12 py-2.5" : "py-2.5",
               focusRing,
               active
-                ? "border-primary/40 bg-primary/8 text-foreground dark:bg-primary/12"
-                : "border-transparent bg-secondary/40 text-foreground/85 hover:bg-secondary/70",
+                ? "border-primary/45 bg-accent text-accent-foreground"
+                : "border-transparent bg-secondary/45 text-foreground/85 hover:bg-secondary/75",
             )}
           >
             <span className="min-w-0 flex-1">
@@ -605,7 +605,7 @@ export function TrendFilterBar({
                 {/* Left rail: facet navigation */}
                 <nav
                   aria-label="Filter dimensions"
-                  className="flex w-[11.75rem] shrink-0 flex-col gap-1 border-r bg-slate-50/80 p-2 dark:bg-slate-900/60"
+                  className="flex w-[11.75rem] shrink-0 flex-col gap-1 border-r bg-secondary/65 p-2 dark:bg-secondary/50"
                 >
                   {FACETS.map(({ key, label, icon: Icon }) => {
                     const isActive = activeFacet === key;
@@ -682,7 +682,7 @@ export function TrendFilterBar({
         <SheetContent
           side="bottom"
           aria-label="Filters"
-          className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-t-3xl border-t bg-popover p-0"
+          className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-t-3xl border-t bg-popover p-0 [&>button]:max-md:right-2 [&>button]:max-md:top-2 [&>button]:max-md:grid [&>button]:max-md:size-11 [&>button]:max-md:place-items-center"
         >
           <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border" aria-hidden />
           <SheetHeader className="shrink-0 px-4 pb-3 pt-2 text-left">
@@ -693,7 +693,7 @@ export function TrendFilterBar({
           </SheetHeader>
 
           {/* Horizontal facet pills on mobile */}
-          <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto border-y bg-slate-50/80 px-4 py-2.5 dark:bg-slate-900/60">
+          <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto border-y bg-secondary/65 px-4 py-2.5 dark:bg-secondary/50">
             {FACETS.map(({ key, label, icon: Icon }) => {
               const isActive = activeFacet === key;
               const hasValue = facetHasActive(key, draft);

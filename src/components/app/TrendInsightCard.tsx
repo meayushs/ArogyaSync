@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowDown, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Bone } from "@/components/craft/Handoff";
+import { VelocityTilt } from "@/components/craft/VelocityTilt";
 import { thrownFailure } from "@/lib/health/kaya";
 import { useHealth } from "@/lib/health/store";
 import type { TrendInsightPayload } from "@/lib/health/trends";
@@ -78,11 +79,12 @@ export function TrendInsightCard({
   const waiting = payload !== null && (debouncedPayload === null || payloadKey !== `${debouncedPayload.metricKeys.join(",") || "overall"}|${debouncedPayload.rangeLabel}|${debouncedPayload.latestTimestamp}` || query.isFetching);
 
   return (
-    <article
-      aria-label="KayaSaiyam AI Insight"
-      data-trend-insight-card
-      className="surface min-w-0 p-5 sm:p-6"
-    >
+    <VelocityTilt>
+      <article
+        aria-label="KayaSaiyam AI Insight"
+        data-trend-insight-card
+        className="surface min-w-0 p-5 sm:p-6"
+      >
       {/* Header row mirroring the KayaSaiyam AI meal-swap card design */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <span className="eyebrow min-w-0 truncate">
@@ -169,7 +171,7 @@ export function TrendInsightCard({
                 {result.insight.trendSummary}
               </p>
             </div>
-            <div className="min-w-0 md:border-l md:pl-8">
+            <div className="min-w-0 md:border-l md:border-border md:pl-8">
               <p className="eyebrow mb-1.5 text-[10.5px]">How to improve or balance</p>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {result.insight.actionPlan}
@@ -178,6 +180,7 @@ export function TrendInsightCard({
           </div>
         </>
       )}
-    </article>
+      </article>
+    </VelocityTilt>
   );
 }
