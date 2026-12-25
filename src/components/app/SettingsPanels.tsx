@@ -10,6 +10,7 @@ import { TactileRadio } from "@/components/craft/TactileRadio";
 import { supabase } from "@/integrations/supabase/client";
 import { authMessage, passwordError } from "@/lib/auth-rules";
 import { useHealth } from "@/lib/health/store";
+import { getCareExport } from "@/lib/care.functions";
 import { clearAiHistory, deleteAccount, exportMyData, getCheckups, getConsultations } from "@/lib/records.functions";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -184,6 +185,7 @@ function DataCard() {
   const exportAll = useServerFn(exportMyData);
   const exportRecords = useServerFn(getCheckups);
   const exportTalks = useServerFn(getConsultations);
+  const exportCare = useServerFn(getCareExport);
   const clear = useServerFn(clearAiHistory);
   const [exporting, setExporting] = useState(false);
 
@@ -209,7 +211,13 @@ function DataCard() {
         for (const talk of page.conversations) chunks.push((count++ ? "," : "") + JSON.stringify({ prompt: talk.prompt, response: (() => { try { return JSON.parse(talk.response) as unknown; } catch { return talk.response; } })(), createdAt: talk.at }));
         cursor = page.nextCursor;
       } while (cursor);
-      chunks.push("]}");
+      chunks.push("]");
+      for (const collection of ["medications", "medication_logs"] as const) {
+        chunks.push(`,"${collection}":[`); let careCursor: string | null = null; let careCount = 0;
+        do { const page = await exportCare({data:{collection,...(careCursor?{cursor:careCursor}:{})}}); if(!page.ok)throw new Error(page.reason); for(const item of page.items)chunks.push((careCount++?",":"")+JSON.stringify(item)); careCursor=page.nextCursor; } while(careCursor);
+        chunks.push("]");
+      }
+      chunks.push("}");
       const { downloadBlob } = await import("@/lib/health/pdf");
       downloadBlob(
         new Blob(chunks, { type: "application/json" }),

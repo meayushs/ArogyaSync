@@ -15,6 +15,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedKayaRouteImport } from './routes/_authenticated/kaya'
 import { Route as AuthenticatedLogRouteImport } from './routes/_authenticated/log'
+import { Route as AuthenticatedPillsRouteImport } from './routes/_authenticated/pills'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTrendsRouteImport } from './routes/_authenticated/trends'
@@ -52,6 +53,11 @@ const AuthenticatedKayaRoute = AuthenticatedKayaRouteImport.update({
 const AuthenticatedLogRoute = AuthenticatedLogRouteImport.update({
   id: '/log',
   path: '/log',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPillsRoute = AuthenticatedPillsRouteImport.update({
+  id: '/pills',
+  path: '/pills',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/kaya': typeof AuthenticatedKayaRoute
   '/log': typeof AuthenticatedLogRoute
+  '/pills': typeof AuthenticatedPillsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/trends': typeof AuthenticatedTrendsRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/kaya': typeof AuthenticatedKayaRoute
   '/log': typeof AuthenticatedLogRoute
+  '/pills': typeof AuthenticatedPillsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/trends': typeof AuthenticatedTrendsRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/kaya': typeof AuthenticatedKayaRoute
   '/_authenticated/log': typeof AuthenticatedLogRoute
+  '/_authenticated/pills': typeof AuthenticatedPillsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/trends': typeof AuthenticatedTrendsRoute
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/kaya'
     | '/log'
+    | '/pills'
     | '/profile'
     | '/settings'
     | '/trends'
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/kaya'
     | '/log'
+    | '/pills'
     | '/profile'
     | '/settings'
     | '/trends'
@@ -192,6 +203,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/kaya'
     | '/_authenticated/log'
+    | '/_authenticated/pills'
     | '/_authenticated/profile'
     | '/_authenticated/settings'
     | '/_authenticated/trends'
@@ -258,6 +270,13 @@ declare module '@tanstack/react-router' {
       path: '/log'
       fullPath: '/log'
       preLoaderRoute: typeof AuthenticatedLogRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pills': {
+      id: '/_authenticated/pills'
+      path: '/pills'
+      fullPath: '/pills'
+      preLoaderRoute: typeof AuthenticatedPillsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/profile': {
@@ -329,6 +348,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedKayaRoute: typeof AuthenticatedKayaRoute
   AuthenticatedLogRoute: typeof AuthenticatedLogRoute
+  AuthenticatedPillsRoute: typeof AuthenticatedPillsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTrendsRoute: typeof AuthenticatedTrendsRoute
@@ -338,6 +358,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedKayaRoute: AuthenticatedKayaRoute,
   AuthenticatedLogRoute: AuthenticatedLogRoute,
+  AuthenticatedPillsRoute: AuthenticatedPillsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTrendsRoute: AuthenticatedTrendsRoute,

@@ -1,6 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
-import { CornerDownLeft, FileText, ImageIcon, Paperclip, RotateCcw, ShieldAlert, X } from "lucide-react";
+import { Mic, CornerDownLeft, FileText, ImageIcon, Paperclip, RotateCcw, ShieldAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Bone, Handoff } from "@/components/craft/Handoff";
 import { fmtStamp } from "@/lib/health/format";
@@ -10,6 +10,8 @@ import { askKaya } from "@/lib/kaya.functions";
 import { spring } from "@/lib/motion";
 import { FailureLines } from "./FailureLines";
 import { btnPrimary, btnQuiet, ic } from "./styles";
+import { SpeechInput } from "./SpeechInput";
+import { RefinedModal } from "@/components/craft/RefinedModal";
 import { SectionHeader } from "./SectionHeader";
 
 interface NoteEntry {
@@ -53,6 +55,8 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
   const ask = useServerFn(askKaya);
   const [text, setText] = useState(initialPrompt);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceDraft, setVoiceDraft] = useState("");
   const lastPrompt = useRef(initialPrompt);
   useEffect(() => {
     if (lastPrompt.current === initialPrompt) return;
@@ -223,6 +227,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
             }}
           />
         </label>
+        <button type="button" aria-label="Ask by voice" disabled={busy} onClick={()=>{setVoiceDraft(text);setVoiceOpen(true);}} className="tap relative grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary max-md:size-11"><Mic {...ic}/></button>
         <textarea
           id={id}
           rows={2}
@@ -248,6 +253,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
 
   return (
     <section aria-labelledby="notebook-title" className="surface overflow-clip md:overflow-hidden">
+      <RefinedModal open={voiceOpen} onOpenChange={setVoiceOpen} icon={<Mic {...ic}/>} title="Ask by voice" description="Speak in Hindi, Hinglish or English, then edit your question. It is not sent automatically." action="Use this question" onAction={()=>{setText(voiceDraft.slice(0,500));setVoiceOpen(false);}} wide><div className="p-5"><SpeechInput text={voiceDraft} onText={setVoiceDraft} samples={false}/></div></RefinedModal>
       <header className="border-b px-5 py-5 sm:px-6">
         <SectionHeader
           id="notebook-title"

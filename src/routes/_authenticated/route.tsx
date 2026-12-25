@@ -1,6 +1,8 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+import { CareDueNotice } from "@/components/app/CareDueNotice";
 import { AppShell } from "@/components/app/AppShell";
 import { HealthProvider } from "@/lib/health/store";
+import { CareProvider } from "@/lib/health/care-store";
 import { signedInUser } from "@/lib/session-user";
 
 // Every page under this layout needs a signed-in user. The session lives in the browser,
@@ -20,9 +22,10 @@ function SignedInLayout() {
   const { user } = Route.useRouteContext();
   return (
     <HealthProvider key={user.id} userId={user.id} email={user.email} fallbackName={user.name}>
-      <AppShell>
+      <CareProvider><AppShell>
+        <CareDueNotice />
         <Outlet />
-      </AppShell>
+      </AppShell></CareProvider>
     </HealthProvider>
   );
 }

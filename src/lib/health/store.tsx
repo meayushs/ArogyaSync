@@ -37,7 +37,7 @@ interface HealthStore {
   removePhoto: () => Promise<boolean>;
   /** Applies a preference at once and undoes it if it cannot be saved. */
   saveSettings: (next: Settings) => void;
-  addEntry: (entry: Entry) => void;
+  addEntry: (entry: Entry) => Promise<boolean>;
   removeEntry: (id: string) => void;
   /** Corrects values of a saved record; the change is undone if it cannot be saved. */
   editEntry: (entry: Entry, edits: ValueEdit[]) => void;
@@ -198,14 +198,15 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   const addEntry = useCallback(
     (entry: Entry) => {
       setEntries((list) => sortDesc([entry, ...list]));
-      void save({ data: { checkups: [checkupFromEntry(entry)] }, headers: { "Idempotency-Key": entry.id } })
+      return save({ data: { checkups: [checkupFromEntry(entry)] }, headers: { "Idempotency-Key": entry.id } })
         .then((res) => (res.ok ? null : res.reason))
         .catch((error: unknown) => (error instanceof Error ? error.message : "unknown"))
         .then((problem) => {
-          if (!problem) return;
+          if (!problem) return true;
           console.error("Saving a record failed:", problem);
           setEntries((list) => list.filter((e) => e.id !== entry.id));
           toast.error("That record could not be saved. Check your connection and try again.");
+          return false;
         });
     },
     [setEntries, save],

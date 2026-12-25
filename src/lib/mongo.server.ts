@@ -36,6 +36,8 @@ export async function withDb<T>(run: (db: Db) => Promise<T>): Promise<T> {
     const db = client.db(process.env["MONGODB_DB"] || "arogyasync");
     if (!indexed) {
       await Promise.all([
+        db.collection("medications").createIndex({ userId: 1, startDate: 1, _id: 1 }),
+        db.collection("medication_logs").createIndex({ userId: 1, date: 1, _id: 1 }),
         db.collection("users").createIndex({ userId: 1 }, { unique: true }),
         db.collection("checkups").createIndex({ userId: 1, recordedAt: -1 }),
         db.collection("checkups").createIndex({ userId: 1, recordedAt: -1, _id: -1 }),

@@ -1,3 +1,4 @@
+import type { Medication } from "./medications";
 import type { Entry, Profile } from "./types";
 import { isDoc, isVitals, sortDesc, withinDays } from "./snapshot";
 import { METRICS, ZONE_LABEL, glucoseZone, systolicZone } from "./zones";
@@ -17,7 +18,7 @@ const ZONE_RGB: Record<Zone, [number, number, number]> = {
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function buildDoctorPdf(entries: Entry[], profile: Profile, onProgress: (pct: number) => void): Promise<Blob> {
+export async function buildDoctorPdf(entries: Entry[], profile: Profile, onProgress: (pct: number) => void, care?: { medications: Medication[]; taken: number; total: number }): Promise<Blob> {
   onProgress(6);
   const { jsPDF } = await import("jspdf");
   onProgress(22);
@@ -179,6 +180,15 @@ export async function buildDoctorPdf(entries: Entry[], profile: Profile, onProgr
     y += 5;
   }
 
+  if (care) {
+    heading("Current medicines and adherence");
+    doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(...INK);
+    doc.text(`Last 7 days: ${care.taken} of ${care.total} scheduled doses taken. Patient-entered, not prescribing advice.`, M, y); y += 7;
+    for (const m of care.medications) {
+      const lines = doc.splitTextToSize(`${m.name}${m.sample ? " (sample)" : ""}: ${m.dosage}; ${m.times.join(", ")}; ${m.mealTiming}; ${m.durationDays} days. ${m.notes}`, W - 2*M) as string[];
+      for (const line of lines) { ensure(7); doc.text(line,M,y); y+=5; } y+=3;
+    }
+  }
   footer();
   onProgress(96);
   await pause(160);

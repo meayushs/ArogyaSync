@@ -77,5 +77,12 @@
 - [x] Optional Redis REST cache/circuit with direct/browser fallback, focused tests, operational README and deployment smoke check. Raw TCP Redis, pooled/global request state and manual compression intentionally excluded for this runtime.
 - [x] Verified 375/768/1280 in both themes with an isolated sample session: layouts, gender/email, strong-password validation, older pages, WebP preparation, chat failure feedback and complete paginated JSON downloads. Live readiness and anonymous internal-route denial pass; 117 tests pass. Real account, Redis, collector and Vercel deployment checks unavailable.
 - [x] Encrypted on-demand snapshot streams complete authenticated chunks in tests; CRON_SECRET saved, no external bucket. Atlas policy/restore drill remain the owner’s deployment check; live cluster snapshot download was not exercised.
-- [ ] Durable background worker: awaiting the processing/service choice; existing browser OCR/PDF and foreground watch sync preserved. Optional Redis/OTLP destinations remain unconfigured and are documented as inactive.
+- [x] Keep current processing, as confirmed: browser OCR/PDF and foreground watch sync. Optional Redis/OTLP remain inactive until configured.
 - [x] Keep provider limits, as confirmed; no custom request limiter or auth throttling.
+
+## Daily care tools
+- [x] Reviewed Hindi/Hinglish/English voice logging and editable AI voice drafts, with unsupported-browser text fallback.
+- [x] Private pill CRUD, moderated prescription review, optimistic dose actions/rollback, quiet open-app reminders and recurring calendar export.
+- [x] Overview live cards, medicine/adherence AI context, optional PDF and paginated JSON export, backup and complete account cleanup.
+- [x] 143 tests pass; isolated 375px/1280px checks pass in both themes, including listening simulation, text fallback, pill CRUD/adherence/rollback, calendar/JSON/PDF downloads and synthetic prescription PDF review. Build clean.
+- [ ] Owner to verify actual microphone recognition, live Groq prescription extraction and AI context, persistent signed-in saves, OS notifications and calendar import on real phones. User-managed Supabase cannot issue an agent session; no publication or real-device delivery verification performed.

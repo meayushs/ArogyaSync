@@ -16,6 +16,9 @@ import type { DocEntry, LabMetric, MetricKey, Sex, Zone } from "@/lib/health/typ
 import { GROUPS, GROUP_METRICS, METRICS, heartRateZone, systolicZone } from "@/lib/health/zones";
 import { checkScanUpload } from "@/lib/scan.functions";
 import { cn } from "@/lib/utils";
+import { useCare } from "@/lib/health/care-store";
+import type { Medication } from "@/lib/health/medications";
+import { MedicationEditor } from "./MedicationEditor";
 import { ZoneBadge, zoneText } from "./ZoneBadge";
 import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
 
@@ -65,6 +68,10 @@ class ScanRefused extends Error {}
 
 export function LabScanner() {
   const { addEntry, profile } = useHealth();
+  const { mutation: careMutation } = useCare();
+  const [medications, setMedications] = useState<Partial<Medication>[]>([]);
+  const [scheduleMessage, setScheduleMessage] = useState("");
+  const [medEdit, setMedEdit] = useState<number | null>(null);
   const check = useServerFn(checkScanUpload);
   // Why the last file was refused, shown under the drop area until another file is chosen.
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -94,6 +101,7 @@ export function LabScanner() {
 
   const start = (next: Source, name: string, review = false) => {
     setSource(next);
+    setMedications([]); setScheduleMessage(""); setMedEdit(null);
     setRefusal(null);
     setSaved(false);
     setPhase(review ? "review" : "empty");
@@ -115,6 +123,7 @@ export function LabScanner() {
 
   const clear = () => {
     setSource(null);
+    setMedications([]); setScheduleMessage(""); setMedEdit(null);
     setPhase("empty");
     setRows([]);
     setTitle("");
@@ -130,7 +139,7 @@ export function LabScanner() {
     for (const m of parsed.metrics) next.push(row(m.key, String(m.value)));
     setRows(next);
     setPhase("review");
-    if (!next.length) {
+    if (!next.length && kind === "lab") {
       toast("No values could be read from this report", { description: "Add them by hand with the menu below the table." });
     }
   };
@@ -172,6 +181,7 @@ export function LabScanner() {
         throw refuse(`The safety check could not run, so the file was not read. ${FAILURE_TEXT[verdict.reason]}${verdict.detail ? ` ${verdict.detail}` : ""}`, false);
       }
       setChecking(false);
+      setMedications(verdict.medications.map(m=>Object.fromEntries(Object.entries(m).filter(([,v])=>v!==undefined)))); setScheduleMessage(verdict.scheduleMessage);
       const { readReportText } = await import("@/lib/health/report-reader");
       apply(parseLabText(await readReportText(source.file, (pct) => setProgress(20 + pct * 0.8))));
     } catch (error) {
@@ -360,6 +370,14 @@ export function LabScanner() {
       </div>
 
       <div className="grid min-w-0 content-start gap-5">
+        {kind === "prescription" && (medications.length > 0 || scheduleMessage) && <section className="rounded-xl border p-4">
+          <h2 className="font-semibold">Add to Smart Pill Schedule</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Check each medicine against the prescription. Fill any missing dosage, duration and times. Nothing is added until you confirm.</p>
+          {scheduleMessage && <p role="status" className="mt-3 text-sm text-zone-borderline">{scheduleMessage}</p>}
+          <ul className="mt-3 grid gap-2">{medications.map((m,i)=><li key={i} className="rounded-xl border p-3"><p className="text-sm">{m.name ?? "Unreadable medicine"} · {m.dosage ?? "Check dosage"}</p><button type="button" className={`${btnQuiet} mt-2`} onClick={()=>setMedEdit(i)}>Review medicine {i+1}</button></li>)}</ul>
+          {medEdit !== null && medications[medEdit] && <div className="mt-4"><MedicationEditor key={medEdit} initial={medications[medEdit]} busy={careMutation.isPending} onCancel={()=>setMedEdit(null)} onSave={m=>careMutation.mutate({kind:"save",medication:m},{onSuccess:()=>{setMedications(list=>list.filter((_,i)=>i!==medEdit));setMedEdit(null);toast("Pill schedule saved");}})}/></div>}
+        </section>}
+
         <div>
           <div className="text-sm font-medium">Review detected values</div>
           <p className="mt-0.5 text-xs text-muted-foreground" aria-live="polite">

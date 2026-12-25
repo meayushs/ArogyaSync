@@ -49,4 +49,5 @@ use the editor.
 - The profile photo is written only by `writeAvatar`, called from `setProfilePhoto` after `moderatePhoto` (safety only, never relevance) passes; `updateProfile` ignores the `avatar` field. Why: the photo that is checked must be the one that is stored, and a form save must not bypass the check.
 - Vitals Trends ranges, date labels and filters are pure functions in `src/lib/health/trends.ts`; the chosen range and filters live in the URL. Why: page, charts and tests must agree.
 
-- Readiness uses request-local I/O, Redis REST, Mongo deduplication, separate roles and cursor pages. Backups stream encrypted chunks; Atlas owns schedules. Logs/spans are metadata-only. Why: bounded private operations.
+- Readiness uses request-local I/O, Redis REST, Mongo deduplication and cursor pages; encrypted backups stream, Atlas owns schedules, logs are metadata-only. Why: bounded private operations.
+- Care: signed-in Mongo. Why: privacy.

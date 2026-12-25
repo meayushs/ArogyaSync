@@ -6,6 +6,8 @@ import { entryFromCheckup } from "./health/rows";
 import { buildSnapshot, snapshotSummary } from "./health/snapshot";
 import type { Sex } from "./health/types";
 import { MongoError, withDb } from "./mongo.server";
+import { readCare } from "./care.server";
+import { localDate, scheduledOn } from "./health/medications";
 import { readCheckups, readProfile, saveConsultation } from "./records.server";
 
 /** The signed-in user, as verified from their token. */
@@ -131,12 +133,14 @@ export async function callGroq(messages: Message[], mode: Mode, family: Family =
 async function systemFor({ userId, claims }: Caller, mode: Mode): Promise<Result<string>> {
   let loaded;
   try {
-    loaded = await withDb((db) => Promise.all([readCheckups(db, userId, 400), readProfile(db, userId, claims)]));
+    loaded = await withDb((db) => Promise.all([readCheckups(db, userId, 400), readProfile(db, userId, claims), readCare(db, userId, localDate())]));
   } catch (error) {
     if (error instanceof MongoError) return fail("records", `MongoDB: ${error.reason}`);
     throw error;
   }
-  const [checkups, profile] = loaded;
+  const [checkups, profile, care] = loaded;
+  const medicines = care.medications.filter(m=>scheduledOn(m,localDate())).map(m=>`${m.name} ${m.dosage}, ${m.times.join(", ")}, ${m.mealTiming}${m.sample ? " (sample, not a prescribed medicine)" : ""}`).join("; ");
+  const careWeek = care.summary.reduce((a,d)=>({taken:a.taken+d.taken,total:a.total+d.total}),{taken:0,total:0});
   const entries = checkups.flatMap((c) => entryFromCheckup(c) ?? []);
   // Ranges that differ for men and women are read for the one chosen; "other" reads against the general range.
   const sex: Sex | undefined = profile.sex === "female" || profile.sex === "male" ? profile.sex : undefined;
@@ -148,6 +152,8 @@ async function systemFor({ userId, claims }: Caller, mode: Mode): Promise<Result
     snapshot.avgPost7d !== undefined ? `average post-meal sugar ${snapshot.avgPost7d} mg/dL` : null,
   ].filter(Boolean);
   const record = `${profileContext(profile, profile.settings)}
+Pill schedule (patient-entered, not dosing advice): ${medicines || "No active medicines scheduled."}
+Recent adherence: ${careWeek.taken} of ${careWeek.total} scheduled doses taken in 7 days. Never recommend changing a medicine or dose.
 Latest recorded values, by panel:
 ${summary || (mode === "chat" ? "Nothing has been recorded yet." : "Nothing has been recorded yet. Say so, and give general guidance only.")}${week.length ? `\nLast 7 days at home: ${week.join(", ")}.` : ""}`;
   return {

@@ -1,8 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PenLine, ScanLine } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Mic, Pill, PenLine, ScanLine } from "lucide-react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
 import { HistoryLedger, type HistoryFilter } from "@/components/app/HistoryLedger";
 import { LabScanner } from "@/components/app/LabScanner";
+import { VoiceLogger } from "@/components/app/VoiceLogger";
 import { VitalsForm } from "@/components/app/VitalsForm";
 import { WatchCard } from "@/components/app/WatchCard";
 import { ic } from "@/components/app/styles";
@@ -10,7 +11,7 @@ import { TactileRadio } from "@/components/craft/TactileRadio";
 import { ContentReveal } from "@/components/craft/ContentReveal";
 import { useHealth } from "@/lib/health/store";
 
-type Mode = "manual" | "scan";
+type Mode = "manual" | "scan" | "voice";
 const FILTERS: HistoryFilter[] = ["all", "vitals", "lab", "prescription"];
 
 export const Route = createFileRoute("/_authenticated/log")({
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/log")({
     const q = search["q"];
     const type = search["type"];
     return {
-      ...(mode === "scan" ? { mode: "scan" as const } : {}),
+      ...(mode === "scan" || mode === "voice" ? { mode } : {}),
       ...(typeof q === "string" && q ? { q: q.slice(0, 80) } : {}),
       ...(typeof type === "string" && type !== "all" && (FILTERS as string[]).includes(type) ? { type: type as HistoryFilter } : {}),
     };
@@ -27,9 +28,9 @@ export const Route = createFileRoute("/_authenticated/log")({
   head: () => ({
     meta: [
       { title: "Scan & Log — ArogyaSync" },
-      { name: "description", content: "Log vitals by hand, or upload a lab report PDF or photo, review the detected full-body values and save them to your profile." },
+      { name: "description", content: "Type or speak vitals in Hindi, Hinglish or English, or scan a report. Review every value before saving." },
       { property: "og:title", content: "Scan & Log — ArogyaSync" },
-      { property: "og:description", content: "Log vitals by hand or upload a lab report. Every record lands in one searchable history." },
+      { property: "og:description", content: "Type, speak or scan readings. Review every value before saving to your private history." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -45,7 +46,7 @@ type LogSearch = { mode?: Mode; q?: string; type?: HistoryFilter };
 function nextSearch(prev: LogSearch, patch: { mode?: Mode; q?: string; type?: HistoryFilter }): LogSearch {
   const merged = { ...prev, ...patch };
   return {
-    ...(merged.mode === "scan" ? { mode: "scan" as const } : {}),
+    ...(merged.mode === "scan" || merged.mode === "voice" ? { mode: merged.mode } : {}),
     ...(merged.q ? { q: merged.q } : {}),
     ...(merged.type && merged.type !== "all" ? { type: merged.type } : {}),
   };
@@ -64,7 +65,7 @@ function LogPage() {
       <PageHeader
         eyebrow="Scan, don't type"
         title="Log today's readings"
-        lead="Enter a reading in a few seconds, or upload a lab report PDF or photo and review every value it finds before saving."
+        lead="Type or speak a reading, or upload a lab report or prescription. Review the detected values and medicine schedules before saving."
         aside={
           <TactileRadio
             label="Logging mode"
@@ -75,6 +76,7 @@ function LogPage() {
             options={[
               { value: "manual", label: "Manual", icon: <PenLine {...ic} /> },
               { value: "scan", label: "Report scan", icon: <ScanLine {...ic} /> },
+              { value: "voice", label: "Voice", icon: <Mic {...ic} /> },
             ]}
           />
         }
@@ -86,12 +88,13 @@ function LogPage() {
               <div className="mx-auto max-w-xl">
                 <VitalsForm />
               </div>
-            ) : (
+            ) : mode === "voice" ? <VoiceLogger /> : (
               <LabScanner />
             )}
           </ContentReveal>
       </section>
 
+      <div className="mt-5"><Link to="/pills" className="inline-flex min-h-11 items-center gap-2 text-sm text-royal"><Pill {...ic}/>Open Pill Reminders</Link></div>
       <div className="mt-8">
         <WatchCard />
       </div>

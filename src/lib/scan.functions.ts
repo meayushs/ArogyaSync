@@ -3,6 +3,7 @@ import { setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { uploadSchema } from "./health/moderation";
+import { prescriptionSchedules } from "./prescription.server";
 import { moderateUpload } from "./moderation.server";
 
 /**
@@ -13,8 +14,11 @@ export const checkScanUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ purpose: z.enum(["lab", "prescription"]), upload: uploadSchema }).parse(d))
   .handler(async ({ data }) => {
-    const res = await moderateUpload(data.purpose, data.upload, { findings: false });
-    if (res.ok) return { ok: true, documentType: res.documentType } as const;
+    const res = await moderateUpload(data.purpose, data.upload, { findings: data.purpose === "prescription" });
+    if (res.ok) {
+      const schedule = data.purpose === "prescription" ? await prescriptionSchedules(res.findings) : { medications: [], scheduleMessage: "" };
+      return { ok: true, documentType: res.documentType, ...schedule } as const;
+    }
     if (res.kind === "unavailable") {
       setResponseStatus(503);
       return { ok: false, refused: false, reason: res.reason, detail: res.detail } as const;

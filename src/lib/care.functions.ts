@@ -1,0 +1,14 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { medicationSchema,doseActionSchema,dateSchema,reminderSettingsSchema } from "./health/medications";
+import { assertSafeKeys } from "./production";
+import { deduplicate,invalidateReadCache } from "./production.server";
+import { loadCare,putMedication,dropMedication,logDose,careExportPage } from "./care.server";
+import { withDb } from "./mongo.server";
+export const getDailyCare=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).inputValidator((d)=>z.object({date:dateSchema}).strict().parse(d)).handler(({context,data})=>loadCare(context.userId,data.date));
+export const saveMedication=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>{assertSafeKeys(d);return medicationSchema.parse(d);}).handler(({context,data})=>deduplicate(context.userId,'medication-save',data,async()=>{const r=await putMedication(context.userId,data);if(r.ok) await invalidateReadCache(context.userId);return r;}));
+export const deleteMedication=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid()}).strict().parse(d)).handler(({context,data})=>deduplicate(context.userId,'medication-delete',data,async()=>{const r=await dropMedication(context.userId,data.id);if(r.ok) await invalidateReadCache(context.userId);return r;}));
+export const recordDose=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>doseActionSchema.parse(d)).handler(({context,data})=>deduplicate(context.userId,'dose-log',data,async()=>{const r=await logDose(context.userId,data);if(r.ok) await invalidateReadCache(context.userId);return r;}));
+export const saveReminders=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>reminderSettingsSchema.parse(d)).handler(({context,data})=>deduplicate(context.userId,'reminder-settings',data,()=>withDb(async db=>{await db.collection('users').updateOne({userId:context.userId},{$set:{reminders:data}},{upsert:true});return {ok:true} as const;})));
+export const getCareExport=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({collection:z.enum(['medications','medication_logs']),cursor:z.string().max(180).regex(/^[a-zA-Z0-9:_-]+$/).optional()}).strict().parse(d)).handler(({context,data})=>careExportPage(context.userId,data.collection,data.cursor));

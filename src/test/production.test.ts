@@ -93,7 +93,7 @@ describe("streaming snapshot", () => {
     const text = await response.text();
     expect(text).not.toContain("synthetic private record");
     const snapshot = JSON.parse(text) as { complete: boolean; chunkCount: number; chunks: unknown[] };
-    expect(snapshot.complete).toBe(true); expect(snapshot.chunkCount).toBe(4); expect(snapshot.chunks).toHaveLength(4);
+    expect(snapshot.complete).toBe(true); expect(snapshot.chunkCount).toBe(6); expect(snapshot.chunks).toHaveLength(6);
     expect(response.headers.get("content-disposition")).toContain("attachment");
   });
 });
