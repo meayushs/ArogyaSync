@@ -1,34 +1,82 @@
-# Logs
-logs
+# ==========================================
+# 1. Environment Variables & API Secrets
+# ==========================================
+.env
+.env.*
+!.env.example
+*.env
+
+# ==========================================
+# 2. Private Keys, Certificates & Cloud Auth
+# ==========================================
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+serviceAccountKey.json
+supabase/.temp/
+supabase/.branches/
+
+# Android signing (if you build APKs later)
+*.jks
+*.keystore
+key.properties
+
+# ==========================================
+# 3. Health Data, User Uploads & Local DBs
+# ==========================================
+*.sqlite
+*.sqlite3
+*.db
+*.sql.gz
+*.dump
+*.csv
+*.xlsx
+uploads/
+prescriptions/
+reports/
+lab_reports/
+
+# ==========================================
+# 4. Dependencies & Build Outputs
+# ==========================================
+node_modules/
+dist/
+dist-ssr/
+build/
+.output/
+.tanstack/
+.vercel/
+*.local
+
+# ==========================================
+# 5. Logs & Caches
+# ==========================================
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-lerna-debug.log*
+.eslintcache
+.cache/
 
-node_modules
-dist
-dist-ssr
-.output
-.vinxi
-.tanstack/**
-.nitro
-*.local
-
-# Wrangler / Cloudflare
-.wrangler/
-.dev.vars
-
-# Editor directories and files
+# ==========================================
+# 6. OS & Editor Files (Windows / VS Code)
+# ==========================================
+.DS_Store
+Thumbs.db
+desktop.ini
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-.vercel
-.env*.local
+.idea/
+*.swp
+*.swo
+
+# ==========================================
+# 7. AI Agent / Local Tooling State
+# ==========================================
+.gemini/
+.antigravity/
+.cursor/
