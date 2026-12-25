@@ -50,7 +50,7 @@ export const FAILURE_TEXT: Record<KayaFailure, string> = {
 };
 
 // Diet guidance is Indian home food only; Western diet-plan staples are never shown.
-const NOT_HOME_FOOD = /quinoa|avocado|kale\b|chia|tofu|oat\s*milk|almond\s*milk|granola|smoothie bowl|salmon|olive oil|greek yog/i;
+const NOT_HOME_FOOD = /quinoa|avocado|kale\b|chia|oat\s*milk|almond\s*milk|granola|smoothie bowl|salmon|olive oil/i;
 
 export function isIndianHomeFood(text: string) {
   return !NOT_HOME_FOOD.test(text);

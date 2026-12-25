@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resolveEffectiveDiets } from "./diet";
 
 // The health profile and the app preferences kept in the user's document. Pure rules shared by browser and server.
 
@@ -18,22 +19,32 @@ export const COMMON_CONDITIONS = [
   "Asthma",
 ] as const;
 
-export const DIETS = ["vegetarian", "eggetarian", "non_vegetarian", "jain"] as const;
+export const DIETS = ["vegetarian", "eggetarian", "non_vegetarian", "vegan", "jain"] as const;
 export type Diet = (typeof DIETS)[number];
 
 export const DIET_LABEL: Record<Diet, string> = {
-  vegetarian: "Vegetarian",
+  vegetarian: "Vegetarian (No eggs)",
   eggetarian: "Eggetarian",
   non_vegetarian: "Non-Vegetarian",
+  vegan: "Vegan",
   jain: "Jain",
 };
 
-const DIET_RULE: Record<Diet, string> = {
-  vegetarian: "vegetarian: no meat, fish or eggs",
-  eggetarian: "eggetarian: eggs are fine, no meat or fish",
-  non_vegetarian: "non-vegetarian: home-cooked egg, chicken and fish dishes are fine",
-  jain: "Jain: no meat, fish or eggs, and no onion, garlic, potato, carrot or other root vegetables",
+export const DIET_RULE: Record<Diet, string> = {
+  vegetarian:
+    "Vegetarian (Indian Lacto-Vegetarian): STRICTLY FORBID eggs in all forms (eggs, egg whites, boiled eggs, omelette, egg bhurji, egg mayo, egg-containing bakes), meat, poultry, fish, seafood, gelatin, and bone broth. Recommend rich vegetarian protein alternatives instead (paneer, dal, rajma, chole, chana, sprouts, tofu, soya chunks, curd/dahi, Greek yogurt, besan, peanuts, almonds, seeds).",
+  eggetarian:
+    "Eggetarian: Vegetarian plus eggs are allowed. STRICTLY FORBID meat, poultry, fish, and seafood.",
+  vegan:
+    "Vegan: Strictly plant-based. STRICTLY FORBID eggs, meat, poultry, fish, seafood, dairy (milk, paneer, curd, dahi, ghee, butter, cheese, cream, whey), and honey. Recommend plant-based protein alternatives instead (dal, rajma, chole, chana, sprouts, tofu, soya chunks, besan, peanuts, almonds, seeds).",
+  non_vegetarian:
+    "Non-Vegetarian: All foods are allowed unless restricted by allergies or medical conditions.",
+  jain:
+    "Jain: Strict vegetarian — STRICTLY FORBID eggs in all forms, meat, poultry, fish, seafood, gelatin, bone broth, and no onion, garlic, potato, carrot, radish, beetroot or other root vegetables.",
 };
+
+export const UNSET_DIET_RULE =
+  "Dietary preference is not set yet. Default strictly to vegetarian-friendly (Indian Lacto-Vegetarian) options — STRICTLY FORBID eggs in all forms (eggs, egg whites, boiled eggs, omelette, egg bhurji, egg mayo, egg-containing bakes), meat, poultry, fish, seafood, gelatin, and bone broth. When giving food or meal advice, gently note that they can set their dietary preference in Profile/Settings.";
 
 const tags = (each: number, most: number) => z.array(z.string().trim().min(1).max(each)).max(most);
 
@@ -144,7 +155,7 @@ export function glucoseRangeText(range: string, unit: GlucoseUnit): string {
 }
 
 /** The lines about the person that go into KayaSaiyam AI's instructions. */
-export function profileContext(p: ProfileFields, s: Settings): string {
+export function profileContext(p: ProfileFields, s: Settings, chatDiets: readonly Diet[] = []): string {
   const bmi = bmiOf(p.heightCm, p.weightKg);
   const who = [
     p.age ? `${p.age} years old` : null,
@@ -159,8 +170,17 @@ export function profileContext(p: ProfileFields, s: Settings): string {
     );
   if (p.medications.length)
     lines.push(`Current medicines: ${p.medications.join(", ")}. Never suggest changing them.`);
-  if (p.allergies.length) lines.push(`Allergies: ${p.allergies.join(", ")}. Never suggest these.`);
-  if (p.diet) lines.push(`Diet is ${DIET_RULE[p.diet]}. Every food suggestion must fit this.`);
+  if (p.allergies.length)
+    lines.push(`Allergies (STRICTLY FORBID): ${p.allergies.join(", ")}. Never suggest these or dishes containing them.`);
+  const activeDiets = resolveEffectiveDiets(p.diet, chatDiets);
+  if (activeDiets.length === 0) {
+    lines.push(`DIETARY RULE (NON-NEGOTIABLE): ${UNSET_DIET_RULE}`);
+  } else {
+    for (const d of activeDiets) {
+      lines.push(`DIETARY RULE (NON-NEGOTIABLE): ${DIET_RULE[d]}`);
+    }
+    lines.push("Every single food, snack, breakfast, meal, and protein suggestion MUST strictly obey this dietary rule.");
+  }
   lines.push(
     s.aiStyle === "detailed"
       ? "Reply style: detailed. Explain the reasoning behind each point in plain words, using the upper end of each length given."

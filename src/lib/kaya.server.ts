@@ -1,7 +1,8 @@
 import { logEvent, serviceFetch } from "./production.server";
 import { z } from "zod";
+import { buildDietaryCorrectionPrompt, checkDietaryCompliance, detectChatDiets, resolveEffectiveDiets } from "./health/diet";
 import { isIndianHomeFood, recentTurns, TURN_MAX, type ChatTurn, type KayaFailure, type LabExplanation, type MealSwap } from "./health/kaya";
-import { profileContext } from "./health/profile";
+import { profileContext, type Diet } from "./health/profile";
 import { entryFromCheckup } from "./health/rows";
 import { buildSnapshot, snapshotSummary } from "./health/snapshot";
 import type { Sex } from "./health/types";
@@ -17,7 +18,7 @@ export interface Caller {
 }
 
 const CARE = `Systolic bands the app uses: under 125 normal, 125 to 140 borderline, above 140 danger zone.
-Food suggestions are realistic Indian home cooking (jowar or bajra roti, moong dal chilla, methi thepla, low-salt sabzi, dal, chaas, sprouts, seasonal vegetables). Never suggest Western diet-plan foods such as quinoa, avocado, kale, chia, tofu, seaweed or fish-oil capsules.
+Food suggestions are realistic Indian home cooking (jowar or bajra roti, moong dal chilla, methi thepla, low-salt sabzi, dal, chaas, sprouts, seasonal vegetables). Never suggest Western diet-plan foods such as quinoa, avocado, kale, chia, seaweed or fish-oil capsules.
 Never diagnose, never tell them to start, stop or change the dose of a medicine, and never mention alerts, guardians or SOS features.`;
 
 // The conversation: free text, answered in proportion to what was said.
@@ -129,8 +130,13 @@ export async function callGroq(messages: Message[], mode: Mode, family: Family =
   }
 }
 
+interface SystemContext {
+  prompt: string;
+  activeDiets: Diet[];
+}
+
 /** Builds the system prompt from the rules and the signed-in user's own profile and latest values, read from MongoDB. */
-async function systemFor({ userId, claims }: Caller, mode: Mode): Promise<Result<string>> {
+async function systemFor({ userId, claims }: Caller, mode: Mode, chatDiets: readonly Diet[] = []): Promise<Result<SystemContext>> {
   let loaded;
   try {
     loaded = await withDb((db) => Promise.all([readCheckups(db, userId, 400), readProfile(db, userId, claims), readCare(db, userId, localDate())]));
@@ -139,6 +145,7 @@ async function systemFor({ userId, claims }: Caller, mode: Mode): Promise<Result
     throw error;
   }
   const [checkups, profile, care] = loaded;
+  const activeDiets = resolveEffectiveDiets(profile.diet, chatDiets);
   const medicines = care.medications.filter(m=>scheduledOn(m,localDate())).map(m=>`${m.name} ${m.dosage}, ${m.times.join(", ")}, ${m.mealTiming}${m.sample ? " (sample, not a prescribed medicine)" : ""}`).join("; ");
   const careWeek = care.summary.reduce((a,d)=>({taken:a.taken+d.taken,total:a.total+d.total}),{taken:0,total:0});
   const entries = checkups.flatMap((c) => entryFromCheckup(c) ?? []);
@@ -151,45 +158,88 @@ async function systemFor({ userId, claims }: Caller, mode: Mode): Promise<Result
     snapshot.avgFasting7d !== undefined ? `average fasting sugar ${snapshot.avgFasting7d} mg/dL` : null,
     snapshot.avgPost7d !== undefined ? `average post-meal sugar ${snapshot.avgPost7d} mg/dL` : null,
   ].filter(Boolean);
-  const record = `${profileContext(profile, profile.settings)}
+  const record = `${profileContext(profile, profile.settings, chatDiets)}
 Pill schedule (patient-entered, not dosing advice): ${medicines || "No active medicines scheduled."}
 Recent adherence: ${careWeek.taken} of ${careWeek.total} scheduled doses taken in 7 days. Never recommend changing a medicine or dose.
 Latest recorded values, by panel:
 ${summary || (mode === "chat" ? "Nothing has been recorded yet." : "Nothing has been recorded yet. Say so, and give general guidance only.")}${week.length ? `\nLast 7 days at home: ${week.join(", ")}.` : ""}`;
   return {
     ok: true,
-    data: mode === "chat" ? `${CHAT_RULES}\n\nBACKGROUND REFERENCE (use only when the message calls for it)\n${record}` : `${TOOL_RULES}\n\n${record}`,
+    data: {
+      prompt: mode === "chat" ? `${CHAT_RULES}\n\nBACKGROUND REFERENCE (use only when the message calls for it)\n${record}` : `${TOOL_RULES}\n\n${record}`,
+      activeDiets,
+    },
   };
 }
 
 /** A conversational reply to what the user just said, with the earlier turns of the conversation sent along. */
 export async function groqChat(caller: Caller, question: string, history: ChatTurn[], attachment?: { label: string; findings: string }): Promise<Result<string>> {
-  const system = await systemFor(caller, "chat");
+  const turns = recentTurns(history);
+  const chatDiets = detectChatDiets([question, ...turns.filter((t) => t.role === "user").map((t) => t.content)]);
+  const system = await systemFor(caller, "chat", chatDiets);
   if (!system.ok) return system;
   // Only the checked transcription of an attachment travels on; the image itself is never sent to this model or stored.
   const asked = attachment ? `${question}\n\nATTACHMENT (${attachment.label}), what it shows:\n${attachment.findings || "Nothing readable was found in it."}` : question;
-  const raw = await callGroq([{ role: "system", content: system.data }, ...recentTurns(history), { role: "user", content: asked }], "chat");
+  const messages: Message[] = [{ role: "system", content: system.data.prompt }, ...turns, { role: "user", content: asked }];
+  const raw = await callGroq(messages, "chat");
   if (!raw.ok) return raw;
-  const reply = raw.data.slice(0, TURN_MAX);
+  let reply = raw.data.slice(0, TURN_MAX);
+  const compliance = checkDietaryCompliance(reply, system.data.activeDiets);
+  if (!compliance.ok) {
+    logEvent("warn", "groq", "diet_retry");
+    const retry = await callGroq(
+      [
+        ...messages,
+        { role: "assistant", content: reply },
+        { role: "user", content: buildDietaryCorrectionPrompt(system.data.activeDiets, compliance.violations, "chat") },
+      ],
+      "chat",
+    );
+    if (!retry.ok) return retry;
+    reply = retry.data.slice(0, TURN_MAX);
+  }
   await saveConsultation(caller.userId, attachment ? `${question} [attached: ${attachment.label}]` : question, reply);
   return { ok: true, data: reply };
 }
 
+function parseJsonReply(raw: Result<string>): Result<unknown> {
+  if (!raw.ok) return raw;
+  try {
+    return { ok: true, data: JSON.parse(raw.data) };
+  } catch {
+    logEvent("error", "groq", "provider_failure");
+    return fail("bad_output", "Groq's reply was not valid JSON.");
+  }
+}
+
 /** Asks Groq for one of the JSON tools about this user, and keeps the exchange in ai_consultations when it succeeds. */
-async function consult<T>(caller: Caller, prompt: string, instructions: string, finish: (raw: Result<unknown>) => Result<T>): Promise<Result<T>> {
+async function consult<T>(
+  caller: Caller,
+  prompt: string,
+  instructions: string,
+  finish: (raw: Result<unknown>) => Result<T>,
+  complianceText?: (data: T) => string,
+): Promise<Result<T>> {
   const system = await systemFor(caller, "json");
   if (!system.ok) return system;
-  const raw = await callGroq([{ role: "system", content: system.data }, { role: "user", content: instructions }], "json");
-  let parsed: Result<unknown> = raw;
-  if (raw.ok) {
-    try {
-      parsed = { ok: true, data: JSON.parse(raw.data) };
-    } catch {
-      logEvent("error", "groq", "provider_failure");
-      parsed = fail("bad_output", "Groq's reply was not valid JSON.");
+  const messages: Message[] = [{ role: "system", content: system.data.prompt }, { role: "user", content: instructions }];
+  const raw = await callGroq(messages, "json");
+  let result = finish(parseJsonReply(raw));
+  if (result.ok && raw.ok && complianceText) {
+    const compliance = checkDietaryCompliance(complianceText(result.data), system.data.activeDiets);
+    if (!compliance.ok) {
+      logEvent("warn", "groq", "diet_retry");
+      const retry = await callGroq(
+        [
+          ...messages,
+          { role: "assistant", content: raw.data },
+          { role: "user", content: buildDietaryCorrectionPrompt(system.data.activeDiets, compliance.violations, "json") },
+        ],
+        "json",
+      );
+      result = finish(parseJsonReply(retry));
     }
   }
-  const result = finish(parsed);
   if (result.ok) await saveConsultation(caller.userId, prompt, result.data);
   return result;
 }
@@ -220,6 +270,7 @@ export function groqExplain(caller: Caller, values: string): Promise<Result<LabE
     `Explain this report: ${values}`,
     `Explain this one report to the patient in plain language. Values on the report with their band: ${values}.\n\nReturn JSON: {"summary": string (2-3 sentences overall), "items": [{"label": string (metric name with value and unit), "text": string (1-2 plain sentences: what it means, the usual reference range, and one Indian home-food or daily-habit step)}]} with one item for each value that is not normal, and no items for normal values.`,
     (raw) => shape(raw, explainSchema, "Report"),
+    (exp) => [exp.summary, ...exp.items.map((item) => item.text)].join("\n"),
   );
 }
 
@@ -234,5 +285,6 @@ export function groqMeals(caller: Caller): Promise<Result<MealSwap[]>> {
       const swaps = shaped.data.swaps.filter((s) => isIndianHomeFood(`${s.from} ${s.to} ${s.how}`)).slice(0, 6);
       return swaps.length ? { ok: true, data: swaps } : fail("bad_output", "Groq suggested no Indian home-cooked swaps.");
     },
+    (swaps) => swaps.map((s) => `${s.from} ${s.to} ${s.how}`).join("\n"),
   );
 }

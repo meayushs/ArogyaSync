@@ -13,12 +13,12 @@ import { SectionHeader } from "./SectionHeader";
 
 /** Home-kitchen swaps written by KayaSaiyam AI from the latest values across every panel. */
 export function MealSwaps() {
-  const { snapshot, profile } = useHealth();
+  const { snapshot, profile, account } = useHealth();
   const suggest = useServerFn(suggestMeals);
   // The record itself is the cache key: new values bring new suggestions, a revisit does not.
   const record = snapshotSummary(snapshot, profile.sex);
   const query = useQuery({
-    queryKey: ["meal-swaps", record],
+    queryKey: ["meal-swaps", record, account.diet ?? "unset", account.allergies.join(",")],
     queryFn: () => suggest().catch(thrownFailure),
     enabled: record.length > 0,
     staleTime: Infinity,

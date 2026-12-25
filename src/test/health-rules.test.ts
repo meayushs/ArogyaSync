@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { reviewStatus } from "@/components/app/LabScanner";
 import { validateVitals } from "@/components/app/VitalsForm";
 import { RESEND_WAIT_SECONDS, authMessage, countdownText, signUpErrors } from "@/lib/auth-rules";
-import { DEFAULT_SETTINGS, EMPTY_PROFILE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
+import { buildDietaryCorrectionPrompt, checkDietaryCompliance, detectChatDiets, resolveEffectiveDiets } from "@/lib/health/diet";
+import { DEFAULT_SETTINGS, DIET_LABEL, DIET_RULE, EMPTY_PROFILE, UNSET_DIET_RULE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
 import { isIndianHomeFood, questionDraft, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
 import { PHOTO_CATEGORIES, PHOTO_REFUSAL, PHOTO_UNSAFE, SEEN, fileProblem, photoAllowed, photoProblem, sniffType, verdict } from "@/lib/health/moderation";
@@ -317,8 +318,9 @@ describe("health profile", () => {
     expect(glucoseRangeText("70–100", "mgdl")).toBe("70–100");
   });
 
-  it("accepts Other as a sex and the four Indian diets, and rejects anything else", () => {
+  it("accepts Other as a sex and the five Indian diets, and rejects anything else", () => {
     expect(profileFieldsSchema.safeParse({ ...base, sex: "other", diet: "jain", bloodGroup: "AB-" }).success).toBe(true);
+    expect(profileFieldsSchema.safeParse({ ...base, diet: "vegan" }).success).toBe(true);
     expect(profileFieldsSchema.safeParse({ ...base, diet: "keto" }).success).toBe(false);
     expect(profileFieldsSchema.safeParse({ ...base, bloodGroup: "C+" }).success).toBe(false);
     expect(profileFieldsSchema.safeParse({ ...base, avatar: "https://example.com/a.png" }).success).toBe(false);
@@ -342,6 +344,160 @@ describe("health profile", () => {
     expect(text).toMatch(/Jain: .*no onion, garlic/);
     expect(text).toContain("Reply style: detailed");
     expect(profileContext(base, DEFAULT_SETTINGS)).toContain("Reply style: concise");
+  });
+});
+
+describe("dietary preference rules and compliance guardrail", () => {
+  const base = { ...EMPTY_PROFILE, name: "Asha Rao" };
+
+  it("uses unambiguous UI labels while keeping stored MongoDB values backwards-compatible", () => {
+    expect(DIET_LABEL.vegetarian).toBe("Vegetarian (No eggs)");
+    expect(DIET_LABEL.eggetarian).toBe("Eggetarian");
+    expect(DIET_LABEL.vegan).toBe("Vegan");
+    expect(DIET_LABEL.non_vegetarian).toBe("Non-Vegetarian");
+    expect(DIET_LABEL.jain).toBe("Jain");
+    for (const stored of ["vegetarian", "eggetarian", "non_vegetarian", "vegan", "jain"] as const) {
+      expect(profileFromStored({ name: "Asha", diet: stored }).diet).toBe(stored);
+    }
+    expect(profileFromStored({ name: "Asha" }).diet).toBeNull();
+  });
+
+  it("injects explicit Indian dietary rules for every preference and unset profiles", () => {
+    const veg = profileContext({ ...base, diet: "vegetarian" }, DEFAULT_SETTINGS);
+    expect(veg).toContain("Indian Lacto-Vegetarian");
+    expect(veg).toMatch(/STRICTLY FORBID eggs in all forms/i);
+    expect(veg).toMatch(/omelette/i);
+    expect(veg).toMatch(/egg bhurji/i);
+    expect(veg).toMatch(/gelatin/i);
+    expect(veg).toMatch(/bone broth/i);
+    expect(veg).toMatch(/paneer.*dal.*soya chunks/i);
+
+    const egg = profileContext({ ...base, diet: "eggetarian" }, DEFAULT_SETTINGS);
+    expect(egg).toContain(DIET_RULE.eggetarian);
+    expect(egg).toMatch(/eggs are allowed/i);
+    expect(egg).toMatch(/STRICTLY FORBID meat, poultry, fish, and seafood/i);
+
+    const vegan = profileContext({ ...base, diet: "vegan" }, DEFAULT_SETTINGS);
+    expect(vegan).toContain(DIET_RULE.vegan);
+    expect(vegan).toMatch(/dairy/i);
+    expect(vegan).toMatch(/honey/i);
+
+    const jain = profileContext({ ...base, diet: "jain" }, DEFAULT_SETTINGS);
+    expect(jain).toContain(DIET_RULE.jain);
+    expect(jain).toMatch(/no onion, garlic, potato, carrot, radish, beetroot/i);
+
+    const nonVeg = profileContext({ ...base, diet: "non_vegetarian" }, DEFAULT_SETTINGS);
+    expect(nonVeg).toContain(DIET_RULE.non_vegetarian);
+
+    const unset = profileContext({ ...base, diet: null }, DEFAULT_SETTINGS);
+    expect(unset).toContain(UNSET_DIET_RULE);
+    expect(unset).toMatch(/STRICTLY FORBID eggs/i);
+    expect(unset).toMatch(/Profile\/Settings/i);
+  });
+
+  it("applies the stricter restriction when a user mentions one in chat", () => {
+    expect(detectChatDiets(["Can I eat eggs for breakfast?"])).toEqual([]);
+    expect(detectChatDiets(["I am not vegetarian"])).toEqual([]);
+    expect(detectChatDiets(["Suggest a non-vegetarian dinner"])).toEqual([]);
+    expect(detectChatDiets(["I am vegetarian now, please give protein ideas"])).toEqual(["vegetarian"]);
+    expect(detectChatDiets(["Please make it vegan, plant-based only"])).toEqual(["vegan"]);
+    expect(detectChatDiets(["I follow a Jain diet, no onion or garlic"])).toEqual(["jain"]);
+    expect(detectChatDiets(["I don't eat meat or fish"])).toEqual(["eggetarian"]);
+
+    expect(resolveEffectiveDiets("non_vegetarian", ["vegetarian"])).toEqual(["vegetarian"]);
+    expect(resolveEffectiveDiets("eggetarian", ["vegetarian"])).toEqual(["vegetarian"]);
+    expect(resolveEffectiveDiets("vegetarian", ["non_vegetarian"])).toEqual(["vegetarian"]);
+    expect(resolveEffectiveDiets("jain", ["vegan"]).sort()).toEqual(["jain", "vegan"]);
+
+    const overridden = profileContext({ ...base, diet: "non_vegetarian" }, DEFAULT_SETTINGS, ["vegetarian"]);
+    expect(overridden).toMatch(/STRICTLY FORBID eggs in all forms/i);
+  });
+
+  it("catches egg and meat suggestions for Vegetarian users while allowing safe items and negations", () => {
+    expect(checkDietaryCompliance("Try 2 boiled eggs or an omelette for breakfast.", ["vegetarian"])).toEqual({
+      ok: false,
+      violations: expect.arrayContaining(["egg", "omelette"]),
+    });
+    expect(checkDietaryCompliance("Add grilled chicken, salmon, or prawns to your lunch.", ["vegetarian"])).toEqual({
+      ok: false,
+      violations: expect.arrayContaining(["chicken", "salmon", "prawn"]),
+    });
+    expect(checkDietaryCompliance("Have egg bhurji with roti.", ["vegetarian"]).ok).toBe(false);
+    expect(checkDietaryCompliance("Try mutton, tuna, bacon, or bone broth.", ["vegetarian"]).ok).toBe(false);
+
+    // Negations and eggless dishes must pass cleanly.
+    expect(checkDietaryCompliance("Since you are vegetarian, avoid eggs and chicken. Try paneer bhurji and dal instead.", ["vegetarian"])).toEqual({
+      ok: true,
+      violations: [],
+    });
+    expect(checkDietaryCompliance("Make an eggless moong dal chilla with curd and sprouts.", ["vegetarian"])).toEqual({
+      ok: true,
+      violations: [],
+    });
+    expect(checkDietaryCompliance("No eggs, meat, or fish. Have rajma, chole, or soya chunks.", ["vegetarian"])).toEqual({
+      ok: true,
+      violations: [],
+    });
+    expect(checkDietaryCompliance("Replace eggs with paneer and besan chilla.", ["vegetarian"])).toEqual({
+      ok: true,
+      violations: [],
+    });
+    expect(checkDietaryCompliance("Try egg-free pancakes or roasted chana.", ["vegetarian"])).toEqual({
+      ok: true,
+      violations: [],
+    });
+    // Word-boundary safety: chickpea/eggplant/veggies must never be flagged.
+    expect(checkDietaryCompliance("Have roasted chickpeas, brinjal eggplant sabzi, and veggies.", ["vegetarian"])).toEqual({
+      ok: true,
+      violations: [],
+    });
+    // Clause pivot safety: negation before a pivot must not hide a later recommendation.
+    expect(checkDietaryCompliance("No eggs or fish, just try grilled chicken.", ["vegetarian"])).toEqual({
+      ok: false,
+      violations: ["chicken"],
+    });
+    expect(checkDietaryCompliance("Replace white rice with boiled eggs.", ["vegetarian"])).toEqual({
+      ok: false,
+      violations: ["egg"],
+    });
+  });
+
+  it("enforces diet-specific rules for Eggetarian, Vegan, Jain, Non-Vegetarian and unset", () => {
+    // Eggs pass for Eggetarian and Non-Vegetarian, meat fails for Eggetarian.
+    expect(checkDietaryCompliance("Have 2 boiled eggs or an omelette with toast.", ["eggetarian"]).ok).toBe(true);
+    expect(checkDietaryCompliance("Try grilled chicken or fish curry.", ["eggetarian"]).ok).toBe(false);
+    expect(checkDietaryCompliance("Have boiled eggs, grilled chicken, or fish curry.", ["non_vegetarian"]).ok).toBe(true);
+
+    // Vegan forbids dairy and honey, allows plant-based alternatives.
+    expect(checkDietaryCompliance("Add paneer, curd, ghee, or honey.", ["vegan"])).toEqual({
+      ok: false,
+      violations: expect.arrayContaining(["paneer", "curd", "ghee", "honey"]),
+    });
+    expect(checkDietaryCompliance("Have tofu, dal, soy milk, and peanut butter with roti.", ["vegan"])).toEqual({
+      ok: true,
+      violations: [],
+    });
+
+    // Jain forbids root vegetables in addition to eggs and meat.
+    expect(checkDietaryCompliance("Cook dal with onion, garlic, and potato.", ["jain"])).toEqual({
+      ok: false,
+      violations: expect.arrayContaining(["onion", "garlic", "potato"]),
+    });
+    expect(checkDietaryCompliance("Have moong dal with paneer and cucumber salad.", ["jain"])).toEqual({
+      ok: true,
+      violations: [],
+    });
+
+    // Unset preference defaults to Vegetarian compliance.
+    expect(checkDietaryCompliance("Try an omelette for breakfast.", []).ok).toBe(false);
+    expect(checkDietaryCompliance("Try moong dal chilla with curd.", []).ok).toBe(true);
+
+    // Corrective retry prompt names the violations and format instructions.
+    const retry = buildDietaryCorrectionPrompt(["vegetarian"], ["egg", "omelette"], "chat");
+    expect(retry).toContain("egg, omelette");
+    expect(retry).toMatch(/Vegetarian/i);
+    expect(retry).toMatch(/paneer/i);
+    expect(buildDietaryCorrectionPrompt(["vegan"], ["paneer"], "json")).toMatch(/JSON schema/i);
   });
 });
 
