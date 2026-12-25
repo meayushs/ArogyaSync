@@ -12,7 +12,7 @@ import { SAMPLE_LAB_TEXT, parseLabText, type ParsedLab } from "@/lib/health/lab-
 import { FAILURE_TEXT } from "@/lib/health/kaya";
 import { UPLOAD_ACCEPT, fileProblem } from "@/lib/health/moderation";
 import { newId, useHealth } from "@/lib/health/store";
-import type { DocEntry, LabMetric, MetricKey, Sex, Zone } from "@/lib/health/types";
+import type { DocEntry, LabMetric, MetricKey, ReferenceBound, Sex, Zone } from "@/lib/health/types";
 import { GROUPS, GROUP_METRICS, METRICS, heartRateZone, systolicZone } from "@/lib/health/zones";
 import { checkScanUpload } from "@/lib/scan.functions";
 import { cn } from "@/lib/utils";
@@ -40,23 +40,23 @@ const BP_FIELDS = {
   heartRate: { label: "Heart rate", unit: "bpm", range: "60–100", min: 30, max: 220, panel: "Core vitals" },
 } as const;
 
-function fieldInfo(key: FieldKey, sex: Sex | undefined) {
+function fieldInfo(key: FieldKey, sex: Sex | undefined, ocrRange?: ReferenceBound | null) {
   if (isVitalField(key)) return BP_FIELDS[key];
   const ref = METRICS[key];
-  return { label: ref.label, unit: ref.unit, range: ref.targetFor(sex), min: ref.min, max: ref.max, panel: GROUPS.find((g) => g.key === ref.group)?.label ?? "" };
+  return { label: ref.label, unit: ref.unit, range: ref.targetFor(sex, ocrRange), min: ref.min, max: ref.max, panel: GROUPS.find((g) => g.key === ref.group)?.label ?? "" };
 }
 
 /** Status of one reviewed value: a band, or null when the number is missing or implausible. */
-export function reviewStatus(key: FieldKey, raw: string, sex?: Sex): Zone | "check" | "plain" | null {
+export function reviewStatus(key: FieldKey, raw: string, sex?: Sex, ocrRange?: ReferenceBound | null): Zone | "check" | "plain" | null {
   if (raw.trim() === "") return null;
   const n = Number(raw);
-  const { min, max } = fieldInfo(key, sex);
+  const { min, max } = fieldInfo(key, sex, ocrRange);
   if (!Number.isFinite(n) || n < min || n > max) return "check";
   if (key === "systolic") return systolicZone(n);
   // The app bands blood pressure on the systolic value only.
   if (key === "diastolic") return "plain";
   if (key === "heartRate") return heartRateZone(n);
-  return METRICS[key].zone(n, sex);
+  return METRICS[key].zone(n, sex, ocrRange);
 }
 
 const STEPS = ["Upload report", "Review & edit", "Saved"] as const;
@@ -80,6 +80,7 @@ export function LabScanner() {
   const [source, setSource] = useState<Source | null>(null);
   const [phase, setPhase] = useState<Phase>("empty");
   const [rows, setRows] = useState<Row[]>([]);
+  const [ocrRanges, setOcrRanges] = useState<Partial<Record<MetricKey, ReferenceBound>>>({});
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<DocEntry["kind"]>("lab");
   const [dragging, setDragging] = useState(false);
@@ -106,6 +107,7 @@ export function LabScanner() {
     setSaved(false);
     setPhase(review ? "review" : "empty");
     setRows([]);
+    setOcrRanges({});
     setShowProblems(false);
     setTitle(name);
   };
@@ -126,6 +128,7 @@ export function LabScanner() {
     setMedications([]); setScheduleMessage(""); setMedEdit(null);
     setPhase("empty");
     setRows([]);
+    setOcrRanges({});
     setTitle("");
     setShowProblems(false);
     setPreview(false);
@@ -137,6 +140,7 @@ export function LabScanner() {
     if (parsed.diastolic !== undefined) next.push(row("diastolic", String(parsed.diastolic)));
     if (parsed.heartRate !== undefined) next.push(row("heartRate", String(parsed.heartRate)));
     for (const m of parsed.metrics) next.push(row(m.key, String(m.value)));
+    setOcrRanges(parsed.ocrRanges ?? {});
     setRows(next);
     setPhase("review");
     if (!next.length && kind === "lab") {
@@ -201,7 +205,7 @@ export function LabScanner() {
       return;
     }
     const bad = rows.filter((r) => {
-      const status = reviewStatus(r.key, r.value, sex);
+      const status = reviewStatus(r.key, r.value, sex, isVitalField(r.key) ? undefined : ocrRanges[r.key]);
       return status === null || status === "check";
     });
     if (bad.length) {
@@ -241,7 +245,7 @@ export function LabScanner() {
 
   const used = new Set(rows.map((r) => r.key));
   const flagged = rows.filter((r) => {
-    const status = reviewStatus(r.key, r.value, sex);
+    const status = reviewStatus(r.key, r.value, sex, isVitalField(r.key) ? undefined : ocrRanges[r.key]);
     return status === "borderline" || status === "danger";
   }).length;
 
@@ -419,8 +423,9 @@ export function LabScanner() {
               </div>
               <ul>
                 {rows.map((r) => {
-                  const info = fieldInfo(r.key, sex);
-                  const status = reviewStatus(r.key, r.value, sex);
+                  const ocrRef = isVitalField(r.key) ? undefined : ocrRanges[r.key];
+                  const info = fieldInfo(r.key, sex, ocrRef);
+                  const status = reviewStatus(r.key, r.value, sex, ocrRef);
                   const problem = status === "check" || (status === null && showProblems);
                   return (
                     <li key={r.id} className="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_7.5rem_5rem_7.5rem_2.25rem] sm:gap-y-2 sm:py-2.5">
@@ -497,11 +502,14 @@ export function LabScanner() {
                       return (
                         <SelectGroup key={g.key}>
                           <SelectLabel className="eyebrow">{g.label}</SelectLabel>
-                          {keys.map((k) => (
-                            <SelectItem key={k} value={k}>
-                              {fieldInfo(k, sex).label}
-                            </SelectItem>
-                          ))}
+                          {keys.map((k) => {
+                            const info = fieldInfo(k, sex);
+                            return (
+                              <SelectItem key={k} value={k}>
+                                {info.label} ({info.unit})
+                              </SelectItem>
+                            );
+                          })}
                         </SelectGroup>
                       );
                     })}

@@ -14,6 +14,7 @@ export const PANEL_NAMES = [
   "kidney",
   "cbc",
   "thyroidVitamins",
+  "ironProfile",
 ] as const;
 export type PanelName = (typeof PANEL_NAMES)[number];
 
@@ -34,6 +35,7 @@ export const checkupSchema = z.object({
       kidney: values,
       cbc: values,
       thyroidVitamins: values,
+      ironProfile: values,
     })
     .default({
       coreVitals: {},
@@ -43,6 +45,7 @@ export const checkupSchema = z.object({
       kidney: {},
       cbc: {},
       thyroidVitamins: {},
+      ironProfile: {},
     }),
   rawFileName: label(160),
   kind: z.enum(["vitals", "lab", "prescription"]),
@@ -60,6 +63,7 @@ const PANEL_OF: Record<MetricGroup, PanelName> = {
   kidney: "kidney",
   cbc: "cbc",
   thyroid: "thyroidVitamins",
+  iron: "ironProfile",
 };
 
 /** Drops keys whose value is undefined so the result fits exact optional types. */
@@ -78,6 +82,7 @@ export function checkupFromEntry(entry: Entry): Checkup {
     kidney: {},
     cbc: {},
     thyroidVitamins: {},
+    ironProfile: {},
   };
   const put = (panel: PanelName, key: string, value: number | undefined) => {
     if (value !== undefined && Number.isFinite(value)) panels[panel][key] = value;

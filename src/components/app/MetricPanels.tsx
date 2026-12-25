@@ -10,6 +10,7 @@ import {
   ClipboardList,
   ChevronRight,
   Info,
+  Magnet,
   Sun,
   TestTubes,
   type LucideIcon,
@@ -34,6 +35,7 @@ const PANEL_ICON: Record<MetricGroup, LucideIcon> = {
   kidney: Bean,
   cbc: TestTubes,
   thyroid: Sun,
+  iron: Magnet,
 };
 
 /** Dashboard reference copy only; measured units and clinical ranges stay unchanged. */
@@ -146,7 +148,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
               <ChevronRight size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
               </div>
               <h3 className="mt-3 truncate text-base font-semibold tracking-tight">Health summary</h3>
-              <p className="mt-2 text-[11px] text-muted-foreground">Across your seven panels</p>
+              <p className="mt-2 text-[11px] text-muted-foreground">Across your {panels.length} panels</p>
               <dl className="mt-4 grid gap-2.5">
                 {[
                   ["Panels recorded", `${recorded} of ${panels.length}`],
@@ -351,8 +353,9 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                             </div>
                           </dl>
                           <p className="mt-3 whitespace-normal text-xs leading-relaxed text-muted-foreground">
-                            Ranges follow WHO and standard clinical references, and adjust for sex
-                            where it matters.
+                            {r.standardSource === "WHO"
+                              ? "Evaluated strictly against official World Health Organization (WHO) cutoffs, adjusted for sex where specified."
+                              : "Prioritizes your scanned lab report's biological reference range when available; otherwise falls back to standard clinical ranges adjusted for sex."}
                           </p>
                           <button
                             type="button"
