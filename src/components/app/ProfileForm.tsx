@@ -449,10 +449,6 @@ export function ProfileForm() {
               onChange={setDiet}
               options={DIETS.map((d) => ({ value: d, label: DIET_LABEL[d] }))}
             />
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Used by KayaSaiyam AI for every food and meal suggestion. Vegetarian excludes eggs,
-              meat, fish, and seafood.
-            </p>
           </Group>
         </div>
       </Card>
