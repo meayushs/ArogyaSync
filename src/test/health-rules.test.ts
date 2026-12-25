@@ -13,6 +13,7 @@ import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
 import { buildSnapshot, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
 import { addStepTotals, addWatchPoints, checkupFromWatchDay, civilFilter, dayStamp, localDay, rollUpBody, sampleWatchWeek, sleepText, watchDayWrite, watchDays, watchWindow, wearerClock, type WatchFold } from "@/lib/health/watch";
+import { tiltScaleForSize } from "@/lib/motion";
 import { METRICS, systolicZone } from "@/lib/health/zones";
 
 describe("Overview AI question handoff", () => {
@@ -916,5 +917,14 @@ describe("Vitals Trends ranges and filters", () => {
       "Try paneer, sprouts, dal, and low-salt sabzi with curd instead.",
     ].join("\n");
     expect(checkDietaryCompliance(safeInsight, ["vegetarian"]).ok).toBe(true);
+  });
+
+  it("scales VelocityTilt proportionally for wide insight cards to match narrow card edge depth", () => {
+    expect(tiltScaleForSize(380, 240)).toEqual({ scaleX: 1, scaleY: 1 });
+    const wide = tiltScaleForSize(1180, 220);
+    expect(wide.scaleY).toBeGreaterThanOrEqual(0.3);
+    expect(wide.scaleY).toBeLessThanOrEqual(0.4);
+    expect(wide.scaleX).toBe(1);
+    expect(tiltScaleForSize(0, 0)).toEqual({ scaleX: 1, scaleY: 1 });
   });
 });

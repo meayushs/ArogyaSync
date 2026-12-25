@@ -79,7 +79,7 @@ export function TrendInsightCard({
   const waiting = payload !== null && (debouncedPayload === null || payloadKey !== `${debouncedPayload.metricKeys.join(",") || "overall"}|${debouncedPayload.rangeLabel}|${debouncedPayload.latestTimestamp}` || query.isFetching);
 
   return (
-    <VelocityTilt>
+    <VelocityTilt matchEdgeDepth>
       <article
         aria-label="KayaSaiyam AI Insight"
         data-trend-insight-card
