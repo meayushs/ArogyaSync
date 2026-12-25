@@ -1,14 +1,39 @@
 import { Moon, Sun } from "lucide-react";
+import { useState } from "react";
 import { useTheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
-// Both icons are always present and layered; the theme class on <html> decides which one shows,
-// so the right icon is there before the first paint and the swap runs in parallel on the compositor.
-const icon =
-  "pointer-events-none absolute inset-0 m-auto size-[18px] will-change-transform transition-[opacity,scale,rotate,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:scale-100! motion-reduce:rotate-0! motion-reduce:transition-none";
+const baseIcon =
+  "pointer-events-none absolute inset-0 m-auto size-[19px] will-change-transform motion-reduce:transform-none! motion-reduce:transition-none";
 
-/** Round light/dark button: an amber sun and an indigo moon turn past each other. The saved choice is untouched. */
+/**
+ * Borderless celestial theme toggle:
+ * - Light → Dark: Sun sets down-right while Moon rises in from the left.
+ * - Dark → Light: Moon sets down-right while Sun rises in from the left.
+ * Both icons stay mounted and resting visibility follows the `.dark` class on <html>,
+ * so there is no flash before paint and rapid clicks can never desync the active icon.
+ */
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
+  const [motionState, setMotionState] = useState<{ dir: "to-dark" | "to-light"; seq: number } | null>(null);
+
+  const handleClick = () => {
+    const isDarkNow =
+      typeof document !== "undefined"
+        ? document.documentElement.classList.contains("dark")
+        : theme === "dark";
+    const nextDir = isDarkNow ? "to-light" : "to-dark";
+    setMotionState((prev) => ({ dir: nextDir, seq: (prev?.seq ?? 0) + 1 }));
+    toggle();
+  };
+
+  // Ignore any completed/stale direction if the theme changed externally (e.g. from Settings).
+  const active =
+    motionState &&
+    ((motionState.dir === "to-dark" && theme === "dark") ||
+      (motionState.dir === "to-light" && theme === "light"))
+      ? motionState
+      : null;
 
   return (
     <button
@@ -16,21 +41,42 @@ export function ThemeToggle() {
       role="switch"
       aria-checked={theme === "dark"}
       aria-label="Dark theme"
-      onClick={toggle}
-      className="tap relative flex size-10 shrink-0 items-center justify-center rounded-full border bg-card/70 outline-hidden transition-[background-color,scale] duration-150 hover:bg-card active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas-top"
+      onClick={handleClick}
+      className="tap group relative inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-transparent text-foreground outline-hidden transition-transform duration-150 active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas-top max-md:size-10"
     >
-      <Sun
-        aria-hidden
-        data-theme-icon="light"
-        strokeWidth={1.5}
-        className={`${icon} rotate-0 scale-100 fill-sun-fill text-sun opacity-100 dark:rotate-90 dark:scale-50 dark:blur-[4px] dark:opacity-0`}
-      />
-      <Moon
-        aria-hidden
-        data-theme-icon="dark"
-        strokeWidth={1.5}
-        className={`${icon} -rotate-90 scale-50 blur-[4px] dark:blur-none fill-moon-fill text-moon opacity-0 dark:rotate-0 dark:scale-100 dark:opacity-100`}
-      />
+      <span
+        key={active?.seq ?? 0}
+        className="relative block size-7 overflow-hidden transition-transform duration-200 ease-out group-hover:scale-110 motion-reduce:transform-none!"
+      >
+        <Sun
+          aria-hidden
+          data-theme-icon="light"
+          strokeWidth={1.65}
+          className={cn(
+            baseIcon,
+            "fill-sun-fill text-sun opacity-100 dark:opacity-0",
+            active?.dir === "to-dark"
+              ? "celestial-set-right"
+              : active?.dir === "to-light"
+                ? "celestial-rise-left"
+                : "",
+          )}
+        />
+        <Moon
+          aria-hidden
+          data-theme-icon="dark"
+          strokeWidth={1.65}
+          className={cn(
+            baseIcon,
+            "fill-moon-fill text-moon opacity-0 dark:fill-primary/20 dark:text-primary dark:opacity-100",
+            active?.dir === "to-dark"
+              ? "celestial-rise-left"
+              : active?.dir === "to-light"
+                ? "celestial-set-right"
+                : "",
+          )}
+        />
+      </span>
     </button>
   );
 }

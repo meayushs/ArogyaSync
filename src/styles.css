@@ -644,11 +644,54 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
   }
 }
 
+/* Celestial theme toggle: departing body sets down-right, arriving body rises from left */
+@keyframes celestial-set-right {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  55% {
+    opacity: 0.4;
+    transform: translate3d(9px, 3px, 0) rotate(20deg) scale(0.86);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(15px, 9px, 0) rotate(38deg) scale(0.72);
+  }
+}
+
+@keyframes celestial-rise-left {
+  0% {
+    opacity: 0;
+    transform: translate3d(-15px, 9px, 0) rotate(-26deg) scale(0.74);
+  }
+  45% {
+    opacity: 0.65;
+    transform: translate3d(-5px, 1px, 0) rotate(-8deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+.celestial-set-right {
+  animation: celestial-set-right 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.celestial-rise-left {
+  animation: celestial-rise-left 440ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wave-front,
   .wave-back,
   .shimmer {
     animation: none;
+  }
+  .celestial-set-right,
+  .celestial-rise-left {
+    animation: none !important;
   }
 }
 
