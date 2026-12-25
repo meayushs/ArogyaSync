@@ -4,6 +4,7 @@ import { ArrowUpRight, Eye, EyeOff } from "lucide-react";
 import { ContentReveal } from "@/components/craft/ContentReveal";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { BrandLogo } from "./BrandLogo";
+import { IconMorph } from "@/components/craft/IconMorph";
 
 const FACTS: [string, string][] = [
   ["40", "checkup values tracked across seven panels, from lipids to thyroid"],
@@ -25,7 +26,7 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
         <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6"><ThemeToggle /></div>
         <main className="auth-stage relative mx-auto grid w-full max-w-7xl flex-1 items-center gap-8 px-5 py-6 sm:px-10 sm:py-8 lg:grid-cols-2 lg:gap-14 lg:px-16 lg:py-4">
           <section className="auth-intro flex min-w-0 flex-col items-start">
-            <div>
+            <div data-milestone-reveal>
               <p className="auth-eyebrow text-sm">{signup ? "Get started" : mode === "forgot" ? "Let’s get you back in" : "Welcome back"}</p>
               <h1 className="auth-headline mt-3 max-w-md text-3xl font-bold leading-[1.08] tracking-tight sm:text-4xl lg:text-[44px]">
                 {signup ? "Start tracking with clarity." : mode === "forgot" ? "Back to your health record." : "Your health, all in one place."}
@@ -132,7 +133,7 @@ export function AuthField({
         type={revealPassword && visible ? "text" : input.type}
       />
       {revealPassword && <button type="button" aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} onClick={() => setVisible(!visible)} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-xl text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-        {visible ? <EyeOff aria-hidden="true" size={18} strokeWidth={1.5} /> : <Eye aria-hidden="true" size={18} strokeWidth={1.5} />}
+        <IconMorph state={visible ? "visible" : "hidden"}>{visible ? <EyeOff size={18} strokeWidth={1.5} /> : <Eye size={18} strokeWidth={1.5} />}</IconMorph>
       </button>}
       </div>
       {error ? (

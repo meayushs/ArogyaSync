@@ -136,7 +136,7 @@ function CustomRange({ active, window, onApply }: { active: boolean; window: Tim
           {active ? `${format(window.start, "d MMM")} – ${format(window.end, "d MMM yy")}` : "Custom Range"}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={10} collisionPadding={12} aria-label="Custom range" className={cn(popoverCls, "w-[min(20rem,calc(100vw-1.5rem))] max-h-(--radix-popover-content-available-height) overflow-y-auto")}>
+      <PopoverContent align="end" sideOffset={10} collisionPadding={12} data-focus-popover aria-label="Custom range" className={cn(popoverCls, "w-[min(20rem,calc(100vw-1.5rem))] max-h-(--radix-popover-content-available-height) overflow-y-auto")}>
         <form
           className="grid gap-3"
           onSubmit={(e) => {
@@ -228,7 +228,7 @@ export function TrendFilterBar({
 
   return (
     <section aria-label="Time range and filters" data-trend-filters className="surface mb-8 p-3 sm:p-4">
-      <div className="no-scrollbar -mx-1 flex snap-x items-center gap-2 overflow-x-auto px-1 py-1 md:flex-wrap md:justify-between md:overflow-visible">
+      <div className="momentum-strip no-scrollbar -mx-1 flex snap-x items-center gap-2 overflow-x-auto px-1 py-1 md:flex-wrap md:justify-between md:overflow-visible">
         <div role="radiogroup" aria-label="Time range" className="inline-flex shrink-0 rounded-full border bg-secondary p-1">
           {RANGE_KEYS.map((key) => {
             const on = choice === key;
@@ -273,7 +273,7 @@ export function TrendFilterBar({
               )}
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" sideOffset={10} collisionPadding={12} aria-label="Filters" className={cn(popoverCls, "grid w-[calc(100vw-1.5rem)] max-w-sm gap-4 overflow-y-auto max-h-(--radix-popover-content-available-height)")}>
+          <PopoverContent align="start" sideOffset={10} collisionPadding={12} data-focus-popover aria-label="Filters" className={cn(popoverCls, "grid w-[calc(100vw-1.5rem)] max-w-sm gap-4 overflow-y-auto max-h-(--radix-popover-content-available-height)")}>
             <FilterGroups stacked filters={filters} onChange={onFilters} />
             <PopoverPrimitive.Arrow asChild>
               <span className={caretCls} />

@@ -1,7 +1,9 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { spring } from "@/lib/motion";
+import { captureConfirmation } from "@/lib/confirmation";
+import { IconMorph } from "./IconMorph";
 import { cn } from "@/lib/utils";
 
 type Phase = "idle" | "running" | "done";
@@ -25,6 +27,7 @@ export function ProgressButton({
   disabled?: boolean;
   className?: string;
 }) {
+  const reduced = useReducedMotion();
   const [phase, setPhase] = useState<Phase>("idle");
   const [pct, setPct] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -33,12 +36,14 @@ export function ProgressButton({
 
   const run = async () => {
     if (phase !== "idle") return;
+    const confirm = captureConfirmation();
     setPct(0);
     setPhase("running");
     try {
       await onRun((value) => setPct(Math.max(0, Math.min(100, Math.round(value)))));
       setPct(100);
       setPhase("done");
+      confirm();
       timer.current = setTimeout(() => setPhase("idle"), 2600);
     } catch (error) {
       setPhase("idle");
@@ -55,10 +60,10 @@ export function ProgressButton({
         disabled={disabled || phase !== "idle"}
         aria-busy={running}
         initial={false}
-        animate={{ height: running ? 16 : 44, borderRadius: 999 }}
-        transition={spring}
+        animate={{ scale: 1 }}
+        transition={reduced ? { duration: 0 } : spring}
         className={cn(
-          "relative min-w-0 flex-1 overflow-hidden text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+          "press-feedback relative h-11 min-w-0 flex-1 overflow-hidden text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
           phase === "idle" && "bg-primary text-primary-foreground hover:bg-primary-hover",
           phase === "running" && "ticks border bg-secondary",
           phase === "done" && "bg-zone-normal-tint text-zone-normal",
@@ -73,14 +78,15 @@ export function ProgressButton({
             aria-valuenow={pct}
             aria-label={label}
             className="ticks-fill absolute inset-y-0 left-0 min-w-4 rounded-full bg-primary"
-            initial={{ width: "0%" }}
-            animate={{ width: `${pct}%` }}
+            style={{ width: "100%", transformOrigin: "left" }}
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: pct / 100 }}
             transition={spring}
           >
             <span className="absolute right-1 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary-foreground" />
           </motion.span>
         )}
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence initial={false}>
           {phase === "idle" && (
             <motion.span
               key="idle"
@@ -88,7 +94,7 @@ export function ProgressButton({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.12 }}
-              className="flex items-center justify-center gap-2 px-4"
+              className="absolute inset-0 flex items-center justify-center gap-2 px-4"
             >
               {icon}
               <span className="truncate">{label}</span>
@@ -101,9 +107,9 @@ export function ProgressButton({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
               transition={spring}
-              className="flex items-center justify-center gap-2 px-4"
+              className="absolute inset-0 flex items-center justify-center gap-2 px-4"
             >
-              <Check size={16} strokeWidth={1.5} />
+              <IconMorph state="done"><Check size={16} strokeWidth={1.5} /></IconMorph>
               <span className="truncate">{doneLabel}</span>
             </motion.span>
           )}
@@ -112,11 +118,11 @@ export function ProgressButton({
       <AnimatePresence initial={false}>
         {running && (
           <motion.span
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: 40, opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={spring}
-            className="num overflow-hidden text-right text-xs text-foreground"
+            className="num w-10 overflow-hidden text-right text-xs text-foreground"
           >
             {pct}%
           </motion.span>

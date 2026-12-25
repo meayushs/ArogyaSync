@@ -394,6 +394,7 @@ export function LabScanner() {
         </div>
 
         <Handoff
+          wipe={phase === "review"}
           loading={phase === "loading"}
           skeleton={
             <div className="grid gap-2">

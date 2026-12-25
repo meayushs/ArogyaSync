@@ -86,3 +86,8 @@
 - [x] Overview live cards, medicine/adherence AI context, optional PDF and paginated JSON export, backup and complete account cleanup.
 - [x] 143 tests pass; isolated 375px/1280px checks pass in both themes, including listening simulation, text fallback, pill CRUD/adherence/rollback, calendar/JSON/PDF downloads and synthetic prescription PDF review. Build clean.
 - [ ] Owner to verify actual microphone recognition, live Groq prescription extraction and AI context, persistent signed-in saves, OS notifications and calendar import on real phones. User-managed Supabase cannot issue an agent session; no publication or real-device delivery verification performed.
+
+## Interaction polish
+- [ ] Shared confirmation feedback, icon morphs, selected mask reveals and reduced-motion safeguards.
+- [ ] Task continuity, focus overlays, mobile hit areas and progressive medicine controls; preserve services and navigation.
+- [ ] Full tests and 375px/1280px light/dark browser checks, including reduced motion and failed saves.

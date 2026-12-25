@@ -618,3 +618,52 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
     animation: none;
   }
 }
+
+/* Task motion: fixed footprints, transform/opacity feedback, no route delays. */
+@utility press-feedback {
+  transition: transform 100ms ease-out, opacity 100ms ease-out, background-color 120ms ease-out;
+  &:active:not(:disabled) { transform: scale(0.98); }
+}
+[data-confirmed] {
+  position: relative;
+  animation: confirm-press 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-confirmed]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--primary);
+  border-radius: inherit;
+  animation: confirm-halo 320ms ease-out both;
+}
+@keyframes confirm-press { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.03); } }
+@keyframes confirm-halo { from { transform: scale(1); opacity: 0.5; } to { transform: scale(1.12); opacity: 0; } }
+[data-milestone-reveal] { animation: milestone-wipe 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes milestone-wipe { from { clip-path: inset(0 0 100% 0); opacity: 0; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+.task-scrim { backdrop-filter: blur(2px); }
+body:has([data-focus-popover][data-state="open"])::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: var(--scrim);
+  backdrop-filter: blur(2px);
+}
+.kaya-textarea { field-sizing: content; max-height: 10rem; overflow-y: auto; }
+@media (width < 768px) {
+  .momentum-strip {
+    overscroll-behavior-x: contain;
+    scroll-behavior: smooth;
+    mask-image: linear-gradient(to right, transparent, black 6px, black calc(100% - 6px), transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  [data-mask-reveal], [data-milestone-reveal] { clip-path: none !important; opacity: 1 !important; }
+  [data-confirmed], .press-feedback:active { transform: none !important; }
+  [data-confirmed]::after { display: none; }
+  .task-scrim, body:has([data-focus-popover])::after { backdrop-filter: none; }
+  [data-theme-icon] { filter: none !important; }
+}

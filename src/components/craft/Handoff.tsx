@@ -11,11 +11,13 @@ export function Handoff({
   skeleton,
   children,
   className,
+  wipe = false,
 }: {
   loading: boolean;
   skeleton: ReactNode;
   children: ReactNode;
   className?: string;
+  wipe?: boolean;
 }) {
   return (
     <div className={cn("grid", className)} aria-busy={loading}>
@@ -29,6 +31,7 @@ export function Handoff({
         ) : (
           <ContentReveal
             key="content"
+            wipe={wipe}
             className="col-start-1 row-start-1 min-w-0"
           >
             {children}

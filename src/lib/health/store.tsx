@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { captureConfirmation } from "@/lib/confirmation";
 import { deleteCheckup, editCheckup, getCheckups, getProfile, saveCheckups, updateProfile, updateSettings } from "@/lib/records.functions";
 import { removeProfilePhoto, setProfilePhoto } from "@/lib/photo.functions";
 import { withEdits, type ValueEdit } from "./edit";
@@ -128,10 +129,12 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   type Row = NonNullable<typeof row>;
   const saveProfile = useCallback(
     async (fields: ProfileFields) => {
+      const confirm = captureConfirmation();
       try {
         const res = await putProfile({ data: fields });
         if (!res.ok) throw new Error(res.reason);
         queryClient.setQueryData<Row>(profileKey, res.profile);
+        confirm();
         return true;
       } catch (error) {
         console.error("Saving the profile failed:", error instanceof Error ? error.message : error);
@@ -174,6 +177,7 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
 
   const saveSettings = useCallback(
     (next: Settings) => {
+      const confirm = captureConfirmation();
       const before = queryClient.getQueryData<Row>(profileKey)?.settings;
       const apply = (value: Settings) => queryClient.setQueryData<Row>(profileKey, (old) => (old ? { ...old, settings: value } : old));
       apply(next);
@@ -181,7 +185,7 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
         .then((res) => (res.ok ? null : res.reason))
         .catch((error: unknown) => (error instanceof Error ? error.message : "unknown"))
         .then((problem) => {
-          if (!problem) return;
+          if (!problem) { confirm(); return; }
           console.error("Saving a preference failed:", problem);
           if (before) apply(before);
           toast.error("That preference could not be saved. Check your connection and try again.");
@@ -197,12 +201,13 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
 
   const addEntry = useCallback(
     (entry: Entry) => {
+      const confirm = captureConfirmation();
       setEntries((list) => sortDesc([entry, ...list]));
       return save({ data: { checkups: [checkupFromEntry(entry)] }, headers: { "Idempotency-Key": entry.id } })
         .then((res) => (res.ok ? null : res.reason))
         .catch((error: unknown) => (error instanceof Error ? error.message : "unknown"))
         .then((problem) => {
-          if (!problem) return true;
+          if (!problem) { confirm(); return true; }
           console.error("Saving a record failed:", problem);
           setEntries((list) => list.filter((e) => e.id !== entry.id));
           toast.error("That record could not be saved. Check your connection and try again.");

@@ -165,12 +165,12 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
   const newest = notes[0]?.id;
   useEffect(() => {
     if (newest === undefined || !window.matchMedia("(max-width: 767px)").matches) return;
-    list.current?.querySelector(`[data-note="${newest}"]`)?.scrollIntoView({ block: "end", behavior: "smooth" });
+    list.current?.querySelector(`[data-note="${newest}"]`)?.scrollIntoView({ block: "end", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [newest]);
 
   /** The question box. Phones show it pinned above the dock at the end of the conversation; wider screens show it under the title. */
   const composer = (id: string) => (
-    <form
+    <motion.form layout="position" transition={{ duration: 0.2 }}
       onSubmit={(e) => {
         e.preventDefault();
         void submit(text);
@@ -241,14 +241,14 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
             }
           }}
           placeholder="Write anything, from a quick hello to a question about your report"
-          className="min-h-12 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70 md:text-[15px]"
+          className="kaya-textarea min-h-12 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70 md:text-[15px]"
         />
         <button type="submit" disabled={busy || (picked ? !picked.upload : text.trim().length < 1)} className={`${btnPrimary} h-10 max-md:h-11 max-md:shrink-0`}>
           Ask
           <CornerDownLeft {...ic} />
         </button>
       </div>
-    </form>
+    </motion.form>
   );
 
   return (
@@ -284,7 +284,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
       <ol ref={list} className="divide-y max-md:flex max-md:flex-col-reverse max-md:divide-y-reverse">
         <AnimatePresence initial={false}>
           {notes.map((note) => (
-            <motion.li key={note.id} data-note={note.id} layout="position" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={spring} className="grid gap-4 px-5 py-6 max-md:scroll-mb-44 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:px-7">
+            <motion.li key={note.id} data-note={note.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={spring} className="grid gap-4 px-5 py-6 max-md:scroll-mb-44 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:px-7">
               <div className="num text-[11px] leading-relaxed text-muted-foreground">
                 <div className="text-foreground">Entry {String(note.id).padStart(2, "0")}</div>
                 <div>{fmtStamp(note.at)}</div>
@@ -298,6 +298,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                   </span>
                 )}
                 <Handoff
+                  wipe
                   loading={note.answer === null && note.failure === null && !note.refusal}
                   skeleton={
                     <div className="grid gap-3">

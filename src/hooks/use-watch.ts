@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { captureConfirmation } from "@/lib/confirmation";
 import { isVitals } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
 import { SAMPLE_WATCH_NOTE, localDay, type WatchFailure } from "@/lib/health/watch";
@@ -49,14 +50,16 @@ export function useWatch() {
   );
 
   const sync = useMutation({
+    onMutate: () => ({ confirm: captureConfirmation() }),
     mutationFn: () => {
       // The device's own date and clock offset, so each day's total is for the wearer's day, not a UTC day.
       const now = new Date();
       return runSync({ data: { today: localDay(now), offsetMinutes: -now.getTimezoneOffset() } });
     },
-    onSuccess: async (res) => {
+    onSuccess: async (res, _v, ctx) => {
       await refresh();
       if (!res.ok) return void toast.error(watchProblem(res.reason, res.detail));
+      if (res.days) ctx?.confirm();
       const missed = Object.values(res.parts).filter((p) => p === "failed").length;
       toast.success(
         res.days
