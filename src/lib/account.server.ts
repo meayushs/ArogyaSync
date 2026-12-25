@@ -1,3 +1,4 @@
+import { logEvent } from "./production.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { MongoError, withDb, type MongoFailure } from "./mongo.server";
 
@@ -11,7 +12,7 @@ export async function eraseAccount(userId: string): Promise<EraseResult> {
   try {
     await withDb((db) =>
       Promise.all(
-        ["checkups", "ai_consultations", "health_connections", "oauth_states", "users"].map((name) =>
+        ["checkups", "ai_consultations", "health_connections", "oauth_states", "users", "user_roles", "idempotency_keys"].map((name) =>
           db.collection(name).deleteMany({ userId }),
         ),
       ),
@@ -27,9 +28,7 @@ export async function eraseAccount(userId: string): Promise<EraseResult> {
   ]);
   const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
   if (error && error.status !== 404) {
-    console.error(
-      `[Account] The sign-in could not be deleted: ${error.name} (${error.status ?? "no status"})`,
-    );
+    logEvent("error", "account", "operation_failed");
     return { ok: false, reason: "auth" };
   }
   return { ok: true };

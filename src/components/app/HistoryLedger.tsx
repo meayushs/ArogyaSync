@@ -12,6 +12,7 @@ import type { Entry, Sex, Zone } from "@/lib/health/types";
 import { sleepText } from "@/lib/health/watch";
 import { METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "@/lib/health/zones";
 import { spring } from "@/lib/motion";
+import { RecordCoverage } from "./RecordCoverage";
 import { EditMetricModal } from "./EditMetricModal";
 import { ZoneBadge, zoneText } from "./ZoneBadge";
 import { btnQuiet, ic, iconBtn } from "./styles";
@@ -110,6 +111,7 @@ export function HistoryLedger({
       {rows.length === 0 ? (
         <div className="px-6 py-14 text-center text-sm text-muted-foreground">
           {entries.length === 0 ? "No records yet. Log a reading or scan a report above." : "No records match this search."}
+          {entries.length > 0 && <button type="button" className={`${btnQuiet} mt-3 min-h-11`} onClick={() => { onQuery(""); onFilter("all"); }}>Reset search and filters</button>}
         </div>
       ) : (
         <ul>
@@ -208,6 +210,7 @@ export function HistoryLedger({
         </div>
       )}
 
+      <RecordCoverage />
       <EditMetricModal entry={entries.find((e) => e.id === editId) ?? null} onClose={() => setEditId(null)} />
     </section>
   );

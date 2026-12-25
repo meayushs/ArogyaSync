@@ -282,7 +282,7 @@ export function LabScanner() {
               </div>
             </div>
           )}
-          {source?.type === "file" && source.url && <img src={source.url} alt="Uploaded report preview" className="h-full w-full object-contain" />}
+          {source?.type === "file" && source.url && <img loading="lazy" decoding="async" src={source.url} alt="Uploaded report preview" className="h-full w-full object-contain" />}
           {source?.type === "file" && !source.url && (
             <div className="grid justify-items-center gap-2 px-6 text-center">
               <FileText size={28} strokeWidth={1.5} className="text-muted-foreground" />
@@ -514,7 +514,7 @@ export function LabScanner() {
         onAction={() => setPreview(false)}
         wide
       >
-        {source?.type === "file" && source.url && <img src={source.url} alt="Uploaded report" className="mx-auto max-h-[52vh] w-auto object-contain" />}
+        {source?.type === "file" && source.url && <img loading="lazy" decoding="async" src={source.url} alt="Uploaded report" className="mx-auto max-h-[52vh] w-auto object-contain" />}
         {source?.type === "file" && !source.url && (
           <dl className="grid gap-px bg-border text-sm">
             <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 bg-card px-6 py-3">

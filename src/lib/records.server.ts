@@ -1,4 +1,6 @@
 import type { Db } from "mongodb";
+import { PAGE_SIZE, cursorFilter, type RecordCursor } from "./production";
+import { logEvent } from "./production.server";
 import { PANEL_NAMES, checkupSchema, type Checkup, type PanelName } from "./health/rows";
 import { profileFromStored, settingsFromStored, type ProfileFields, type Settings } from "./health/profile";
 import { MongoError, withDb, type MongoFailure } from "./mongo.server";
@@ -104,10 +106,24 @@ export const loadProfile = (userId: string, claims: Claims) =>
     withDb(async (db) => ({ ok: true as const, profile: await readProfile(db, userId, claims) })),
   );
 
-export const listCheckups = (userId: string) =>
-  attempt(() =>
-    withDb(async (db) => ({ ok: true as const, checkups: await readCheckups(db, userId) })),
-  );
+export const listCheckups = (userId: string, cursor?: RecordCursor | null) =>
+  attempt(() => withDb(async db => {
+    const docs = await checkups(db).find(cursorFilter(userId, cursor)).sort({ recordedAt: -1, _id: -1 }).limit(PAGE_SIZE + 1).toArray();
+    const page = docs.slice(0, PAGE_SIZE);
+    const last = page.at(-1);
+    return { ok: true as const, checkups: page.map(present), nextCursor: docs.length > PAGE_SIZE && last ? { at: last.recordedAt.toISOString(), id: last._id } : null };
+  }));
+
+export const listConsultations = (userId: string, cursor?: RecordCursor | null) =>
+  attempt(() => withDb(async db => {
+    // Legacy ObjectIds are converted to strings in the DTO, then back for cursor comparison.
+    const { ObjectId } = await import("mongodb");
+    const filter = { userId, ...(cursor ? { $or: [{ createdAt: { $lt: new Date(cursor.at) } }, { createdAt: new Date(cursor.at), _id: { $lt: new ObjectId(cursor.id) } }] } : {}) };
+    const docs = await db.collection("ai_consultations").find(filter, { projection: { prompt: 1, response: 1, createdAt: 1 } }).sort({ createdAt: -1, _id: -1 }).limit(21).toArray();
+    const rows = docs.slice(0, 20);
+    const last = rows.at(-1);
+    return { ok: true as const, conversations: rows.map(d => ({ id: String(d._id), prompt: String(d["prompt"] ?? ""), response: String(d["response"] ?? ""), at: d["createdAt"] instanceof Date ? d["createdAt"].toISOString() : "" })), nextCursor: docs.length > 20 && last && last["createdAt"] instanceof Date ? { at: last["createdAt"].toISOString(), id: String(last._id) } : null };
+  }));
 
 export const latestCheckup = (userId: string) =>
   attempt(() =>
@@ -201,7 +217,7 @@ export async function saveConsultation(userId: string, prompt: string, response:
         }),
     );
   } catch {
-    console.error("[KayaSaiyam] The consultation could not be saved to MongoDB.");
+    logEvent("error", "consultation", "save_failed");
   }
 }
 

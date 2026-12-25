@@ -23,14 +23,14 @@ export const MAX_IMAGE_BYTES = 1_200_000;
 export const MAX_TOTAL_BYTES = 2_400_000;
 export const FINDINGS_MAX = 2400;
 
-/** What reaches the server: facts about the chosen file, and its shrunk JPEG copy (one image, or the first pages of a PDF). */
+/** What reaches the server: facts about the chosen file, and its shrunk WebP/JPEG copy (one image, or the first pages of a PDF). */
 export interface UploadPayload {
   name: string;
   mime: string;
   size: number;
   /** The first bytes of the chosen file, base64, so its real type can be confirmed. */
   head: string;
-  /** Base64 JPEG data without the data-URL prefix. */
+  /** Base64 WebP/JPEG data without the data-URL prefix. */
   images: string[];
 }
 
@@ -162,4 +162,12 @@ export type PhotoCategory = (typeof PHOTO_CATEGORIES)[number];
 /** A profile photo is kept only when the check calls it safe and names no unsafe category. Its subject never matters. */
 export function photoAllowed(checked: { safe: boolean; category: PhotoCategory }): boolean {
   return checked.safe && checked.category === "none";
+}
+
+/** MIME is derived from the checked image signature, never a client claim. */
+export function imageDataUrl(data: string): string {
+  const raw = atob(data.slice(0, 20));
+  const mime = sniffType(Uint8Array.from(raw, c => c.charCodeAt(0)));
+  if (mime !== "image/jpeg" && mime !== "image/webp") throw new Error("Invalid prepared image");
+  return `data:${mime};base64,${data}`;
 }

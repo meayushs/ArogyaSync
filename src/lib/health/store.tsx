@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { deleteCheckup, editCheckup, getCheckups, getProfile, saveCheckups, updateProfile, updateSettings } from "@/lib/records.functions";
 import { removeProfilePhoto, setProfilePhoto } from "@/lib/photo.functions";
 import { withEdits, type ValueEdit } from "./edit";
 import { DEFAULT_SETTINGS, EMPTY_PROFILE, GLUCOSE_UNIT_LABEL, glucoseRangeText, glucoseText, type ProfileFields, type Settings } from "./profile";
+import type { RecordCursor } from "../production";
 import type { UploadPayload } from "./moderation";
 import { checkupFromEntry, entryFromCheckup } from "./rows";
 import { buildSeed } from "./seed";
@@ -20,6 +21,9 @@ interface HealthStore {
   /** True when the records could not be loaded. */
   failed: boolean;
   entries: Entry[];
+  hasMore: boolean;
+  loadingMore: boolean;
+  loadMore: () => Promise<void>;
   snapshot: Snapshot;
   profile: Profile;
   /** The full health profile as saved: body metrics, conditions, medicines, diet and picture. */
@@ -46,6 +50,7 @@ const PHOTO_UNCHECKED = "The photo could not be checked right now, so it was not
 
 const Ctx = createContext<HealthStore | null>(null);
 const EMPTY: Entry[] = [];
+type EntryPage = { entries: Entry[]; cursor: RecordCursor | null };
 
 export function newId() {
   return crypto.randomUUID();
@@ -71,7 +76,7 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
     queryFn: async () => {
       const res = await fetchCheckups();
       if (!res.ok) throw new Error(`Records could not be loaded: ${res.reason}`);
-      return sortDesc(res.checkups.flatMap((c) => entryFromCheckup(c) ?? []));
+      return { entries: sortDesc(res.checkups.flatMap((c) => entryFromCheckup(c) ?? [])), cursor: res.nextCursor ?? null };
     },
     staleTime: 60_000,
     retry: 1,
@@ -87,7 +92,21 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
     retry: 1,
   });
 
-  const entries = entriesQuery.data ?? EMPTY;
+  const entries = entriesQuery.data?.entries ?? EMPTY;
+  const [loadingMore, setLoadingMore] = useState(false);
+  const hasMore = !!entriesQuery.data?.cursor;
+  const loadMore = useCallback(async () => {
+    const cursor = queryClient.getQueryData<EntryPage>(entriesKey)?.cursor;
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await fetchCheckups({ data: { cursor } });
+      if (!res.ok) throw new Error(res.reason);
+      const extra = res.checkups.flatMap(c => entryFromCheckup(c) ?? []);
+      queryClient.setQueryData<EntryPage>(entriesKey, old => ({ entries: sortDesc([...new Map([...(old?.entries ?? []), ...extra].map(e => [e.id, e])).values()]), cursor: res.nextCursor ?? null }));
+    } catch { toast.error("Older records could not be loaded. Try again."); }
+    finally { setLoadingMore(false); }
+  }, [queryClient, entriesKey, fetchCheckups, loadingMore]);
   const row = profileQuery.data;
   const profile = useMemo<Profile>(
     () => ({
@@ -172,14 +191,14 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   );
 
   const setEntries = useCallback(
-    (update: (list: Entry[]) => Entry[]) => queryClient.setQueryData<Entry[]>(entriesKey, (list) => update(list ?? [])),
+    (update: (list: Entry[]) => Entry[]) => queryClient.setQueryData<EntryPage>(entriesKey, (page) => ({ entries: update(page?.entries ?? []), cursor: page?.cursor ?? null })),
     [queryClient, entriesKey],
   );
 
   const addEntry = useCallback(
     (entry: Entry) => {
       setEntries((list) => sortDesc([entry, ...list]));
-      void save({ data: { checkups: [checkupFromEntry(entry)] } })
+      void save({ data: { checkups: [checkupFromEntry(entry)] }, headers: { "Idempotency-Key": entry.id } })
         .then((res) => (res.ok ? null : res.reason))
         .catch((error: unknown) => (error instanceof Error ? error.message : "unknown"))
         .then((problem) => {
@@ -194,7 +213,7 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
 
   const removeEntry = useCallback(
     (id: string) => {
-      const removed = queryClient.getQueryData<Entry[]>(entriesKey)?.find((e) => e.id === id);
+      const removed = queryClient.getQueryData<EntryPage>(entriesKey)?.entries.find((e) => e.id === id);
       setEntries((list) => list.filter((e) => e.id !== id));
       void remove({ data: { id } })
         // A record that is already gone counts as deleted.
@@ -246,8 +265,8 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   const ready = !entriesQuery.isPending && !profileQuery.isPending;
   const failed = entriesQuery.isError || profileQuery.isError;
   const value = useMemo(
-    () => ({ userId, ready, failed, entries, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
-    [userId, ready, failed, entries, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample],
+    () => ({ userId, ready, failed, entries, hasMore, loadingMore, loadMore, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
+    [userId, ready, failed, entries, hasMore, loadingMore, loadMore, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

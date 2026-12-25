@@ -1,3 +1,4 @@
+import { ConsultationHistory } from "@/components/app/ConsultationHistory";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
 import { LabExplainer } from "@/components/app/LabExplainer";
@@ -43,6 +44,7 @@ function KayaPage() {
           <LabExplainer />
         </div>
       </div>
+      <ConsultationHistory />
       <div id="diet-plans" className="mt-8 scroll-mt-24">
         <MealSwaps />
       </div>

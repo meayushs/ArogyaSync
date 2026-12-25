@@ -1,3 +1,4 @@
+import { deduplicate, invalidateReadCache } from "./production.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -28,11 +29,11 @@ const deviceClock = z
 export const syncGoogleHealthVitals = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => deviceClock.parse(d))
-  .handler(({ data, context }) => syncWatch(context.userId, data));
+  .handler(({ data, context }) => deduplicate(context.userId, "watch-sync", data, async () => { const res = await syncWatch(context.userId, data); await invalidateReadCache(context.userId); return res; }));
 
 export const loadSampleWatchData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(({ context }) => loadSampleWatch(context.userId));
+  .handler(({ context }) => deduplicate(context.userId, "sample-watch", null, async () => { const res = await loadSampleWatch(context.userId); if (res.ok) await invalidateReadCache(context.userId); return res; }));
 
 export const disconnectGoogleHealth = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

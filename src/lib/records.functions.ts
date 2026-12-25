@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { assertSafeKeys, pageSchema } from "./production";
+import { cachedRead, deduplicate, invalidateReadCache } from "./production.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { eraseAccount } from "./account.server";
 import { profileFieldsSchema, settingsSchema } from "./health/profile";
@@ -10,6 +12,7 @@ import {
   insertCheckups,
   latestCheckup,
   listCheckups,
+  listConsultations,
   loadProfile,
   patchCheckup,
   removeCheckup,
@@ -30,7 +33,13 @@ export const getProfile = createServerFn({ method: "GET" })
 
 export const getCheckups = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(({ context }) => listCheckups(context.userId));
+  .inputValidator((d) => pageSchema.parse(d))
+  .handler(({ context, data }) => cachedRead(context.userId, JSON.stringify(data ?? {}), () => listCheckups(context.userId, data?.cursor)));
+
+export const getConsultations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => pageSchema.parse(d))
+  .handler(({ context, data }) => listConsultations(context.userId, data?.cursor));
 
 export const getLatestCheckup = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -38,13 +47,14 @@ export const getLatestCheckup = createServerFn({ method: "GET" })
 
 export const saveCheckups = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ checkups: z.array(checkupSchema).min(1).max(200) }).parse(d))
-  .handler(({ data, context }) => insertCheckups(context.userId, data.checkups));
+  .inputValidator((d) => { assertSafeKeys(d); return z.object({ checkups: z.array(checkupSchema).min(1).max(200) }).strict().parse(d); })
+  .handler(({ data, context }) => deduplicate(context.userId, "save-checkups", data, async () => { const result = await insertCheckups(context.userId, data.checkups); if (result.ok) await invalidateReadCache(context.userId); return result; }));
 
 export const editCheckup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    id
+  .inputValidator((d) => {
+    assertSafeKeys(d);
+    return id
       .extend({
         panels: z
           .object(
@@ -66,24 +76,24 @@ export const editCheckup = createServerFn({ method: "POST" })
           p.note !== undefined,
         "Nothing to change",
       )
-      .parse(d),
-  )
-  .handler(({ data, context }) => patchCheckup(context.userId, data));
+      .parse(d);
+  })
+  .handler(({ data, context }) => deduplicate(context.userId, "edit-checkup", data, async () => { const result = await patchCheckup(context.userId, data); if (result.ok) await invalidateReadCache(context.userId); return result; }));
 
 export const deleteCheckup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => id.parse(d))
-  .handler(({ data, context }) => removeCheckup(context.userId, data.id));
+  .handler(({ data, context }) => deduplicate(context.userId, "delete-checkup", data, async () => { const result = await removeCheckup(context.userId, data.id); if (result.ok) await invalidateReadCache(context.userId); return result; }));
 
 export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => profileFieldsSchema.parse(d))
-  .handler(({ data, context }) => writeProfile(context.userId, context.claims, data));
+  .handler(({ data, context }) => deduplicate(context.userId, "profile", data, async () => { const result = await writeProfile(context.userId, context.claims, data); if (result.ok) await invalidateReadCache(context.userId); return result; }));
 
 export const updateSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => settingsSchema.parse(d))
-  .handler(({ data, context }) => writeSettings(context.userId, data));
+  .handler(({ data, context }) => deduplicate(context.userId, "settings", data, async () => { const result = await writeSettings(context.userId, data); if (result.ok) await invalidateReadCache(context.userId); return result; }));
 
 export const exportMyData = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

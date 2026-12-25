@@ -1,9 +1,11 @@
+import { logEvent } from "./production.server";
 import { z } from "zod";
 import type { KayaFailure } from "./health/kaya";
 import {
   DOCUMENT_LABEL,
   FINDINGS_MAX,
   IMAGE_TYPES,
+  imageDataUrl,
   MAX_IMAGE_BYTES,
   MAX_TOTAL_BYTES,
   PDF_TYPE,
@@ -54,7 +56,7 @@ export function payloadProblem(upload: UploadPayload): string | null {
   for (const image of upload.images) {
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(image)) return "The file could not be read. Choose it again.";
     const first = bytesOf(image.slice(0, 16));
-    if (!first || sniffType(first) !== IMAGE_TYPES[0]) return "The file could not be read. Choose it again.";
+    if (!first || !["image/jpeg", "image/webp"].includes(sniffType(first) ?? "")) return "The file could not be read. Choose it again.";
     const size = base64Bytes(image);
     if (size > MAX_IMAGE_BYTES) return "That image is still too large after shrinking. Try a smaller photo.";
     total += size;
@@ -120,7 +122,7 @@ export async function moderateUpload(purpose: ScanPurpose, upload: UploadPayload
         role: "user",
         content: [
           { type: "text", text: `Classify this upload${upload.images.length > 1 ? ` (${upload.images.length} pages of one PDF)` : ""}. Reply with the JSON object only.` },
-          ...upload.images.map((data) => ({ type: "image_url" as const, image_url: { url: `data:image/jpeg;base64,${data}` } })),
+          ...upload.images.map((data) => ({ type: "image_url" as const, image_url: { url: imageDataUrl(data) } })),
         ],
       },
     ],
@@ -136,13 +138,13 @@ export async function moderateUpload(purpose: ScanPurpose, upload: UploadPayload
     parsed = null;
   }
   if (!parsed?.success) {
-    console.error(`[Moderation] The check's reply could not be read: ${raw.data.slice(0, 200)}`);
+    logEvent("error", "moderation", "operation_failed");
     return { ok: false, kind: "unavailable", reason: "bad_output", detail: "The safety check gave an unreadable reply." };
   }
   const result = verdict(purpose, parsed.data);
   if (!result.allowed) {
     // The reason is logged for the owner; the file and its contents are dropped here.
-    console.warn(`[Moderation] Refused a ${purpose} upload as ${result.documentType} (${parsed.data.seen}): ${parsed.data.reason.slice(0, 160)}`);
+    logEvent("warn", "moderation", "operation_failed");
     return { ok: false, kind: "rejected", status: 422, message: result.message ?? "Upload rejected.", documentType: result.documentType };
   }
   return {
@@ -201,7 +203,7 @@ export async function moderatePhoto(upload: UploadPayload): Promise<PhotoResult>
         role: "user",
         content: [
           { type: "text", text: "Check this profile photo. Reply with the JSON object only." },
-          ...upload.images.map((data) => ({ type: "image_url" as const, image_url: { url: `data:image/jpeg;base64,${data}` } })),
+          ...upload.images.map((data) => ({ type: "image_url" as const, image_url: { url: imageDataUrl(data) } })),
         ],
       },
     ],
@@ -221,12 +223,12 @@ export async function moderatePhoto(upload: UploadPayload): Promise<PhotoResult>
     parsed = null;
   }
   if (!parsed) {
-    console.error(`[Moderation] The photo check's reply could not be read: ${raw.data.slice(0, 200)}`);
+    logEvent("error", "moderation", "operation_failed");
     return { ok: false, kind: "unavailable", reason: "bad_output", detail: "The safety check gave an unreadable reply." };
   }
   if (!photoAllowed(parsed)) {
     // Only the category is logged; the photo is dropped here.
-    console.warn(`[Moderation] Refused a profile photo (${parsed.category}).`);
+    logEvent("warn", "moderation", "operation_failed");
     return { ok: false, kind: "rejected", status: 422, message: PHOTO_REFUSAL };
   }
   return { ok: true };

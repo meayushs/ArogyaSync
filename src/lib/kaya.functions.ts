@@ -1,3 +1,4 @@
+import { deduplicate } from "./production.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -24,7 +25,7 @@ export const askKaya = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => deduplicate(context.userId, "ask-kaya", data, async () => {
     // An attachment passes the safety and relevance check before anything is answered. Only its checked
     // transcription travels on to the assistant; a refused file is dropped here and never stored.
     let attached: { label: string; findings: string } | undefined;
@@ -41,7 +42,7 @@ export const askKaya = createServerFn({ method: "POST" })
     return res.ok
       ? ({ ok: true, reply: res.data, findings: attached ? attached.findings : null } as const)
       : ({ ok: false, reason: res.reason, detail: res.detail ?? null } as const);
-  });
+  }));
 
 export const explainLab = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

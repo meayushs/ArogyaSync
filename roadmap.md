@@ -70,3 +70,12 @@
 - [x] Login/sign-up split-card redesign; checked 375px and 1280px in both themes, password visibility, validation, independent gender/email controls, verification cooldown and reset notices (simulated responses); authentication unchanged.
 
 - [x] Edge-to-edge login with distinct light/dark cards; verified 375px, 1280×720 and 1440×900 in both themes, complete laptop form without clipping, mobile scrolling, gender/email independence, password visibility, validation and simulated verification/reset notices; 88 tests pass.
+
+## Production readiness
+- [ ] Implement bounded record/history pages, input hardening, modern image copies and responsive loading controls.
+- [ ] Add request headers, redacted logs, authenticated internal metrics, readiness checks, timeouts and durable retry deduplication.
+- [ ] Add optional shared cache/circuit helpers, tests, operational documentation and deployment smoke checks.
+- [ ] Verify mobile/tablet/desktop in both themes and all tests.
+- [ ] Encrypted on-demand JSON snapshot: use Atlas for scheduled cluster backups; snapshot endpoint waits for CRON_SECRET configuration.
+- [ ] Durable background worker/OTLP collector: waiting for chosen provider and configuration; existing browser OCR/PDF stays local.
+- [x] Keep provider limits, as confirmed; no custom request limiter or auth throttling.

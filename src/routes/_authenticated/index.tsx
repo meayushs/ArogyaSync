@@ -1,3 +1,4 @@
+import { RecordCoverage } from "@/components/app/RecordCoverage";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Brain, Languages, Pill } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -331,6 +332,7 @@ function Overview() {
           </li>
         </ul>
       </section>
+      <RecordCoverage />
     </div>
   );
 }

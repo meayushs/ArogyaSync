@@ -1,7 +1,8 @@
+import { deduplicate } from "./production.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { photoSchema } from "./health/moderation";
+import { imageDataUrl, photoSchema } from "./health/moderation";
 import { moderatePhoto } from "./moderation.server";
 import { writeAvatar } from "./records.server";
 
@@ -12,7 +13,7 @@ import { writeAvatar } from "./records.server";
 export const setProfilePhoto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => photoSchema.parse(d))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => deduplicate(context.userId, "photo", data, async () => {
     const res = await moderatePhoto(data);
     if (!res.ok) {
       if (res.kind === "unavailable") {
@@ -22,13 +23,13 @@ export const setProfilePhoto = createServerFn({ method: "POST" })
       setResponseStatus(res.status);
       return { ok: false, refused: true, message: res.message } as const;
     }
-    const saved = await writeAvatar(context.userId, context.claims, `data:image/jpeg;base64,${data.images[0] ?? ""}`);
+    const saved = await writeAvatar(context.userId, context.claims, imageDataUrl(data.images[0] ?? ""));
     if (!saved.ok) {
       setResponseStatus(503);
       return { ok: false, refused: false, reason: "records", detail: null } as const;
     }
     return { ok: true, profile: saved.profile } as const;
-  });
+  }));
 
 export const removeProfilePhoto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

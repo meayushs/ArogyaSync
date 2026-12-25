@@ -1,4 +1,4 @@
-/** Prepares a chosen file for the upload safety check, in the browser: validates it and shrinks it to a small JPEG copy. */
+/** Prepares a chosen file for the upload safety check, in the browser: validates it and shrinks it to a small WebP copy (JPEG fallback). */
 import { IMAGE_MAX_SIDE, IMAGE_QUALITY, MAX_IMAGE_BYTES, MAX_PAGES, MAX_TOTAL_BYTES, PDF_TYPE, PHOTO_MAX_BYTES, PHOTO_MAX_SIDE, fileProblem, photoProblem, type UploadPayload } from "./moderation";
 
 /** A file that cannot be uploaded; the message is written for the person who chose it. */
@@ -16,7 +16,7 @@ function base64Of(blob: Blob): Promise<string> {
 }
 
 /** Draws the picture onto a white page no larger than `maxSide`, and lowers size and quality until it fits the budget. */
-async function toJpeg(source: CanvasImageSource, width: number, height: number, maxSide: number, budget: number): Promise<string> {
+async function toCompressed(source: CanvasImageSource, width: number, height: number, maxSide: number, budget: number): Promise<string> {
   let side = maxSide;
   let quality = IMAGE_QUALITY;
   for (let attempt = 0; attempt < 6; attempt++) {
@@ -29,7 +29,8 @@ async function toJpeg(source: CanvasImageSource, width: number, height: number, 
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    let blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+    if (!blob || blob.type !== "image/webp") blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
     if (!blob) throw new UploadError("The image could not be prepared. Try another photo.");
     if (blob.size <= budget) return base64Of(blob);
     side = Math.round(side * 0.8);
@@ -57,7 +58,7 @@ async function decode(file: File): Promise<{ source: CanvasImageSource; width: n
 }
 
 /**
- * The small copy that is sent for checking: a photo becomes one JPEG of at most 1400px, a PDF becomes its first pages.
+ * The small copy that is sent for checking: a photo becomes one compressed image of at most 1400px, a PDF becomes its first pages.
  * Throws UploadError with a plain message when the file is not allowed or cannot be read.
  */
 export async function prepareUpload(file: File): Promise<UploadPayload> {
@@ -85,12 +86,12 @@ export async function prepareUpload(file: File): Promise<UploadPayload> {
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new UploadError("This browser cannot prepare PDFs for upload.");
       await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-      images.push(await toJpeg(canvas, canvas.width, canvas.height, PDF_MAX_SIDE, budget));
+      images.push(await toCompressed(canvas, canvas.width, canvas.height, PDF_MAX_SIDE, budget));
     }
   } else {
     const picture = await decode(file);
     try {
-      images.push(await toJpeg(picture.source, picture.width, picture.height, IMAGE_MAX_SIDE, MAX_IMAGE_BYTES));
+      images.push(await toCompressed(picture.source, picture.width, picture.height, IMAGE_MAX_SIDE, MAX_IMAGE_BYTES));
     } finally {
       picture.done();
     }
@@ -99,7 +100,7 @@ export async function prepareUpload(file: File): Promise<UploadPayload> {
 }
 
 /**
- * The profile photo that is sent, checked and kept: the middle square of the picture as one JPEG of at most 800px.
+ * The profile photo that is sent, checked and kept: the middle square of the picture as one compressed image of at most 800px.
  * Throws UploadError with a plain message when the file is not an allowed image or cannot be read.
  */
 export async function preparePhoto(file: File): Promise<UploadPayload> {
@@ -118,7 +119,7 @@ export async function preparePhoto(file: File): Promise<UploadPayload> {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, side, side);
     ctx.drawImage(picture.source, (picture.width - square) / 2, (picture.height - square) / 2, square, square, 0, 0, side, side);
-    const image = await toJpeg(canvas, side, side, PHOTO_MAX_SIDE, PHOTO_MAX_BYTES);
+    const image = await toCompressed(canvas, side, side, PHOTO_MAX_SIDE, PHOTO_MAX_BYTES);
     return { name: file.name.slice(0, 200), mime: file.type, size: file.size, head, images: [image] };
   } finally {
     picture.done();

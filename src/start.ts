@@ -1,5 +1,7 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
+import { requestObservability } from "./lib/observability.server";
+import { logEvent } from "./lib/production.server";
 import { attachSupabaseAuth } from "./lib/auth-attacher";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -10,7 +12,7 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
     if (error != null && typeof error === "object" && "statusCode" in error) {
       throw error;
     }
-    console.error(error);
+    logEvent("error", "request", "unhandled_error");
     return new Response(renderErrorPage(), {
       status: 500,
       headers: { "content-type": "text/html; charset=utf-8" },
@@ -32,6 +34,6 @@ const csrfMiddleware = createCsrfMiddleware({
 // user-managed Supabase project is connected, no middleware here sets Authorization, and the
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, requestObservability, csrfMiddleware],
   functionMiddleware: [attachSupabaseAuth],
 }));

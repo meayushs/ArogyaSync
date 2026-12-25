@@ -67,6 +67,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
   const [picked, setPicked] = useState<Picked | null>(null);
   const [pickProblem, setPickProblem] = useState<string | null>(null);
   // The shrunk copies of files in flight, by entry, so "Ask again" can resend one. A refused file is dropped at once.
+  const submissionKeys = useRef(new Map<number, string>());
   const uploads = useRef(new Map<number, UploadPayload>());
   const pickToken = useRef(0);
 
@@ -122,7 +123,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
         ]),
     );
     const attachment = uploads.current.get(id);
-    const [result] = await Promise.all([ask({ data: { question, history, ...(attachment ? { attachment } : {}) } }).catch(thrownFailure), pause(500)]);
+    const [result] = await Promise.all([ask({ data: { question, history, ...(attachment ? { attachment } : {}) }, headers: { "Idempotency-Key": submissionKeys.current.get(id) ?? crypto.randomUUID() } }).catch(thrownFailure), pause(500)]);
     // The copy is kept only while a retry could still need it.
     if (result.ok || result.reason === "rejected") uploads.current.delete(id);
     setNotes((list) =>
@@ -143,6 +144,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
     if (question.length < 1 || busy || (picked && !sending)) return;
     counter.current += 1;
     const id = counter.current;
+    submissionKeys.current.set(id, crypto.randomUUID());
     setText("");
     if (sending?.upload) uploads.current.set(id, sending.upload);
     setPickProblem(null);
@@ -176,7 +178,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
       {picked && (
         <div data-attachment-chip className="mb-2 flex max-w-full items-center gap-2.5 rounded-xl border bg-secondary/60 p-1.5 pr-2">
           {picked.url ? (
-            <img src={picked.url} alt="" className="size-10 shrink-0 rounded-lg border bg-card object-cover" />
+            <img loading="lazy" decoding="async" src={picked.url} alt="" className="size-10 shrink-0 rounded-lg border bg-card object-cover" />
           ) : (
             <span className="grid size-10 shrink-0 place-items-center rounded-lg border bg-card text-muted-foreground">
               <FileText {...ic} />

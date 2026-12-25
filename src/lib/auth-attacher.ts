@@ -5,5 +5,5 @@ import { supabase } from "@/integrations/supabase/client";
 export const attachSupabaseAuth = createMiddleware({ type: "function" }).client(async ({ next }) => {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  return next(token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+  return next({ headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "X-Request-Id": crypto.randomUUID(), "Idempotency-Key": crypto.randomUUID() }, fetch: (input, init) => fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(90_000)]) : AbortSignal.timeout(90_000) }) });
 });

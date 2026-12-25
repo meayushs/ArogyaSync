@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Search, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { spring } from "@/lib/motion";
 
 /** Circular search button that springs open into a focused input and closes when empty. */
@@ -18,9 +19,10 @@ export function SearchExpand({
   placeholder: string;
   width?: number;
 }) {
+  const { draft, update, clear } = useDebouncedInput(value, onChange);
   const [open, setOpen] = useState(value.length > 0);
   const input = useRef<HTMLInputElement>(null);
-  const expanded = open || value.length > 0;
+  const expanded = open || draft.length > 0;
   // On phones the field grows to the full width of its row, and the text is 16px so iOS does not zoom in.
   const phone = useIsMobile();
 
@@ -46,14 +48,14 @@ export function SearchExpand({
       <input
         ref={input}
         type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={draft}
+        onChange={(e) => update(e.target.value)}
         onBlur={() => {
-          if (!value) setOpen(false);
+          if (!draft) setOpen(false);
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
-            onChange("");
+            clear();
             setOpen(false);
             input.current?.blur();
           }
@@ -63,13 +65,13 @@ export function SearchExpand({
         tabIndex={expanded ? 0 : -1}
         className="min-w-0 flex-1 bg-transparent text-base outline-hidden md:text-sm placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
       />
-      {expanded && value && (
+      {expanded && draft && (
         <button
           type="button"
           aria-label="Clear search"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            onChange("");
+            clear();
             setOpen(false);
             input.current?.blur();
           }}

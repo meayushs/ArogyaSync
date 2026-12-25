@@ -1,3 +1,4 @@
+import { logEvent, serviceFetch } from "./production.server";
 import { z } from "zod";
 import { isIndianHomeFood, recentTurns, TURN_MAX, type ChatTurn, type KayaFailure, type LabExplanation, type MealSwap } from "./health/kaya";
 import { profileContext } from "./health/profile";
@@ -68,7 +69,7 @@ function groqMessage(body: string) {
 }
 
 async function requestGroq(key: string, model: string, messages: Message[], mode: Mode, family: Family) {
-  return fetch("https://api.groq.com/openai/v1/chat/completions", {
+  return serviceFetch("groq", "https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -89,7 +90,7 @@ export async function callGroq(messages: Message[], mode: Mode, family: Family =
   const MODELS = pool.models;
   const key = process.env["GROQ_API_KEY"];
   if (!key) {
-    console.error("[KayaSaiyam] GROQ_API_KEY is not set on the server.");
+    logEvent("error", "groq", "provider_failure");
     return fail("no_key", "GROQ_API_KEY is not set on the server.");
   }
   try {
@@ -99,11 +100,11 @@ export async function callGroq(messages: Message[], mode: Mode, family: Family =
       if (!res.ok) {
         const body = (await res.text()).slice(0, 600);
         if ((res.status === 404 || res.status === 400) && /model/i.test(body) && i + 1 < MODELS.length) {
-          console.warn(`[KayaSaiyam] Groq model ${model} is not available to this key (${res.status}); using ${MODELS[i + 1]}.`);
+          logEvent("warn", "groq", "provider_failure"); using ${MODELS[i + 1]}.`);
           pool.preferred = i + 1;
           continue;
         }
-        console.error(`[KayaSaiyam] Groq request failed with ${res.status} on ${model}: ${body.slice(0, 300)}`);
+        logEvent("error", "groq", "provider_failure");
         const detail = `Groq replied ${res.status}: ${groqMessage(body) || "no message"}`;
         if (res.status === 401 || res.status === 403) return fail("key_rejected", detail);
         if (res.status === 429) return fail("rate_limit", detail);
@@ -112,7 +113,7 @@ export async function callGroq(messages: Message[], mode: Mode, family: Family =
       const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
       const content = body.choices?.[0]?.message?.content?.trim();
       if (!content) {
-        console.error(`[KayaSaiyam] Groq returned an empty reply on ${model}.`);
+        logEvent("error", "groq", "provider_failure");
         return fail("bad_output", "Groq returned an empty reply.");
       }
       return { ok: true, data: content };
@@ -121,7 +122,7 @@ export async function callGroq(messages: Message[], mode: Mode, family: Family =
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
     const message = error instanceof Error ? error.message : "unknown error";
-    console.error(`[KayaSaiyam] Groq request ${timedOut ? "timed out" : "threw"}: ${message}`);
+    logEvent("error", "groq", "provider_failure");
     return timedOut ? fail("timeout", "No reply from Groq within 25 seconds.") : fail("upstream", `Groq could not be reached: ${message.slice(0, 200)}`);
   }
 }
@@ -178,7 +179,7 @@ async function consult<T>(caller: Caller, prompt: string, instructions: string, 
     try {
       parsed = { ok: true, data: JSON.parse(raw.data) };
     } catch {
-      console.error(`[KayaSaiyam] Groq reply was not JSON: ${raw.data.slice(0, 200)}`);
+      logEvent("error", "groq", "provider_failure");
       parsed = fail("bad_output", "Groq's reply was not valid JSON.");
     }
   }
@@ -203,7 +204,7 @@ function shape<T>(raw: Result<unknown>, schema: z.ZodType<T>, what: string): Res
   const parsed = schema.safeParse(raw.data);
   if (parsed.success) return { ok: true, data: parsed.data };
   const issue = parsed.error.issues[0]?.message ?? "unknown";
-  console.error(`[KayaSaiyam] ${what} reply did not match the expected shape: ${issue}`);
+  logEvent("error", "groq", "provider_failure");
   return fail("bad_output", `Groq's reply did not have the expected fields: ${issue}`);
 }
 

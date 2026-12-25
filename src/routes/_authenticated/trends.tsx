@@ -1,3 +1,4 @@
+import { RecordCoverage } from "@/components/app/RecordCoverage";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
@@ -198,6 +199,7 @@ function TrendsPage() {
         lead="Each point is one reading, coloured by the band it falls in. Click a point to see what was happening that day."
       />
 
+      <RecordCoverage />
       <TrendFilterBar
         choice={choice}
         window={window}

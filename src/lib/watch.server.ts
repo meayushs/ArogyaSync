@@ -1,3 +1,4 @@
+import { logEvent, serviceFetch } from "./production.server";
 import type { Db } from "mongodb";
 import {
   SAMPLE_WATCH_NOTE,
@@ -156,7 +157,7 @@ interface TokenReply {
 }
 
 async function tokenRequest(cfg: Config, params: Record<string, string>) {
-  const res = await fetch(TOKEN_URL, {
+  const res = await serviceFetch("google-health", TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, ...params }),
@@ -180,13 +181,13 @@ export async function finishConnect(code: string, state: string): Promise<Connec
       if (!ticket || Date.now() - ticket.createdAt.getTime() > STATE_MINUTES * 60_000) return "expired";
       const { ok, body } = await tokenRequest(cfg, { grant_type: "authorization_code", code, redirect_uri: cfg.redirectUri });
       if (!ok || typeof body.access_token !== "string") {
-        console.error(`[Google Health] The code could not be exchanged: ${String(body.error ?? "unknown")}`);
+        logEvent("error", "google-health", "provider_failure");
         return "failed";
       }
       const held = await connections(db).findOne({ userId: ticket.userId });
       const refresh = typeof body.refresh_token === "string" ? await seal(body.refresh_token, cfg) : held?.refresh;
       if (!refresh) {
-        console.error("[Google Health] Google returned no refresh token.");
+        logEvent("error", "google-health", "provider_failure");
         return "failed";
       }
       const now = new Date();
@@ -210,7 +211,7 @@ export async function finishConnect(code: string, state: string): Promise<Connec
     });
   } catch (error) {
     if (error instanceof MongoError) return "failed";
-    console.error(`[Google Health] Connecting failed: ${error instanceof Error ? error.name : "unknown error"}`);
+    logEvent("error", "google-health", "provider_failure");
     return "failed";
   }
 }
@@ -237,7 +238,7 @@ export const disconnectWatch = (userId: string) =>
       const token = held && cfg ? await unseal(held.refresh, cfg) : null;
       // Asking Google to forget the grant is a courtesy; the stored tokens are already gone.
       if (token) {
-        await fetch(REVOKE_URL, {
+        await serviceFetch("google-health", REVOKE_URL, {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({ token }),
@@ -260,7 +261,7 @@ async function accessToken(db: Db, held: ConnectionDoc, cfg: Config): Promise<st
   if (!refresh) return null;
   const { ok, body } = await tokenRequest(cfg, { grant_type: "refresh_token", refresh_token: refresh });
   if (!ok || typeof body.access_token !== "string") {
-    console.error(`[Google Health] The access token could not be renewed: ${String(body.error ?? "unknown")}`);
+    logEvent("error", "google-health", "provider_failure");
     return null;
   }
   await connections(db).updateOne(
@@ -290,7 +291,7 @@ export async function readWatchType(token: string, type: (typeof WATCH_TYPES)[nu
   for (let page = 0; page < type.maxPages; page += 1) {
     let res: Response;
     if (type.read === "dailyRollUp") {
-      res = await fetch(`${API}/${type.path}/dataPoints:dailyRollUp`, {
+      res = await serviceFetch("google-health", `${API}/${type.path}/dataPoints:dailyRollUp`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify(rollUpBody(window, type.pageSize, pageToken || undefined)),
@@ -299,7 +300,7 @@ export async function readWatchType(token: string, type: (typeof WATCH_TYPES)[nu
     } else {
       const query = new URLSearchParams({ pageSize: String(type.pageSize), filter: civilFilter(type.time, window) });
       if (pageToken) query.set("pageToken", pageToken);
-      res = await fetch(`${API}/${type.path}/dataPoints${type.read === "reconcile" ? ":reconcile" : ""}?${query.toString()}`, {
+      res = await serviceFetch("google-health", `${API}/${type.path}/dataPoints${type.read === "reconcile" ? ":reconcile" : ""}?${query.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(20_000),
       });
@@ -387,7 +388,7 @@ export const syncWatch = (userId: string, device?: { today?: string | undefined;
             parts[type.key] = "failed";
             const problem = error instanceof GoogleError ? error : new GoogleError(0, error instanceof Error ? error.name : "unknown error");
             problems.push(problem);
-            console.error(`[Google Health] ${type.path} could not be read: ${problem.status} ${problem.message}`);
+            logEvent("error", "google-health", "provider_failure");
           }
         }),
       );

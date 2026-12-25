@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import { logEvent, OperationError } from "./production.server";
 
 export type MongoFailure = "not_configured" | "unavailable";
 
@@ -18,7 +19,7 @@ let indexed = false;
 export async function withDb<T>(run: (db: Db) => Promise<T>): Promise<T> {
   const uri = process.env["MONGODB_URI"];
   if (!uri) {
-    console.error("[MongoDB] MONGODB_URI is not set on the server.");
+    logEvent("error", "mongo", "not_configured");
     throw new MongoError("not_configured");
   }
   const { MongoClient } = await import("mongodb");
@@ -27,6 +28,7 @@ export async function withDb<T>(run: (db: Db) => Promise<T>): Promise<T> {
     connectTimeoutMS: 8000,
     maxPoolSize: 4,
     minPoolSize: 0,
+    socketTimeoutMS: 15000,
   });
   try {
     await client.connect();
@@ -35,7 +37,12 @@ export async function withDb<T>(run: (db: Db) => Promise<T>): Promise<T> {
       await Promise.all([
         db.collection("users").createIndex({ userId: 1 }, { unique: true }),
         db.collection("checkups").createIndex({ userId: 1, recordedAt: -1 }),
+        db.collection("checkups").createIndex({ userId: 1, recordedAt: -1, _id: -1 }),
         db.collection("ai_consultations").createIndex({ userId: 1, createdAt: -1 }),
+        db.collection("ai_consultations").createIndex({ userId: 1, createdAt: -1, _id: -1 }),
+        db.collection("user_roles").createIndex({ userId: 1 }, { unique: true }),
+        db.collection("idempotency_keys").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+        db.collection("request_metrics").createIndex({ createdAt: 1 }, { expireAfterSeconds: 86400 }),
         db.collection("health_connections").createIndex({ userId: 1 }, { unique: true }),
         // A sign-in ticket for Google Health that is never used removes itself.
         db.collection("oauth_states").createIndex({ createdAt: 1 }, { expireAfterSeconds: 900 }),
@@ -44,11 +51,9 @@ export async function withDb<T>(run: (db: Db) => Promise<T>): Promise<T> {
     }
     return await run(db);
   } catch (error) {
-    if (error instanceof MongoError) throw error;
+    if (error instanceof MongoError || error instanceof OperationError) throw error;
     // The driver's messages can carry the host name, so only the error name is logged.
-    console.error(
-      `[MongoDB] Request failed: ${error instanceof Error ? error.name : "unknown error"}`,
-    );
+    logEvent("error", "mongo", "unavailable");
     throw new MongoError("unavailable");
   } finally {
     await client.close().catch(() => undefined);
