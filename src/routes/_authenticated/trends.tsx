@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
 import { SectionHeader } from "@/components/app/SectionHeader";
+import { HealthOverviewChart } from "@/components/app/HealthOverviewChart";
 import { ReadingInspector } from "@/components/app/ReadingInspector";
 import { BandLegend, TrendChart, type TrendPoint } from "@/components/app/TrendChart";
 import { TrendFilterBar } from "@/components/app/TrendFilters";
@@ -14,12 +15,14 @@ import {
   DEFAULT_RANGE,
   RANGE_KEYS,
   TREND_METRICS,
+  TREND_METRIC_LABEL,
   TREND_SOURCES,
   TREND_SOURCE_LABEL,
   activeFilterCount,
   customRangeProblem,
   filterReadings,
   metricShown,
+  overallHealthSeries,
   rangeText,
   rangeWindow,
   tickFormat,
@@ -132,6 +135,7 @@ function TrendsPage() {
     [choice, now, readings, search.from, search.to],
   );
   const shown = useMemo(() => filterReadings(readings, filters, window), [readings, filters, window]);
+  const healthPoints = useMemo(() => overallHealthSeries(readings, { source: filters.source }, window), [readings, filters.source, window]);
   const ticksAs = tickFormat(choice, window);
   const period = rangeText(choice, window);
 
@@ -242,6 +246,41 @@ function TrendsPage() {
         </section>
       ) : (
         <div className="grid gap-8 max-md:grid-cols-[minmax(0,1fr)]">
+          <section className="surface min-w-0 p-5 sm:p-6" aria-labelledby="overall-health-title">
+            <SectionHeader
+              id="overall-health-title"
+              className="mb-5"
+              title={
+                filters.metrics.length === 0
+                  ? "Overall Health Points"
+                  : filters.metrics.map((m) => TREND_METRIC_LABEL[m]).join(" & ")
+              }
+              subtitle={
+                filters.metrics.length === 0
+                  ? `Composite 0–100 trend across your recorded vitals, ${period}`
+                  : `Highlighted over your Overall Health Points baseline, ${period}`
+              }
+              actions={
+                filters.metrics.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => go({ ...rangeSearch, ...filterSearch({ ...filters, metrics: [] }) })}
+                    className={`${btnQuiet} h-8 px-3 text-xs max-md:h-10`}
+                  >
+                    Back to Overall
+                  </button>
+                ) : undefined
+              }
+            />
+            <HealthOverviewChart
+              healthPoints={healthPoints}
+              readings={shown}
+              selectedMetrics={filters.metrics}
+              window={window}
+              ticksAs={ticksAs}
+            />
+          </section>
+
           {metricShown(filters, "bp") && (
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-5">
               {stats.map((s) => (

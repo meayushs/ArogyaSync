@@ -1,7 +1,7 @@
 import { addMonths, format, startOfDay, startOfMonth } from "date-fns";
 import type { Entry, GlucoseType, Sex, Zone } from "./types";
 import { sleepHours } from "./watch";
-import { METRICS, glucoseZone, heartRateZone, systolicZone } from "./zones";
+import { GLUCOSE_THRESHOLDS, METRICS, glucoseZone, heartRateZone, systolicZone } from "./zones";
 
 /** Time ranges and filters of the Vitals Trends page. Pure, so the page, the charts and the tests agree. */
 
@@ -117,6 +117,48 @@ export function axisTicks(window: TimeWindow, fmt: TickFormat, max: number): num
 export const TREND_METRICS = ["bp", "glucose", "heartRate", "spo2", "steps", "sleep"] as const;
 export type TrendMetric = (typeof TREND_METRICS)[number];
 export const TREND_METRIC_LABEL: Record<TrendMetric, string> = { bp: "Blood pressure", glucose: "Glucose", heartRate: "Heart rate", spo2: "SpO2", steps: "Steps", sleep: "Sleep" };
+export const TREND_METRIC_UNIT: Record<TrendMetric, string> = { bp: "mmHg", glucose: "mg/dL", heartRate: "bpm", spo2: "%", steps: "steps", sleep: "h" };
+
+/** Theme-aligned accessible stroke colors for each overlaid metric line (all come from src/styles.css tokens). */
+export const TREND_METRIC_COLOR: Record<TrendMetric, string> = {
+  bp: "var(--primary)",
+  heartRate: "var(--zone-danger)",
+  spo2: "var(--royal)",
+  glucose: "var(--zone-borderline)",
+  steps: "var(--zone-normal)",
+  sleep: "var(--moon)",
+};
+
+export type TrendCategoryId = "cardiovascular" | "metabolic" | "body_activity";
+export interface TrendCategoryDef {
+  id: TrendCategoryId;
+  label: string;
+  metrics: readonly TrendMetric[];
+}
+
+/** Every plotted Vitals Trends metric grouped into collapsible filter categories. */
+export const TREND_METRIC_CATEGORIES: readonly TrendCategoryDef[] = [
+  { id: "cardiovascular", label: "Cardiovascular", metrics: ["bp", "heartRate", "spo2"] },
+  { id: "metabolic", label: "Metabolic & Sugar", metrics: ["glucose"] },
+  { id: "body_activity", label: "Body & Activity", metrics: ["steps", "sleep"] },
+];
+
+export type CategoryCheckState = "all" | "some" | "none";
+
+export function categorySelectionState(selected: readonly TrendMetric[], categoryMetrics: readonly TrendMetric[]): CategoryCheckState {
+  const hits = categoryMetrics.filter((m) => selected.includes(m)).length;
+  if (hits === 0) return "none";
+  return hits === categoryMetrics.length ? "all" : "some";
+}
+
+/** Clicking a category parent checkbox selects all metrics in it, or clears them all when already checked. */
+export function toggleCategory(current: readonly TrendMetric[], categoryMetrics: readonly TrendMetric[]): TrendMetric[] {
+  const allChecked = categorySelectionState(current, categoryMetrics) === "all";
+  const next = allChecked
+    ? current.filter((m) => !categoryMetrics.includes(m))
+    : [...new Set([...current, ...categoryMetrics])];
+  return next.length === 0 || next.length === TREND_METRICS.length ? [] : TREND_METRICS.filter((m) => next.includes(m));
+}
 
 export const TREND_SOURCES = ["manual", "lab", "watch"] as const;
 export type TrendSource = (typeof TREND_SOURCES)[number];
@@ -181,6 +223,101 @@ export const metricShown = (filters: TrendFilters, metric: TrendMetric) => filte
 export function activeFilterCount(filters: TrendFilters): number {
   const allMetrics = filters.metrics.length === 0 || filters.metrics.length === TREND_METRICS.length;
   return (allMetrics ? 0 : 1) + (filters.source === "all" ? 0 : 1) + (filters.status === "all" ? 0 : 1);
+}
+
+/** Count shown in the Filters trigger badge: individual selected metrics plus active Source/Status facets. */
+export function selectedFilterCount(filters: TrendFilters): number {
+  const metrics = filters.metrics.length === TREND_METRICS.length ? 0 : filters.metrics.length;
+  return metrics + (filters.source === "all" ? 0 : 1) + (filters.status === "all" ? 0 : 1);
+}
+
+export interface HealthPoint {
+  id: string;
+  t: number;
+  score: number;
+  count: number;
+  zone: Zone;
+}
+
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+export function healthScoreZone(score: number): Zone {
+  if (score >= 80) return "normal";
+  if (score >= 60) return "borderline";
+  return "danger";
+}
+
+/** Maps a single reading onto a 0–100 wellness score aligned with ArogyaSync's bands. */
+export function readingHealthScore(r: Reading): number {
+  if (r.metric === "steps") {
+    if (r.value >= 8000) return 96;
+    if (r.value >= 5000) return 82;
+    if (r.value >= 3000) return 70;
+    return 56;
+  }
+  if (r.metric === "sleep") {
+    if (r.value >= 7 && r.value <= 9) return 96;
+    if ((r.value >= 6 && r.value < 7) || (r.value > 9 && r.value <= 10)) return 82;
+    if (r.value >= 5 && r.value < 6) return 66;
+    return 48;
+  }
+  if (r.metric === "bp") {
+    if (r.value < 125) return Math.round(clamp(100 - Math.max(0, r.value - 110) * 0.7, 86, 100));
+    if (r.value <= 140) return Math.round(clamp(78 - (r.value - 125) * 1.1, 60, 78));
+    return Math.round(clamp(56 - (r.value - 140) * 1.2, 22, 56));
+  }
+  if (r.metric === "glucose") {
+    const type = r.glucoseType ?? "fasting";
+    const t = GLUCOSE_THRESHOLDS[type];
+    if (r.value < t.borderlineFrom) return Math.round(clamp(98 - Math.max(0, r.value - (type === "fasting" ? 80 : 100)) * 0.45, 84, 98));
+    if (r.value < t.dangerFrom) {
+      const span = Math.max(1, t.dangerFrom - t.borderlineFrom);
+      return Math.round(clamp(78 - ((r.value - t.borderlineFrom) / span) * 18, 60, 78));
+    }
+    return Math.round(clamp(56 - (r.value - t.dangerFrom) * 0.4, 20, 56));
+  }
+  if (r.metric === "heartRate") {
+    if (r.zone === "normal") return Math.round(clamp(98 - Math.abs(r.value - 72) * 0.35, 86, 98));
+    if (r.zone === "borderline") return 68;
+    return 40;
+  }
+  if (r.metric === "spo2") {
+    if (r.value >= 95) return Math.round(clamp(88 + (r.value - 95) * 2.4, 88, 100));
+    if (r.value >= 90) return Math.round(clamp(62 + (r.value - 90) * 3, 62, 76));
+    return 35;
+  }
+  return r.zone === "normal" ? 94 : r.zone === "borderline" ? 68 : 40;
+}
+
+/**
+ * Overall Health Points curve (0–100) computed from real readings in the selected time window.
+ * Deliberately ignores selected metric filters so it remains an honest reference line in the background.
+ */
+export function overallHealthSeries(
+  readings: readonly Reading[],
+  filters: Pick<TrendFilters, "source">,
+  window: TimeWindow,
+): HealthPoint[] {
+  const hourly = window.end - window.start <= 2 * DAY;
+  const buckets = new Map<string, { sumT: number; sumScore: number; count: number }>();
+
+  for (const r of readings) {
+    if (r.t < window.start || r.t > window.end) continue;
+    if (filters.source !== "all" && r.source !== filters.source) continue;
+    const key = hourly ? format(r.t, "yyyy-MM-dd-HH") : format(r.t, "yyyy-MM-dd");
+    const bucket = buckets.get(key) ?? { sumT: 0, sumScore: 0, count: 0 };
+    bucket.sumT += r.t;
+    bucket.sumScore += readingHealthScore(r);
+    bucket.count += 1;
+    buckets.set(key, bucket);
+  }
+
+  return [...buckets.entries()]
+    .map(([key, b]) => {
+      const score = Math.round(b.sumScore / b.count);
+      return { id: `hp-${key}`, t: Math.round(b.sumT / b.count), score, count: b.count, zone: healthScoreZone(score) };
+    })
+    .sort((a, b) => a.t - b.t);
 }
 
 /** Readings inside the window that pass every filter. A value with no band shows only when Status is All. */

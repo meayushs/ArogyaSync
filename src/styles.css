@@ -596,6 +596,39 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
   letter-spacing: -0.02em;
 }
 
+/* Vitals Trends: smooth Overall Health Points blur/focus transition and metric highlight reveal */
+.health-ref-line .recharts-line-curve {
+  transition:
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke-opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke-width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.metric-series-line .recharts-line-curve {
+  animation: metric-line-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes metric-line-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Smooth collapsible accordion without layout jump */
+.filter-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.filter-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.filter-accordion > div {
+  overflow: hidden;
+}
+
 .wave-front {
   animation: wave-left 7s linear infinite;
 }

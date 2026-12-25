@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, DIET_LABEL, DIET_RULE, EMPTY_PROFILE, UNSET_DIET_RULE
 import { isIndianHomeFood, questionDraft, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
 import { PHOTO_CATEGORIES, PHOTO_REFUSAL, PHOTO_UNSAFE, SEEN, fileProblem, photoAllowed, photoProblem, sniffType, verdict } from "@/lib/health/moderation";
-import { NO_FILTERS, RANGE_KEYS, RANGE_LABEL, activeFilterCount, axisTicks, customRangeProblem, filterReadings, rangeWindow, tickFormat, toggleMetric, trendReadings, type RangeKey, type TrendFilters } from "@/lib/health/trends";
+import { NO_FILTERS, RANGE_KEYS, RANGE_LABEL, TREND_METRICS, TREND_METRIC_CATEGORIES, activeFilterCount, axisTicks, categorySelectionState, customRangeProblem, filterReadings, healthScoreZone, overallHealthSeries, rangeWindow, readingHealthScore, selectedFilterCount, tickFormat, toggleCategory, toggleMetric, trendReadings, type RangeKey, type TrendFilters } from "@/lib/health/trends";
 import type { Entry } from "@/lib/health/types";
 import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
@@ -819,8 +819,59 @@ describe("Vitals Trends ranges and filters", () => {
   it("counts active filters and toggles metric chips", () => {
     expect(activeFilterCount(NO_FILTERS)).toBe(0);
     expect(activeFilterCount({ metrics: ["bp", "glucose"], source: "watch", status: "danger" })).toBe(3);
+    expect(selectedFilterCount(NO_FILTERS)).toBe(0);
+    expect(selectedFilterCount({ metrics: ["bp", "heartRate"], source: "all", status: "all" })).toBe(2);
+    expect(selectedFilterCount({ metrics: ["bp", "glucose"], source: "watch", status: "danger" })).toBe(4);
     expect(toggleMetric([], "bp")).toEqual(["bp"]);
     expect(toggleMetric(["bp"], "sleep")).toEqual(["bp", "sleep"]);
     expect(toggleMetric(["bp"], "bp")).toEqual([]);
+  });
+
+  it("maps 100% of existing trend metrics into categorized filter groups with no duplicates", () => {
+    const mapped = TREND_METRIC_CATEGORIES.flatMap((c) => c.metrics);
+    expect(new Set(mapped).size).toBe(mapped.length);
+    expect([...mapped].sort()).toEqual([...TREND_METRICS].sort());
+  });
+
+  it("supports category parent toggle and indeterminate state while keeping Overall fallback", () => {
+    const cardio = TREND_METRIC_CATEGORIES.find((c) => c.id === "cardiovascular")!.metrics;
+    const body = TREND_METRIC_CATEGORIES.find((c) => c.id === "body_activity")!.metrics;
+
+    expect(categorySelectionState([], cardio)).toBe("none");
+    expect(categorySelectionState(["bp"], cardio)).toBe("some");
+    expect(categorySelectionState(["bp", "heartRate", "spo2"], cardio)).toBe("all");
+
+    // Selecting a category checks all metrics in it; clicking again clears back to Overall ([]).
+    expect(toggleCategory([], cardio)).toEqual(["bp", "heartRate", "spo2"]);
+    expect(toggleCategory(["bp"], cardio)).toEqual(["bp", "heartRate", "spo2"]);
+    expect(toggleCategory(["bp", "heartRate", "spo2"], cardio)).toEqual([]);
+
+    // Selecting across categories preserves the other category; selecting all 6 returns to Overall ([]).
+    const withBody = toggleCategory(["glucose"], body);
+    expect(withBody).toEqual(["glucose", "steps", "sleep"]);
+    expect(toggleCategory(withBody, cardio)).toEqual([]);
+  });
+
+  it("computes Overall Health Points from real readings independently of selected metric overlays", () => {
+    const allWindow = rangeWindow("all", now, { earliest: readings[0]?.t });
+    const baseline = overallHealthSeries(readings, { source: "all" }, allWindow);
+    expect(baseline.length).toBeGreaterThan(0);
+    expect(baseline.every((p) => p.score >= 0 && p.score <= 100)).toBe(true);
+
+    // Watch-only filter narrows the health curve to watch readings only.
+    const watchOnly = overallHealthSeries(readings, { source: "watch" }, allWindow);
+    expect(watchOnly.length).toBeGreaterThan(0);
+    expect(watchOnly.length).toBeLessThanOrEqual(baseline.length);
+
+    // Empty window yields no fabricated points.
+    const emptyWindow = rangeWindow("custom", now, { from: "2020-01-01", to: "2020-01-02" });
+    expect(overallHealthSeries(readings, { source: "all" }, emptyWindow)).toEqual([]);
+
+    // Individual scoring honors clinical bands.
+    const normalBp = readingHealthScore({ entryId: "a", metric: "bp", t: now, value: 118, source: "manual", zone: "normal" });
+    const dangerBp = readingHealthScore({ entryId: "b", metric: "bp", t: now, value: 155, source: "manual", zone: "danger" });
+    expect(healthScoreZone(normalBp)).toBe("normal");
+    expect(healthScoreZone(dangerBp)).toBe("danger");
+    expect(normalBp).toBeGreaterThan(dangerBp);
   });
 });
