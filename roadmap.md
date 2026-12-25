@@ -68,3 +68,5 @@
 - [x] Overview: all 15 targeted Normal contrast, copy, footer, trust-card, reference-info, secondary-sync and amber-stat refinements verified at 375px and 1280px in both themes with an isolated sample session; Normal/amber Axe contrast passes, zero-count stat stays neutral, 88 tests pass.
 
 - [x] Login/sign-up split-card redesign; checked 375px and 1280px in both themes, password visibility, validation, independent gender/email controls, verification cooldown and reset notices (simulated responses); authentication unchanged.
+
+- [x] Edge-to-edge login with distinct light/dark cards; verified 375px, 1280×720 and 1440×900 in both themes, complete laptop form without clipping, mobile scrolling, gender/email independence, password visibility, validation and simulated verification/reset notices; 88 tests pass.

@@ -109,7 +109,7 @@
 }
 
 :root {
-  /* Scoped sign-in artwork: unchanged by theme, never used by dashboard controls. */
+  /* Auth artwork tokens are scoped further below; dashboard controls are unchanged. */
   --auth-white: oklch(1 0 0);
   --auth-ice: #AED5F5;
   --auth-soft: #cbd5e1;
@@ -428,17 +428,53 @@
   animation: main-page-enter 0.16s ease-out;
 }
 
-/* The reference's light form remains light inside both outer themes. */
-.auth-canvas { background: var(--auth-canvas); }
-.dark .auth-canvas { background: var(--auth-dark-canvas); }
-.auth-stage {
-  background: radial-gradient(ellipse at 95% 95%, var(--auth-french), transparent 65%),
-    linear-gradient(135deg, var(--auth-midnight), var(--auth-navy));
-  box-shadow: 0 24px 70px color-mix(in oklab, var(--auth-midnight) 18%, transparent);
+/* Edge-to-edge day/night artwork, confined to the login and sign-up shell. */
+html:has(.auth-canvas) { scrollbar-gutter: auto; }
+.auth-canvas {
+  --auth-base: #F4F8FD;
+  --auth-end: #E3EEFB;
+  --auth-wave-core: #7AB5F5;
+  --auth-crest: color-mix(in oklab, var(--auth-ice) 65%, transparent);
+  --auth-arc: color-mix(in oklab, var(--auth-french) 35%, transparent);
+  --auth-soft: #475569;
+  --auth-heading: #0B152E;
+  --auth-link: var(--auth-french);
+  --auth-ink: #0f172a;
+  --auth-muted: #526077;
+  --auth-border: #cbd5e1;
+  --auth-surface: color-mix(in oklab, var(--auth-white) 95%, transparent);
+  --auth-field: #f8fafc;
+  --auth-control: var(--auth-french);
+  --auth-control-hover: #2E3B6E;
+  --auth-control-ink: var(--auth-white);
+  --auth-card-border: color-mix(in oklab, var(--auth-border) 80%, transparent);
+  --auth-card-shadow: 0 24px 60px -15px color-mix(in oklab, var(--auth-french) 16%, transparent);
+  background: linear-gradient(135deg, var(--auth-base), var(--auth-end));
+  transition: background-color .2s, color .2s;
+}
+.dark .auth-canvas {
+  --auth-base: var(--auth-midnight);
+  --auth-end: var(--auth-navy);
+  --auth-wave-core: var(--auth-royal);
+  --auth-crest: color-mix(in oklab, var(--auth-ice) 50%, transparent);
+  --auth-arc: var(--auth-french);
+  --auth-soft: #cbd5e1;
+  --auth-heading: var(--auth-white);
+  --auth-link: var(--auth-white);
+  --auth-ink: #f1f5f9;
+  --auth-muted: #aab7cb;
+  --auth-border: #334155;
+  --auth-surface: rgb(11 21 43 / .9);
+  --auth-field: #070E1F;
+  --auth-control: var(--auth-ice);
+  --auth-control-hover: #99C8F2;
+  --auth-control-ink: var(--auth-french);
+  --auth-card-border: color-mix(in oklab, var(--auth-ice) 15%, transparent);
+  --auth-card-shadow: 0 24px 60px -15px oklch(0 0 0 / .65);
 }
 .auth-wave {
-  background: radial-gradient(ellipse at 94% 105%, color-mix(in oklab, var(--auth-ice) 80%, transparent), transparent 36%),
-    radial-gradient(ellipse at 78% 100%, var(--auth-wave-blue), transparent 50%);
+  background: radial-gradient(ellipse at 94% 105%, var(--auth-crest), transparent 36%),
+    radial-gradient(ellipse at 78% 100%, var(--auth-wave-core), transparent 50%);
 }
 .auth-wave::before {
   content: "";
@@ -449,44 +485,60 @@
   top: 49%;
   border-radius: 50%;
   transform: rotate(-35deg);
-  background: radial-gradient(ellipse, var(--auth-navy) 49%, var(--auth-french) 53%, var(--auth-royal) 57%, var(--auth-wave-blue) 61%, var(--auth-ice) 63%, transparent 68%);
+  background: radial-gradient(ellipse, var(--auth-end) 49%, var(--auth-arc) 53%, var(--auth-wave-core) 57%, var(--auth-ice) 61%, var(--auth-crest) 63%, transparent 68%);
   filter: blur(16px);
   opacity: .85;
 }
-.auth-intro { --brand-name: var(--auth-white); }
+.auth-eyebrow { color: var(--auth-control); }
+.auth-headline { color: var(--auth-heading); }
+.auth-switch { color: var(--auth-link); }
+.auth-switch:hover { color: var(--auth-control); }
 .auth-form {
-  color-scheme: light;
   --foreground: var(--auth-ink);
-  --card: var(--auth-white);
+  --card: var(--auth-field);
   --card-foreground: var(--auth-ink);
   --muted-foreground: var(--auth-muted);
-  --primary: var(--auth-french);
-  --primary-hover: var(--auth-french);
-  --primary-foreground: var(--auth-white);
-  --ring: var(--auth-french);
+  --primary: var(--auth-control);
+  --primary-hover: var(--auth-control-hover);
+  --primary-foreground: var(--auth-control-ink);
+  --ring: var(--auth-control);
   --input: var(--auth-border);
   --border: var(--auth-border);
-  --knob: var(--auth-white);
+  --knob: var(--auth-field);
   --knob-border: var(--auth-border);
   --zone-danger: #b42318;
-  --royal: var(--auth-french);
+  --royal: var(--auth-control);
   background: var(--auth-surface);
   color: var(--auth-ink);
-  border-color: color-mix(in oklab, var(--auth-white) 60%, transparent);
-  box-shadow: 0 24px 54px color-mix(in oklab, var(--auth-midnight) 28%, transparent);
+  border-color: var(--auth-card-border);
+  box-shadow: var(--auth-card-shadow);
+  backdrop-filter: blur(16px);
+  transition: background-color .2s, color .2s, border-color .2s;
 }
+.dark .auth-form { --zone-danger: #fda4af; }
 .auth-form label, .auth-form #auth-sex-label { color: var(--auth-ink); font-weight: 600; }
 .auth-form input { height: 44px; border-radius: 12px; color: var(--auth-ink); }
 .auth-form input::placeholder { color: var(--auth-muted); }
 .auth-form button[type="submit"], .auth-form button.bg-primary {
   border-radius: 12px;
-  background: var(--auth-submit);
-  color: var(--auth-white);
+  background: var(--auth-control);
+  color: var(--auth-control-ink);
 }
-.auth-form button[type="submit"]:hover, .auth-form button.bg-primary:hover { background: var(--auth-french); }
+.auth-form button[type="submit"]:hover, .auth-form button.bg-primary:hover { background: var(--auth-control-hover); }
+.auth-form input:focus { background: var(--auth-field); }
+.auth-canvas:not(:is(.dark *)) .auth-form input:focus { background: var(--auth-white); }
+.auth-form form { margin-top: 16px; gap: 12px; }
+.auth-form form > [role="alert"]:empty { display: none; }
+.auth-form [data-content-reveal] > .border-t { margin-top: 12px; padding-top: 8px; }
 .auth-form [role="radio"] { min-height: 44px; }
+@media (width >= 64rem) and (height <= 780px) {
+  .auth-form form { gap: 10px; }
+}
 @media (width < 64rem) {
   .auth-wave::before { left: -10%; top: 24%; width: 190%; height: 95%; }
+}
+@media (width < 40rem) {
+  .auth-form form > .grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @keyframes main-page-enter {

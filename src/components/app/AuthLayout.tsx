@@ -17,27 +17,29 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
   if (mode) {
     const signup = mode === "signup";
     return (
-      <div className="auth-canvas flex min-h-screen flex-col items-center justify-center p-3 sm:p-6 lg:p-10">
-        <div className="mb-3 flex w-full max-w-5xl justify-end"><ThemeToggle /></div>
-        <main className="auth-stage relative isolate grid w-full max-w-5xl gap-7 overflow-hidden rounded-2xl p-5 sm:rounded-[28px] sm:p-8 lg:min-h-[620px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12 lg:p-10">
-          <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10" />
+      <div className="auth-canvas relative isolate flex min-h-dvh w-full flex-col justify-center overflow-x-clip">
+        <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
+        <header className="relative mx-auto flex w-full max-w-7xl items-center px-5 py-4 sm:px-10 sm:py-6 lg:px-16 lg:py-3">
+          <Link to="/" className="inline-flex min-h-11 items-center rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"><BrandLogo /></Link>
+        </header>
+        <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6"><ThemeToggle /></div>
+        <main className="auth-stage relative mx-auto grid w-full max-w-7xl flex-1 items-center gap-8 px-5 py-6 sm:px-10 sm:py-8 lg:grid-cols-2 lg:gap-14 lg:px-16 lg:py-4">
           <section className="auth-intro flex min-w-0 flex-col items-start">
-            <Link to="/" className="inline-flex min-h-11 items-center rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-auth-ice"><BrandLogo /></Link>
-            <div className="mt-6 lg:mt-14">
-              <p className="text-sm text-auth-ice">{signup ? "Get started" : mode === "forgot" ? "Let’s get you back in" : "Welcome back"}</p>
-              <h1 className="mt-3 max-w-sm text-3xl font-bold leading-[1.08] tracking-tight text-auth-white sm:text-4xl lg:text-[44px]">
+            <div>
+              <p className="auth-eyebrow text-sm">{signup ? "Get started" : mode === "forgot" ? "Let’s get you back in" : "Welcome back"}</p>
+              <h1 className="auth-headline mt-3 max-w-md text-3xl font-bold leading-[1.08] tracking-tight sm:text-4xl lg:text-[44px]">
                 {signup ? "Start tracking with clarity." : mode === "forgot" ? "Back to your health record." : "Your health, all in one place."}
               </h1>
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-auth-soft sm:text-base">Sync smartwatch vitals, scan lab reports, and explore personalized insights with KayaSaiyam AI.</p>
             </div>
-            <div className="mt-auto hidden pt-14 lg:block"><AccountSwitch signup={signup} onSwitch={onSwitch} /></div>
+            <div className="hidden pt-14 lg:block"><AccountSwitch signup={signup} onSwitch={onSwitch} /></div>
           </section>
-          <section aria-label="Account form" className="auth-form min-w-0 self-center rounded-2xl border p-5 sm:p-7 lg:p-8">
+          <section aria-label="Account form" className="auth-form min-w-0 self-center rounded-2xl border p-6 sm:p-8 lg:p-6">
             <ContentReveal page key={pathname}>{children}</ContentReveal>
           </section>
           <div className="lg:hidden"><AccountSwitch signup={signup} onSwitch={onSwitch} /></div>
         </main>
-        <p className="mt-5 w-full max-w-5xl text-xs leading-relaxed text-muted-foreground">Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports conversations with your doctor and does not diagnose.</p>
+        <p className="mx-auto w-full max-w-7xl px-5 pb-4 pt-3 text-xs leading-relaxed text-auth-soft sm:px-10 lg:px-16 lg:py-2">Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports conversations with your doctor and does not diagnose.</p>
       </div>
     );
   }
@@ -93,7 +95,7 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
 function AccountSwitch({ signup, onSwitch }: { signup: boolean; onSwitch?: (() => void) | undefined }) {
   return <div className="text-sm text-auth-soft">
     <p>{signup ? "Already have an account?" : "New to ArogyaSync?"}</p>
-    <button type="button" onClick={onSwitch} className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold text-auth-white underline underline-offset-4 outline-hidden hover:text-auth-ice focus-visible:ring-2 focus-visible:ring-auth-ice">
+    <button type="button" onClick={onSwitch} className="auth-switch mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold underline underline-offset-4 outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
       {signup ? "Sign in" : "Create an account"}<ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.5} />
     </button>
   </div>;
