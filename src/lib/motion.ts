@@ -8,17 +8,3 @@ export const springSnappy = { type: "spring", stiffness: 500, damping: 28 } as c
 export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
-
-/** Reference dimensions of a single 3-column KayaSaiyam AI card (MealSwaps). */
-export const TILT_REF_WIDTH = 380;
-export const TILT_REF_HEIGHT = 240;
-
-/**
- * Scales tilt angles and velocity sensitivity proportionally to card size so a wide card's
- * left/right and top/bottom edges move the same visual distance (px) as a narrow KayaSaiyam AI card.
- */
-export function tiltScaleForSize(width: number, height: number): { scaleX: number; scaleY: number } {
-  const scaleY = width > 0 ? clamp(TILT_REF_WIDTH / width, 0.25, 1) : 1;
-  const scaleX = height > 0 ? clamp(TILT_REF_HEIGHT / height, 0.5, 1) : 1;
-  return { scaleX, scaleY };
-}

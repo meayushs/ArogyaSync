@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowDown, RotateCcw } from "lucide-react";
 import { Bone } from "@/components/craft/Handoff";
-import { VelocityTilt } from "@/components/craft/VelocityTilt";
 import { thrownFailure } from "@/lib/health/kaya";
 import { snapshotSummary } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
@@ -64,18 +63,16 @@ export function MealSwaps() {
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {result.swaps.map((swap, i) => (
             <li key={`${swap.to}-${i}`}>
-              <VelocityTilt className="h-full">
-                <article className="surface flex h-full flex-col p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="eyebrow shrink-0">{swap.meal}</span>
-                    <span className="num truncate rounded-full bg-secondary px-2 py-0.5 text-[10.5px] text-muted-foreground">{swap.reason}</span>
-                  </div>
-                  <p className="mt-4 text-sm text-muted-foreground line-through decoration-border decoration-1">{swap.from}</p>
-                  <ArrowDown size={14} strokeWidth={1.5} className="my-2 text-muted-foreground" />
-                  <h3 className="heading text-[22px] leading-snug text-zone-normal">{swap.to}</h3>
-                  <p className="mt-3 border-t pt-3 text-sm leading-relaxed text-muted-foreground">{swap.how}</p>
-                </article>
-              </VelocityTilt>
+              <article className="surface flex h-full flex-col p-5 transition-colors hover:border-primary/30">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="eyebrow shrink-0">{swap.meal}</span>
+                  <span className="num truncate rounded-full bg-secondary px-2 py-0.5 text-[10.5px] text-muted-foreground">{swap.reason}</span>
+                </div>
+                <p className="mt-4 text-sm text-muted-foreground line-through decoration-border decoration-1">{swap.from}</p>
+                <ArrowDown size={14} strokeWidth={1.5} className="my-2 text-muted-foreground" />
+                <h3 className="heading text-[22px] leading-snug text-zone-normal">{swap.to}</h3>
+                <p className="mt-3 border-t pt-3 text-sm leading-relaxed text-muted-foreground">{swap.how}</p>
+              </article>
             </li>
           ))}
         </ul>
