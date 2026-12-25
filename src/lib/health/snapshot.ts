@@ -1,6 +1,6 @@
-import type { DocEntry, Entry, MetricGroup, MetricKey, Sex, VitalsEntry, Zone } from "./types";
+import type { DocEntry, Entry, MetricGroup, MetricKey, Sex, StandardSource, VitalsEntry, Zone } from "./types";
 import { sleepHours } from "./watch";
-import { GROUPS, GROUP_METRICS, METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "./zones";
+import { GROUPS, GROUP_METRICS, METRICS, SHARED_PANEL_METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "./zones";
 
 export function isVitals(e: Entry): e is VitalsEntry {
   return e.kind === "vitals";
@@ -107,6 +107,7 @@ export interface PanelRow {
   short: string;
   unit: string;
   range: string;
+  standardSource?: StandardSource;
   value?: string;
   zone?: Zone;
   at?: string;
@@ -133,7 +134,8 @@ export function panelRows(s: Snapshot, group: MetricGroup, sex?: Sex): PanelRow[
       ...(s.heartRate ? { value: String(s.heartRate.value), zone: s.heartRate.zone, at: s.heartRate.at } : {}),
     });
   }
-  for (const key of GROUP_METRICS[group]) {
+  const keys = [...GROUP_METRICS[group], ...(SHARED_PANEL_METRICS[group] ?? [])];
+  for (const key of keys) {
     const ref = METRICS[key];
     let latest = s.labs[key];
     // Home glucose readings count toward the glycemic panel when they are newer than the last report.
@@ -145,6 +147,7 @@ export function panelRows(s: Snapshot, group: MetricGroup, sex?: Sex): PanelRow[
       short: ref.short,
       unit: ref.unit,
       range: ref.targetFor(sex),
+      standardSource: ref.standardSource,
       ...(latest ? { value: String(latest.value), zone: latest.zone, at: latest.at } : {}),
     });
   }

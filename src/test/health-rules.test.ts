@@ -5,7 +5,7 @@ import { RESEND_WAIT_SECONDS, authMessage, countdownText, signUpErrors } from "@
 import { buildDietaryCorrectionPrompt, checkDietaryCompliance, detectChatDiets, resolveEffectiveDiets } from "@/lib/health/diet";
 import { DEFAULT_SETTINGS, DIET_LABEL, DIET_RULE, EMPTY_PROFILE, UNSET_DIET_RULE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
 import { isIndianHomeFood, questionDraft, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
-import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
+import { SAMPLE_LAB_TEXT, extractQualitativeAndTitres, parseCrpReading, parseLabText } from "@/lib/health/lab-parser";
 import { PHOTO_CATEGORIES, PHOTO_REFUSAL, PHOTO_UNSAFE, SEEN, fileProblem, photoAllowed, photoProblem, sniffType, verdict } from "@/lib/health/moderation";
 import { NO_FILTERS, RANGE_KEYS, RANGE_LABEL, TREND_METRICS, TREND_METRIC_CATEGORIES, activeFilterCount, axisTicks, buildTrendInsightPayload, categorySelectionState, customRangeProblem, filterReadings, healthScoreZone, overallHealthSeries, rangeWindow, readingHealthScore, selectedFilterCount, tickFormat, toggleCategory, toggleMetric, trendReadings, type RangeKey, type TrendFilters } from "@/lib/health/trends";
 import type { Entry } from "@/lib/health/types";
@@ -14,8 +14,7 @@ import { buildSeed } from "@/lib/health/seed";
 import { buildSnapshot, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
 import { addStepTotals, addWatchPoints, checkupFromWatchDay, civilFilter, dayStamp, localDay, rollUpBody, sampleWatchWeek, sleepText, watchDayWrite, watchDays, watchWindow, wearerClock, type WatchFold } from "@/lib/health/watch";
 import { tiltScaleForSize } from "@/lib/motion";
-import { METRICS, systolicZone } from "@/lib/health/zones";
-
+import { METRICS, crpZone, glucoseZone, normalizeCrpToMgL, systolicZone } from "@/lib/health/zones";
 describe("Overview AI question handoff", () => {
   it("preserves a typed question as an editable draft", () => {
     expect(questionDraft("  What do my values mean?  ")).toBe("What do my values mean?");
@@ -46,15 +45,25 @@ describe("systolic bands", () => {
 describe("full-body reference ranges", () => {
   const normal = (key: keyof typeof METRICS, v: number, sex?: "female" | "male") => METRICS[key].zone(v, sex) === "normal";
 
-  it("glycemic: fasting 70-100, post-prandial under 140, HbA1c under 5.7", () => {
+  it("glycemic: WHO fasting < 110 normal / 110-125 IFG / >= 126 diabetes, post-prandial under 140, HbA1c under 5.7 (diabetes >= 6.5), eAG under 117", () => {
     expect(normal("fasting_glucose", 70)).toBe(true);
+    expect(normal("fasting_glucose", 109)).toBe(true);
+    expect(METRICS.fasting_glucose.zone(110)).toBe("borderline");
+    expect(METRICS.fasting_glucose.zone(125)).toBe("borderline");
+    expect(METRICS.fasting_glucose.zone(126)).toBe("danger");
+    expect(glucoseZone(109, "fasting")).toBe("normal");
+    expect(glucoseZone(110, "fasting")).toBe("borderline");
+    expect(glucoseZone(126, "fasting")).toBe("danger");
     expect(normal("fasting_glucose", 69)).toBe(false);
     expect(normal("pp_glucose", 139)).toBe(true);
     expect(normal("pp_glucose", 140)).toBe(false);
     expect(normal("hba1c", 5.6)).toBe(true);
     expect(normal("hba1c", 5.7)).toBe(false);
+    expect(METRICS.hba1c.zone(6.5)).toBe("danger");
+    expect(normal("eag", 116)).toBe(true);
+    expect(normal("eag", 117)).toBe(false);
   });
-  it("lipids: total under 200, LDL under 100, triglycerides under 150, VLDL 5-40, ratio under 5", () => {
+  it("lipids: total under 200, LDL under 100, triglycerides under 150, VLDL 5-40, non-HDL < 130, gender-split ratios", () => {
     expect(normal("total_cholesterol", 199)).toBe(true);
     expect(normal("total_cholesterol", 200)).toBe(false);
     expect(normal("ldl", 99)).toBe(true);
@@ -62,8 +71,16 @@ describe("full-body reference ranges", () => {
     expect(normal("triglycerides", 150)).toBe(false);
     expect(normal("vldl", 40)).toBe(true);
     expect(normal("vldl", 41)).toBe(false);
-    expect(normal("chol_hdl_ratio", 4.9)).toBe(true);
-    expect(normal("chol_hdl_ratio", 5)).toBe(false);
+    expect(normal("non_hdl", 129)).toBe(true);
+    expect(normal("non_hdl", 130)).toBe(false);
+    expect(normal("chol_hdl_ratio", 4.9, "male")).toBe(true);
+    expect(normal("chol_hdl_ratio", 5, "male")).toBe(false);
+    expect(normal("chol_hdl_ratio", 4.4, "female")).toBe(true);
+    expect(normal("chol_hdl_ratio", 4.5, "female")).toBe(false);
+    expect(normal("ldl_hdl_ratio", 3.4, "male")).toBe(true);
+    expect(normal("ldl_hdl_ratio", 3.5, "male")).toBe(false);
+    expect(normal("ldl_hdl_ratio", 2.9, "female")).toBe(true);
+    expect(normal("ldl_hdl_ratio", 3.0, "female")).toBe(false);
   });
   it("HDL must be above 40 for men and above 50 for women", () => {
     expect(normal("hdl", 41, "male")).toBe(true);
@@ -71,7 +88,7 @@ describe("full-body reference ranges", () => {
     expect(normal("hdl", 51, "female")).toBe(true);
     expect(normal("hdl", 45, "female")).toBe(false);
   });
-  it("liver: SGPT 7-40, SGOT 8-40, ALP 40-130, GGT 8-60, bilirubin 0.2-1.2, direct up to 0.3, protein 6.0-8.3, albumin 3.5-5.0", () => {
+  it("liver: enzymes, total/direct/indirect bilirubin, protein, albumin 3.5-5.2, globulin 2.0-3.5, A/G 1.0-2.1", () => {
     expect(normal("sgpt", 40)).toBe(true);
     expect(normal("sgpt", 41)).toBe(false);
     expect(normal("sgot", 8)).toBe(true);
@@ -79,37 +96,95 @@ describe("full-body reference ranges", () => {
     expect(normal("alp", 130)).toBe(true);
     expect(normal("alp", 131)).toBe(false);
     expect(normal("ggt", 61)).toBe(false);
+    expect(normal("bilirubin_total", 0.1)).toBe(true);
     expect(normal("bilirubin_total", 1.2)).toBe(true);
     expect(normal("bilirubin_total", 1.3)).toBe(false);
+    expect(normal("bilirubin_direct", 0.0)).toBe(true);
     expect(normal("bilirubin_direct", 0.3)).toBe(true);
     expect(normal("bilirubin_direct", 0.4)).toBe(false);
+    expect(normal("bilirubin_indirect", 0.2)).toBe(true);
+    expect(normal("bilirubin_indirect", 0.8)).toBe(true);
+    expect(normal("bilirubin_indirect", 0.9)).toBe(false);
     expect(normal("total_protein", 5.9)).toBe(false);
     expect(normal("albumin", 3.4)).toBe(false);
+    expect(normal("albumin", 5.2)).toBe(true);
+    expect(normal("globulin", 2.9)).toBe(true);
+    expect(normal("globulin", 3.6)).toBe(false);
+    expect(normal("ag_ratio", 1.0)).toBe(true);
+    expect(normal("ag_ratio", 2.1)).toBe(true);
+    expect(normal("ag_ratio", 2.2)).toBe(false);
   });
-  it("kidney: creatinine 0.7-1.3, urea 15-40, BUN 7-20, uric acid 3.4-7.0, eGFR above 90, sodium 136-145, potassium 3.5-5.0", () => {
+  it("kidney: creatinine, urea, BUN, BUN/Cr 10-20, uric acid, eGFR >= 90, Na, K 3.5-5.1, Cl 98-107, Ca 8.6-10.2", () => {
     expect(normal("creatinine", 1.3)).toBe(true);
     expect(normal("creatinine", 1.4)).toBe(false);
     expect(normal("urea", 41)).toBe(false);
     expect(normal("bun", 20)).toBe(true);
     expect(normal("bun", 21)).toBe(false);
+    expect(normal("bun_creatinine_ratio", 15)).toBe(true);
+    expect(normal("bun_creatinine_ratio", 21)).toBe(false);
     expect(normal("uric_acid", 7.1)).toBe(false);
-    expect(normal("egfr", 91)).toBe(true);
-    expect(normal("egfr", 90)).toBe(false);
+    expect(normal("egfr", 90)).toBe(true);
+    expect(normal("egfr", 89)).toBe(false);
     expect(normal("sodium", 135)).toBe(false);
-    expect(normal("potassium", 5.1)).toBe(false);
+    expect(normal("potassium", 5.1)).toBe(true);
+    expect(normal("potassium", 5.2)).toBe(false);
+    expect(normal("chloride", 98)).toBe(true);
+    expect(normal("chloride", 108)).toBe(false);
+    expect(normal("calcium", 8.6)).toBe(true);
+    expect(normal("calcium", 10.2)).toBe(true);
+    expect(normal("calcium", 10.3)).toBe(false);
   });
-  it("blood count: WBC 4,000-11,000 and platelets 1.5-4.0 Lakh", () => {
+  it("blood count: WHO hemoglobin cutoffs, WBC, platelets, PCV, differential %/absolute, RBC/platelet indices", () => {
+    expect(normal("hemoglobin", 13.0, "male")).toBe(true);
+    expect(normal("hemoglobin", 12.9, "male")).toBe(false);
+    expect(normal("hemoglobin", 12.0, "female")).toBe(true);
+    expect(normal("hemoglobin", 11.9, "female")).toBe(false);
     expect(normal("wbc", 4000)).toBe(true);
     expect(normal("wbc", 11001)).toBe(false);
     expect(normal("platelets", 1.5)).toBe(true);
     expect(normal("platelets", 4.1)).toBe(false);
+    expect(normal("pcv", 44, "female")).toBe(true);
+    expect(normal("pcv", 45, "female")).toBe(false);
+    expect(normal("neutrophils_pct", 62)).toBe(true);
+    expect(normal("neutrophils_abs", 4.8)).toBe(true);
+    expect(normal("mcv", 88)).toBe(true);
+    expect(normal("mchc", 34)).toBe(true);
+    expect(normal("rdw_cv", 13.5)).toBe(true);
+    expect(normal("mpv", 9.5)).toBe(true);
+    expect(normal("pct", 0.22)).toBe(true);
+    expect(normal("pdw", 12.4)).toBe(true);
+    expect(normal("plcc", 58)).toBe(true);
+    expect(normal("plcr", 25)).toBe(true);
   });
-  it("thyroid and vitamins: TSH 0.4-4.0, vitamin D 30-100, B12 200-900, calcium 8.5-10.5", () => {
+  it("thyroid, vitamins and iron: TSH, Free vs Total T3/T4, vitamin D, WHO B12 >= 200, iron and TIBC", () => {
     expect(normal("tsh", 4)).toBe(true);
     expect(normal("tsh", 4.1)).toBe(false);
+    expect(normal("total_t3", 1.2)).toBe(true);
+    expect(normal("total_t3", 2.1)).toBe(false);
+    expect(normal("total_t4", 8.5)).toBe(true);
+    expect(normal("total_t4", 14.2)).toBe(false);
     expect(normal("vitamin_d", 29)).toBe(false);
     expect(normal("vitamin_b12", 199)).toBe(false);
-    expect(normal("calcium", 10.6)).toBe(false);
+    expect(normal("vitamin_b12", 200)).toBe(true);
+    expect(normal("vitamin_b12", 1200)).toBe(true);
+    expect(normal("iron", 65, "male")).toBe(true);
+    expect(normal("iron", 64, "male")).toBe(false);
+    expect(normal("iron", 50, "female")).toBe(true);
+    expect(normal("tibc", 340)).toBe(true);
+  });
+  it("strictly enforces WHO-first vs OCR-range fallback hierarchy", () => {
+    expect(METRICS.hemoglobin.standardSource).toBe("WHO");
+    expect(METRICS.fasting_glucose.standardSource).toBe("WHO");
+    expect(METRICS.hba1c.standardSource).toBe("WHO");
+    expect(METRICS.vitamin_b12.standardSource).toBe("WHO");
+    expect(METRICS.sgpt.standardSource).toBe("LAB_OR_CLINICAL_FALLBACK");
+    // WHO marker ignores a looser printed lab range.
+    expect(METRICS.fasting_glucose.zone(115, "male", { min: 70, max: 120 })).toBe("borderline");
+    expect(METRICS.hemoglobin.zone(12.5, "male", { min: 11.5, max: 16.5 })).toBe("borderline");
+    // Non-WHO marker prioritizes printed OCR biological reference range when available.
+    expect(METRICS.sgpt.zone(45, "male")).toBe("borderline");
+    expect(METRICS.sgpt.zone(45, "male", { min: 10, max: 50 })).toBe("normal");
+    expect(METRICS.sgpt.targetFor("male", { min: 10, max: 50 })).toBe("10–50");
   });
 });
 
@@ -121,19 +196,47 @@ describe("lab report extraction", () => {
     expect(parsed.diastolic).toBe(88);
     expect(parsed.heartRate).toBe(76);
     expect(byKey).toEqual({
-      fasting_glucose: 132, pp_glucose: 188, hba1c: 7.4,
-      total_cholesterol: 214, ldl: 137, hdl: 42, triglycerides: 176, vldl: 35, chol_hdl_ratio: 5.1,
-      sgpt: 52, sgot: 38, alp: 96, ggt: 44, bilirubin_total: 0.8, bilirubin_direct: 0.2, total_protein: 7.1, albumin: 4.2,
-      creatinine: 1.1, urea: 34, bun: 16, uric_acid: 6.4, egfr: 71, sodium: 139, potassium: 4.3,
+      fasting_glucose: 132, pp_glucose: 188, hba1c: 7.4, eag: 166,
+      total_cholesterol: 214, ldl: 137, hdl: 42, triglycerides: 176, vldl: 35, non_hdl: 172, chol_hdl_ratio: 5.1, ldl_hdl_ratio: 3.3,
+      sgpt: 52, sgot: 38, alp: 96, ggt: 44, bilirubin_total: 0.8, bilirubin_direct: 0.2, bilirubin_indirect: 0.6, total_protein: 7.1, albumin: 4.2, globulin: 2.9, ag_ratio: 1.45,
+      creatinine: 1.1, urea: 34, bun: 16, bun_creatinine_ratio: 14.5, uric_acid: 6.4, egfr: 71, sodium: 139, potassium: 4.3, chloride: 102,
       hemoglobin: 11.4, rbc: 4.1, wbc: 7800, platelets: 2.45, pcv: 35.2,
-      tsh: 5.6, ft3: 2.9, ft4: 1.1, vitamin_d: 18.6, vitamin_b12: 248, calcium: 9.1, iron: 58,
+      neutrophils_pct: 62, lymphocytes_pct: 29, eosinophils_pct: 3, monocytes_pct: 5, basophils_pct: 1,
+      neutrophils_abs: 4.84, lymphocytes_abs: 2.26, eosinophils_abs: 0.23, monocytes_abs: 0.39, basophils_abs: 0.08,
+      mcv: 85.8, mch: 27.8, mchc: 32.4, rdw_cv: 13.6, mpv: 9.5, pct: 0.23, pdw: 12.4, plcc: 58, plcr: 24.1,
+      tsh: 5.6, ft3: 2.9, ft4: 1.1, total_t3: 1.28, total_t4: 8.6, vitamin_d: 18.6, vitamin_b12: 248, calcium: 9.1, iron: 58, tibc: 342,
     });
+    expect(parsed.ocrRanges?.sgpt).toEqual({ min: 7, max: 40 });
+    expect(parsed.ocrRanges?.fasting_glucose).toBeUndefined();
   });
-  it("converts counts printed in other units", () => {
+  it("converts counts printed in other units and extracts newly added indices", () => {
     const byKey = Object.fromEntries(
       parseLabText("WBC Count 7.8 10^3/uL\nPlatelet Count 2,45,000 /cumm\nMean Platelet Volume 9.5 fL\nIndirect Bilirubin 0.6\nNon-HDL Cholesterol 172").metrics.map((m) => [m.key, m.value]),
     );
-    expect(byKey).toEqual({ wbc: 7800, platelets: 2.45 });
+    expect(byKey).toEqual({ wbc: 7800, platelets: 2.45, mpv: 9.5, bilirubin_indirect: 0.6, non_hdl: 172 });
+  });
+  it("keeps Total T3/T4 distinct from Free T3/T4 and handles qualitative values, titre ratios, and CRP unit conversion", () => {
+    const thyroid = Object.fromEntries(
+      parseLabText("Free T3 3.1 pg/mL\nTotal T3 1.4 ng/mL\nFree T4 1.2 ng/dL\nTotal T4 9.0 ug/dL").metrics.map((m) => [m.key, m.value]),
+    );
+    expect(thyroid).toEqual({ ft3: 3.1, total_t3: 1.4, ft4: 1.2, total_t4: 9.0 });
+    const qual = extractQualitativeAndTitres("Urine Colour   Pale Yellow\nAppearance     Clear\nSugar          Nil\nProtein        Absent\nDengue NS1     Negative\nHBsAg          Positive(+)\nWidal S.Typhi O : 1:80\nWidal S.Typhi H : 1:40\nBrucella       1:20");
+    expect(qual.map((q) => [q.name, q.value, q.kind])).toEqual([
+      ["Urine Colour", "Pale Yellow", "qualitative"],
+      ["Appearance", "Clear", "qualitative"],
+      ["Sugar", "Nil", "qualitative"],
+      ["Protein", "Absent", "qualitative"],
+      ["Dengue NS1", "Negative", "qualitative"],
+      ["HBsAg", "Positive(+)", "qualitative"],
+      ["Widal S.Typhi O", "1:80", "titre"],
+      ["Widal S.Typhi H", "1:40", "titre"],
+      ["Brucella", "1:20", "titre"],
+    ]);
+    expect(normalizeCrpToMgL(0.4, "mg/dL")).toBe(4);
+    expect(crpZone(0.4, "mg/dL")).toBe("normal");
+    expect(crpZone(0.6, "mg/dL")).toBe("borderline");
+    expect(parseCrpReading("CRP (Quantitative) 0.45 mg/dL")).toEqual({ rawValue: 0.45, rawUnit: "mg/dL", valueMgL: 4.5, zone: "normal" });
+    expect(parseCrpReading("hs-CRP 6.2 mg/L")).toEqual({ rawValue: 6.2, rawUnit: "mg/L", valueMgL: 6.2, zone: "borderline" });
   });
   it("reads blood pressure and heart rate only when the report carries them", () => {
     expect(parseLabText("BP : 134/86 mmHg\nHeart Rate : 76 bpm\nSGPT 30")).toMatchObject({ systolic: 134, diastolic: 86, heartRate: 76 });
@@ -203,9 +306,11 @@ describe("sample data, summaries and diet rule", () => {
   });
   it("gives every panel values, with blood pressure as one row among the vitals", () => {
     const panels = panelSummaries(snapshot, "female");
-    expect(panels).toHaveLength(7);
+    expect(panels).toHaveLength(8);
     expect(panels.every((p) => p.measured > 0)).toBe(true);
     expect(panels[0]?.rows.map((r) => r.id)).toEqual(["bp", "heart_rate", "spo2", "bmi", "steps", "sleep"]);
+    expect(panels.find((p) => p.group === "iron")?.rows.map((r) => r.id)).toEqual(["tibc", "iron"]);
+    expect(panels.find((p) => p.group === "kidney")?.rows.map((r) => r.id)).toContain("calcium");
   });
   it("sends liver, kidney, thyroid and vitamin values to KayaSaiyam AI", () => {
     const text = snapshotSummary(snapshot, "female");

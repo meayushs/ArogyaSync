@@ -12,50 +12,92 @@ export interface Profile {
   avatar?: string;
 }
 
+export type StandardSource = "WHO" | "LAB_OR_CLINICAL_FALLBACK";
+
+export interface ReferenceBound {
+  min?: number;
+  max?: number;
+}
+
+export interface GenderReferenceRange {
+  male: ReferenceBound;
+  female: ReferenceBound;
+}
+
 export const METRIC_KEYS = [
   "spo2",
   "bmi",
   "fasting_glucose",
   "pp_glucose",
   "hba1c",
+  "eag",
   "total_cholesterol",
   "ldl",
   "hdl",
   "triglycerides",
   "vldl",
+  "non_hdl",
   "chol_hdl_ratio",
+  "ldl_hdl_ratio",
   "sgpt",
   "sgot",
   "alp",
   "ggt",
   "bilirubin_total",
   "bilirubin_direct",
+  "bilirubin_indirect",
   "total_protein",
   "albumin",
+  "globulin",
+  "ag_ratio",
   "creatinine",
   "urea",
   "bun",
   "uric_acid",
+  "bun_creatinine_ratio",
   "egfr",
   "sodium",
   "potassium",
+  "chloride",
   "hemoglobin",
   "rbc",
   "wbc",
   "platelets",
   "pcv",
+  "neutrophils_pct",
+  "lymphocytes_pct",
+  "eosinophils_pct",
+  "monocytes_pct",
+  "basophils_pct",
+  "neutrophils_abs",
+  "lymphocytes_abs",
+  "eosinophils_abs",
+  "monocytes_abs",
+  "basophils_abs",
+  "mcv",
+  "mch",
+  "mchc",
+  "rdw_cv",
+  "mpv",
+  "pct",
+  "pdw",
+  "plcc",
+  "plcr",
   "tsh",
   "ft3",
   "ft4",
+  "total_t3",
+  "total_t4",
   "vitamin_d",
   "vitamin_b12",
   "calcium",
   "iron",
+  "tibc",
 ] as const;
 
 export type MetricKey = (typeof METRIC_KEYS)[number];
 
-export type MetricGroup = "vitals" | "glycemic" | "lipid" | "liver" | "kidney" | "cbc" | "thyroid";
+export type MetricGroup = "vitals" | "glycemic" | "lipid" | "liver" | "kidney" | "cbc" | "thyroid" | "iron";
 
 export interface VitalsEntry {
   id: string;
