@@ -320,6 +320,101 @@ export function overallHealthSeries(
     .sort((a, b) => a.t - b.t);
 }
 
+export interface TrendInsightPayload {
+  metricKeys: TrendMetric[];
+  eyebrowMetric: string;
+  rangeLabel: string;
+  latestReading: string;
+  latestTimestamp: number;
+  seriesSummary: string;
+}
+
+const REFERENCE_HINT: Record<TrendMetric, string> = {
+  bp: "systolic below 125 mmHg normal, 125–140 borderline, above 140 danger",
+  glucose: "fasting below 100 mg/dL, post-meal below 140 mg/dL",
+  heartRate: "60–100 bpm resting",
+  spo2: "95–100%",
+  steps: "aim for 7,000–10,000 steps/day",
+  sleep: "aim for 7–9 hours/night",
+};
+
+function directionOf(values: readonly number[]): "rising" | "falling" | "stable" {
+  if (values.length < 2) return "stable";
+  const first = values[0] ?? 0;
+  const last = values[values.length - 1] ?? 0;
+  const delta = last - first;
+  const threshold = Math.max(1, Math.abs(first) * 0.03);
+  if (delta > threshold) return "rising";
+  if (delta < -threshold) return "falling";
+  return "stable";
+}
+
+/**
+ * Builds a concise, privacy-safe summary of the currently selected metric(s) and time window
+ * for KayaSaiyam AI's single long insight card. Returns null when there are no readings to analyze.
+ */
+export function buildTrendInsightPayload(
+  selectedMetrics: readonly TrendMetric[],
+  shownReadings: readonly Reading[],
+  healthPoints: readonly HealthPoint[],
+  periodLabel: string,
+): TrendInsightPayload | null {
+  if (selectedMetrics.length === 0) {
+    if (healthPoints.length === 0) return null;
+    const scores = healthPoints.map((p) => p.score);
+    const latest = healthPoints[healthPoints.length - 1]!;
+    const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+    const dir = directionOf(scores);
+    return {
+      metricKeys: [],
+      eyebrowMetric: "Overall Health Points",
+      rangeLabel: periodLabel,
+      latestReading: `${latest.score}/100`,
+      latestTimestamp: latest.t,
+      seriesSummary: `Overall Health Points (0–100 scale, 80+ normal, 60–79 borderline, below 60 danger) over ${periodLabel}: ${healthPoints.length} data points, latest ${latest.score}/100 (${latest.zone}), average ${avg}/100, min ${Math.min(...scores)}, max ${Math.max(...scores)}, direction ${dir}.`,
+    };
+  }
+
+  const lines: string[] = [];
+  let latestTimestamp = 0;
+  let latestReading = "";
+  for (const metric of selectedMetrics) {
+    const items = shownReadings.filter((r) => r.metric === metric).sort((a, b) => a.t - b.t);
+    if (items.length === 0) continue;
+    const values = items.map((r) => r.value);
+    const last = items[items.length - 1]!;
+    const avg = Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
+    const dir = directionOf(values);
+    const unit = TREND_METRIC_UNIT[metric];
+    const normal = items.filter((r) => r.zone === "normal").length;
+    const borderline = items.filter((r) => r.zone === "borderline").length;
+    const danger = items.filter((r) => r.zone === "danger").length;
+    const lastText =
+      metric === "bp" ? `${last.value}/${last.secondary ?? "–"} mmHg` : `${last.value} ${unit}`;
+    if (last.t >= latestTimestamp) {
+      latestTimestamp = last.t;
+      latestReading = selectedMetrics.length === 1 ? lastText : `${TREND_METRIC_LABEL[metric]} ${lastText}`;
+    }
+    const bandText =
+      normal + borderline + danger > 0
+        ? `, bands: ${normal} normal / ${borderline} borderline / ${danger} danger`
+        : "";
+    lines.push(
+      `${TREND_METRIC_LABEL[metric]} (${REFERENCE_HINT[metric]}): ${items.length} readings, latest ${lastText}${last.zone ? ` (${last.zone})` : ""}, average ${avg} ${unit}, min ${Math.min(...values)}, max ${Math.max(...values)}, direction ${dir}${bandText}.`,
+    );
+  }
+
+  if (lines.length === 0) return null;
+  return {
+    metricKeys: [...selectedMetrics],
+    eyebrowMetric: selectedMetrics.map((m) => TREND_METRIC_LABEL[m]).join(" & "),
+    rangeLabel: periodLabel,
+    latestReading,
+    latestTimestamp,
+    seriesSummary: `${lines.join(" ")} Window: ${periodLabel}.`,
+  };
+}
+
 /** Readings inside the window that pass every filter. A value with no band shows only when Status is All. */
 export function filterReadings(readings: Reading[], filters: TrendFilters, window: TimeWindow): Reading[] {
   return readings.filter(

@@ -1,7 +1,7 @@
 import { logEvent, serviceFetch } from "./production.server";
 import { z } from "zod";
 import { buildDietaryCorrectionPrompt, checkDietaryCompliance, detectChatDiets, resolveEffectiveDiets } from "./health/diet";
-import { isIndianHomeFood, recentTurns, TURN_MAX, type ChatTurn, type KayaFailure, type LabExplanation, type MealSwap } from "./health/kaya";
+import { isIndianHomeFood, recentTurns, TURN_MAX, type ChatTurn, type KayaFailure, type LabExplanation, type MealSwap, type TrendInsight } from "./health/kaya";
 import { profileContext, type Diet } from "./health/profile";
 import { entryFromCheckup } from "./health/rows";
 import { buildSnapshot, snapshotSummary } from "./health/snapshot";
@@ -255,6 +255,14 @@ const mealsSchema = z.object({
   swaps: z.array(z.object({ meal: text(30), from: text(140), to: text(140), how: text(400), reason: text(80) })).min(1),
 });
 
+const trendInsightSchema = z.object({
+  baseline: text(180),
+  takeaway: text(140),
+  trendSummary: text(600),
+  actionPlan: text(650),
+  direction: z.enum(["rising", "falling", "stable", "mixed"]),
+});
+
 function shape<T>(raw: Result<unknown>, schema: z.ZodType<T>, what: string): Result<T> {
   if (!raw.ok) return raw;
   const parsed = schema.safeParse(raw.data);
@@ -271,6 +279,24 @@ export function groqExplain(caller: Caller, values: string): Promise<Result<LabE
     `Explain this one report to the patient in plain language. Values on the report with their band: ${values}.\n\nReturn JSON: {"summary": string (2-3 sentences overall), "items": [{"label": string (metric name with value and unit), "text": string (1-2 plain sentences: what it means, the usual reference range, and one Indian home-food or daily-habit step)}]} with one item for each value that is not normal, and no items for normal values.`,
     (raw) => shape(raw, explainSchema, "Report"),
     (exp) => [exp.summary, ...exp.items.map((item) => item.text)].join("\n"),
+  );
+}
+
+export interface TrendInsightInput {
+  metricKeys: string[];
+  rangeLabel: string;
+  seriesSummary: string;
+  latestReading: string;
+}
+
+export function groqTrendInsight(caller: Caller, input: TrendInsightInput): Promise<Result<TrendInsight>> {
+  const focus = input.metricKeys.length ? input.metricKeys.join(", ") : "Overall Health Points (0-100)";
+  return consult(
+    caller,
+    `Vitals trend insight for ${focus} over ${input.rangeLabel}`,
+    `Analyze this patient's ${focus} trend over ${input.rangeLabel}. Data summary: ${input.seriesSummary}. Latest reading: ${input.latestReading}.\n\nGive a calm, concise, plain-language insight strictly honoring the patient's dietary rule from the system prompt (never suggest forbidden foods).\n\nReturn JSON only: {"baseline": string (1 short sentence summarizing the current reading/trend over ${input.rangeLabel}), "takeaway": string (short bold-worthy headline recommendation of 5-12 words to improve or maintain the metric), "trendSummary": string (2-3 plain sentences explaining what the readings show, whether they are rising/falling/stable, and how they compare with healthy reference ranges), "actionPlan": string (2-3 plain sentences with specific diet-compliant Indian home-food swaps and daily habits to increase, decrease, or maintain it in the healthy range), "direction": "rising" | "falling" | "stable" | "mixed"}`,
+    (raw) => shape(raw, trendInsightSchema, "Trend insight"),
+    (insight) => [insight.baseline, insight.takeaway, insight.trendSummary, insight.actionPlan].join("\n"),
   );
 }
 

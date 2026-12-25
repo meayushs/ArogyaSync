@@ -8,10 +8,11 @@ import { cn } from "@/lib/utils";
 
 type Phase = "idle" | "running" | "done";
 
-/** A button that narrows into a pill progress bar while it works, then settles on a green check. */
+/** A medium rounded pill button that smoothly morphs into a sleek thin progress tube while working, then settles on a green check pill. */
 export function ProgressButton({
   label,
   doneLabel,
+  statusText,
   icon,
   onRun,
   onError,
@@ -20,6 +21,8 @@ export function ProgressButton({
 }: {
   label: string;
   doneLabel: string;
+  /** Compact status line shown under the thin progress tube while running. */
+  statusText?: string;
   icon?: ReactNode;
   /** Report progress 0–100 through the callback; reject to fail. */
   onRun: (setProgress: (pct: number) => void) => Promise<void>;
@@ -53,78 +56,102 @@ export function ProgressButton({
 
   const running = phase === "running";
   return (
-    <div className={cn("flex h-11 items-center gap-3", className)}>
-      <motion.button
-        type="button"
-        onClick={run}
-        disabled={disabled || phase !== "idle"}
-        aria-busy={running}
-        initial={false}
-        animate={{ scale: 1 }}
-        transition={reduced ? { duration: 0 } : spring}
-        className={cn(
-          "press-feedback relative h-11 min-w-0 flex-1 overflow-hidden text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-          phase === "idle" && "bg-primary text-primary-foreground hover:bg-primary-hover",
-          phase === "running" && "ticks border bg-secondary",
-          phase === "done" && "bg-zone-normal-tint text-zone-normal",
-          disabled && phase === "idle" && "cursor-not-allowed opacity-45",
-        )}
-      >
-        {running && (
-          <motion.span
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={pct}
-            aria-label={label}
-            className="ticks-fill absolute inset-y-0 left-0 min-w-4 rounded-full bg-primary"
-            style={{ width: "100%", transformOrigin: "left" }}
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: pct / 100 }}
-            transition={spring}
-          >
-            <span className="absolute right-1 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary-foreground" />
-          </motion.span>
-        )}
-        <AnimatePresence initial={false}>
-          {phase === "idle" && (
+    <div
+      className={cn(
+        "flex min-h-11 flex-col justify-center",
+        running ? "w-full gap-1.5" : "items-start",
+        className,
+      )}
+    >
+      <div className={cn("flex items-center gap-3", running ? "w-full" : "w-auto")}>
+        <motion.button
+          type="button"
+          onClick={run}
+          disabled={disabled || phase !== "idle"}
+          aria-busy={running}
+          layout
+          initial={false}
+          animate={{ height: running ? 10 : 44, borderRadius: 999 }}
+          transition={reduced ? { duration: 0 } : spring}
+          className={cn(
+            "press-feedback relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+            phase === "idle" &&
+              "w-fit bg-primary px-5 text-primary-foreground hover:bg-primary-hover",
+            phase === "running" && "w-full shrink border border-input bg-secondary p-0",
+            phase === "done" && "w-fit bg-zone-normal-tint px-5 text-zone-normal",
+            disabled && phase === "idle" && "cursor-not-allowed opacity-45",
+          )}
+        >
+          {running && (
             <motion.span
-              key="idle"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              aria-label={label}
+              className="absolute inset-y-0 left-0 rounded-full bg-primary"
+              style={{ width: "100%", transformOrigin: "left" }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: Math.max(0.04, pct / 100) }}
+              transition={reduced ? { duration: 0 } : spring}
+            />
+          )}
+          <AnimatePresence mode="wait" initial={false}>
+            {phase === "idle" && (
+              <motion.span
+                key="idle"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.12 }}
+                className="inline-flex items-center justify-center gap-2 whitespace-nowrap"
+              >
+                {icon}
+                <span>{label}</span>
+              </motion.span>
+            )}
+            {phase === "done" && (
+              <motion.span
+                key="done"
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={reduced ? { duration: 0 } : spring}
+                className="inline-flex items-center justify-center gap-2 whitespace-nowrap"
+              >
+                <IconMorph state="done">
+                  <Check size={16} strokeWidth={1.75} />
+                </IconMorph>
+                <span>{doneLabel}</span>
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </motion.button>
+        <AnimatePresence initial={false}>
+          {running && (
+            <motion.span
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.12 }}
-              className="absolute inset-0 flex items-center justify-center gap-2 px-4"
+              transition={reduced ? { duration: 0 } : spring}
+              className="num w-10 shrink-0 text-right text-xs font-medium text-foreground"
             >
-              {icon}
-              <span className="truncate">{label}</span>
-            </motion.span>
-          )}
-          {phase === "done" && (
-            <motion.span
-              key="done"
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={spring}
-              className="absolute inset-0 flex items-center justify-center gap-2 px-4"
-            >
-              <IconMorph state="done"><Check size={16} strokeWidth={1.5} /></IconMorph>
-              <span className="truncate">{doneLabel}</span>
+              {pct}%
             </motion.span>
           )}
         </AnimatePresence>
-      </motion.button>
+      </div>
       <AnimatePresence initial={false}>
-        {running && (
+        {running && statusText && (
           <motion.span
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={spring}
-            className="num w-10 overflow-hidden text-right text-xs text-foreground"
+            transition={{ duration: 0.15 }}
+            aria-live="polite"
+            className="text-xs text-muted-foreground"
           >
-            {pct}%
+            {statusText}
           </motion.span>
         )}
       </AnimatePresence>

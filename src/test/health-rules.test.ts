@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, DIET_LABEL, DIET_RULE, EMPTY_PROFILE, UNSET_DIET_RULE
 import { isIndianHomeFood, questionDraft, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, parseLabText } from "@/lib/health/lab-parser";
 import { PHOTO_CATEGORIES, PHOTO_REFUSAL, PHOTO_UNSAFE, SEEN, fileProblem, photoAllowed, photoProblem, sniffType, verdict } from "@/lib/health/moderation";
-import { NO_FILTERS, RANGE_KEYS, RANGE_LABEL, TREND_METRICS, TREND_METRIC_CATEGORIES, activeFilterCount, axisTicks, categorySelectionState, customRangeProblem, filterReadings, healthScoreZone, overallHealthSeries, rangeWindow, readingHealthScore, selectedFilterCount, tickFormat, toggleCategory, toggleMetric, trendReadings, type RangeKey, type TrendFilters } from "@/lib/health/trends";
+import { NO_FILTERS, RANGE_KEYS, RANGE_LABEL, TREND_METRICS, TREND_METRIC_CATEGORIES, activeFilterCount, axisTicks, buildTrendInsightPayload, categorySelectionState, customRangeProblem, filterReadings, healthScoreZone, overallHealthSeries, rangeWindow, readingHealthScore, selectedFilterCount, tickFormat, toggleCategory, toggleMetric, trendReadings, type RangeKey, type TrendFilters } from "@/lib/health/trends";
 import type { Entry } from "@/lib/health/types";
 import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
@@ -873,5 +873,48 @@ describe("Vitals Trends ranges and filters", () => {
     expect(healthScoreZone(normalBp)).toBe("normal");
     expect(healthScoreZone(dangerBp)).toBe("danger");
     expect(normalBp).toBeGreaterThan(dangerBp);
+  });
+
+  it("builds Vitals Trends KayaSaiyam AI insight payloads and handles empty ranges cleanly", () => {
+    const allWindow = rangeWindow("all", now, { earliest: readings[0]?.t });
+    const healthPoints = overallHealthSeries(readings, { source: "all" }, allWindow);
+
+    // Default Overall Health Points view.
+    const overall = buildTrendInsightPayload([], readings, healthPoints, "all time");
+    expect(overall).not.toBeNull();
+    expect(overall?.eyebrowMetric).toBe("Overall Health Points");
+    expect(overall?.latestReading).toMatch(/\/100$/);
+    expect(overall?.seriesSummary).toContain("Overall Health Points");
+
+    // Specific metric view (Blood pressure).
+    const bpPayload = buildTrendInsightPayload(["bp"], readings, healthPoints, "all time");
+    expect(bpPayload).not.toBeNull();
+    expect(bpPayload?.eyebrowMetric).toBe("Blood pressure");
+    expect(bpPayload?.seriesSummary).toContain("Blood pressure");
+    expect(bpPayload?.seriesSummary).toMatch(/direction (rising|falling|stable)/);
+    expect(bpPayload?.seriesSummary).toContain("bands:");
+
+    // Empty range returns null so no wasted AI call is triggered.
+    expect(buildTrendInsightPayload(["bp"], [], [], "the last 7 days")).toBeNull();
+    expect(buildTrendInsightPayload([], [], [], "the last 7 days")).toBeNull();
+
+    // Diet compliance check catches forbidden items in insight text for Vegetarian users.
+    const badInsight = [
+      "Your blood pressure averaged 138/88 mmHg.",
+      "Swap breakfast toast for boiled eggs.",
+      "Readings are rising slightly.",
+      "Add grilled chicken or an omelette for protein.",
+    ].join("\n");
+    expect(checkDietaryCompliance(badInsight, ["vegetarian"])).toEqual({
+      ok: false,
+      violations: expect.arrayContaining(["egg", "chicken", "omelette"]),
+    });
+    const safeInsight = [
+      "Your blood pressure averaged 138/88 mmHg.",
+      "Focus on moong dal chilla and evening walks.",
+      "Readings are rising slightly.",
+      "Try paneer, sprouts, dal, and low-salt sabzi with curd instead.",
+    ].join("\n");
+    expect(checkDietaryCompliance(safeInsight, ["vegetarian"]).ok).toBe(true);
   });
 });

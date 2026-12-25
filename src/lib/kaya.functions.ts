@@ -1,12 +1,13 @@
 import { assertSafeKeys } from "./production";
-import { deduplicate } from "./production.server";
+import { cachedRead, deduplicate } from "./production.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { HISTORY_LIMIT, TURN_MAX } from "./health/kaya";
 import { uploadSchema } from "./health/moderation";
-import { groqChat, groqExplain, groqMeals } from "./kaya.server";
+import { TREND_METRICS } from "./health/trends";
+import { groqChat, groqExplain, groqMeals, groqTrendInsight } from "./kaya.server";
 import { moderateUpload } from "./moderation.server";
 
 // Every function needs a signed-in user, reads that user's own latest values from MongoDB on the server,
@@ -60,4 +61,34 @@ export const suggestMeals = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const res = await groqMeals(context);
     return res.ok ? ({ ok: true, swaps: res.data } as const) : ({ ok: false, reason: res.reason, detail: res.detail ?? null } as const);
+  });
+
+export const getTrendInsight = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => {
+    assertSafeKeys(d);
+    return z
+      .object({
+        metricKeys: z.array(z.enum(TREND_METRICS)).max(TREND_METRICS.length).default([]),
+        rangeLabel: z.string().trim().min(1).max(80),
+        seriesSummary: z.string().trim().min(1).max(2000),
+        latestReading: z.string().trim().min(1).max(160),
+        latestTimestamp: z.number().finite().nonnegative(),
+      })
+      .strict()
+      .parse(d);
+  })
+  .handler(async ({ data, context }) => {
+    const cacheKey = `trend-insight:${data.metricKeys.join(",") || "overall"}:${data.rangeLabel}:${data.latestTimestamp}`;
+    return cachedRead(context.userId, cacheKey, async () => {
+      const res = await groqTrendInsight(context, {
+        metricKeys: data.metricKeys,
+        rangeLabel: data.rangeLabel,
+        seriesSummary: data.seriesSummary,
+        latestReading: data.latestReading,
+      });
+      return res.ok
+        ? ({ ok: true, insight: res.data } as const)
+        : ({ ok: false, reason: res.reason, detail: res.detail ?? null } as const);
+    });
   });

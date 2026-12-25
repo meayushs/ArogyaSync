@@ -7,10 +7,11 @@ import { HealthOverviewChart } from "@/components/app/HealthOverviewChart";
 import { ReadingInspector } from "@/components/app/ReadingInspector";
 import { BandLegend, TrendChart, type TrendPoint } from "@/components/app/TrendChart";
 import { TrendFilterBar } from "@/components/app/TrendFilters";
+import { TrendInsightCard } from "@/components/app/TrendInsightCard";
 import { btnPrimary, btnQuiet } from "@/components/app/styles";
 import { TactileRadio } from "@/components/craft/TactileRadio";
 import { fmtStamp } from "@/lib/health/format";
-import { useGlucose, useHealth } from "@/lib/health/store";
+import { useHealth } from "@/lib/health/store";
 import {
   DEFAULT_RANGE,
   RANGE_KEYS,
@@ -19,6 +20,7 @@ import {
   TREND_SOURCES,
   TREND_SOURCE_LABEL,
   activeFilterCount,
+  buildTrendInsightPayload,
   customRangeProblem,
   filterReadings,
   metricShown,
@@ -33,9 +35,9 @@ import {
   type TrendMetric,
   type TrendSource,
 } from "@/lib/health/trends";
-import type { Entry, GlucoseType, VitalsEntry, Zone } from "@/lib/health/types";
+import type { Entry, VitalsEntry, Zone } from "@/lib/health/types";
 import { sleepText } from "@/lib/health/watch";
-import { GLUCOSE_THRESHOLDS, METRICS, ZONE_LABEL, heartRateZone, glucoseZone, systolicZone } from "@/lib/health/zones";
+import { METRICS, ZONE_LABEL, heartRateZone, systolicZone } from "@/lib/health/zones";
 import { zoneText } from "@/components/app/ZoneBadge";
 
 interface TrendsSearch {
@@ -100,9 +102,8 @@ const WATCH_SERIES: Record<WatchSeries, { label: string; title: string; floor: n
 const stamp = (r: Reading) => `${fmtStamp(new Date(r.t).toISOString())}${r.source === "manual" ? "" : `, ${TREND_SOURCE_LABEL[r.source]}`}`;
 
 /** The clicked point's record as the detail panel reads it; a report's vitals are shown the same way as a logged reading. */
-function inspectable(entry: Entry | undefined, gluType: GlucoseType): VitalsEntry | undefined {
+function inspectable(entry: Entry | undefined): VitalsEntry | undefined {
   if (!entry || entry.kind === "vitals") return entry;
-  const glucose = entry.metrics.find((m) => m.key === (gluType === "fasting" ? "fasting_glucose" : "pp_glucose"))?.value;
   return {
     id: entry.id,
     kind: "vitals",
@@ -111,7 +112,6 @@ function inspectable(entry: Entry | undefined, gluType: GlucoseType): VitalsEntr
     ...(entry.systolic !== undefined ? { systolic: entry.systolic } : {}),
     ...(entry.diastolic !== undefined ? { diastolic: entry.diastolic } : {}),
     ...(entry.heartRate !== undefined ? { heartRate: entry.heartRate } : {}),
-    ...(glucose !== undefined ? { glucose, glucoseType: gluType } : {}),
   };
 }
 
@@ -120,12 +120,9 @@ function TrendsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [bpId, setBpId] = useState<string>();
-  const [gluId, setGluId] = useState<string>();
-  const [gluType, setGluType] = useState<GlucoseType>("fasting");
   const [watchSeries, setWatchSeries] = useState<WatchSeries>("heartRate");
   // One "now" for the page, so the last 24 hours do not slide while it is being read.
   const [now] = useState(() => Date.now());
-  const glu = useGlucose();
 
   const choice: RangeChoice = search.range ?? DEFAULT_RANGE;
   const filters = useMemo<TrendFilters>(() => ({ metrics: metricsOf(search.m), source: search.src ?? "all", status: search.st ?? "all" }), [search.m, search.src, search.st]);
@@ -146,14 +143,9 @@ function TrendsPage() {
       ),
     [shown],
   );
-  const gluPoints = useMemo<TrendPoint[]>(
-    () =>
-      shown.flatMap((r) =>
-        r.metric === "glucose" && r.glucoseType === gluType
-          ? [{ id: r.entryId, t: r.t, value: r.value, label: `${glu.show(r.value)} ${glu.label}, ${stamp(r)}, ${ZONE_LABEL[glucoseZone(r.value, gluType)]}` }]
-          : [],
-      ),
-    [shown, gluType, glu],
+  const insightPayload = useMemo(
+    () => buildTrendInsightPayload(filters.metrics, shown, healthPoints, period),
+    [filters.metrics, shown, healthPoints, period],
   );
   const watchKeys = WATCH_KEYS.filter((key) => metricShown(filters, key));
   const series: WatchSeries | undefined = watchKeys.includes(watchSeries) ? watchSeries : watchKeys[0];
@@ -191,9 +183,12 @@ function TrendsPage() {
     { label: "Borderline", value: String(count("borderline")), unit: `of ${sys.length}`, zone: "borderline" },
     { label: "Danger zone", value: String(count("danger")), unit: `of ${sys.length}`, zone: "danger" },
   ];
-  const gt = GLUCOSE_THRESHOLDS[gluType];
   const ws = series ? WATCH_SERIES[series] : undefined;
   const chart = { window, ticksAs };
+  const insightEyebrow =
+    filters.metrics.length === 0
+      ? "Overall Health Points"
+      : filters.metrics.map((m) => TREND_METRIC_LABEL[m]).join(" & ");
 
   return (
     <div>
@@ -281,6 +276,8 @@ function TrendsPage() {
             />
           </section>
 
+          <TrendInsightCard payload={insightPayload} eyebrowLabel={insightEyebrow} rangeLabel={period} />
+
           {metricShown(filters, "bp") && (
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-5">
               {stats.map((s) => (
@@ -316,58 +313,7 @@ function TrendsPage() {
                 <div className="min-w-0">
                   <TrendChart points={bpPoints} thresholds={[125, 140]} zoneOf={systolicZone} {...chart} floor={100} ceiling={160} selectedId={bpId} onSelect={setBpId} height={340} />
                 </div>
-                <ReadingInspector entry={inspectable(entries.find((e) => e.id === bpId), gluType)} focus="bp" />
-              </div>
-            </section>
-          )}
-
-          {metricShown(filters, "glucose") && (
-            <section className="surface min-w-0 p-5 sm:p-6" aria-labelledby="glu-chart-title">
-              <SectionHeader
-                id="glu-chart-title"
-                className="mb-5"
-                title={gluType === "fasting" ? "Fasting glucose" : "Glucose two hours after meals"}
-                subtitle={`Blood glucose, ${period}`}
-                actions={
-                  <TactileRadio
-                    label="Glucose timing"
-                    value={gluType}
-                    onChange={(next) => {
-                      setGluType(next);
-                      setGluId(undefined);
-                    }}
-                    options={[
-                      { value: "fasting", label: "Fasting" },
-                      { value: "post", label: "Post-Meal" },
-                    ]}
-                  />
-                }
-              />
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
-                <div className="min-w-0">
-                  <TrendChart
-                    points={gluPoints}
-                    thresholds={[gt.borderlineFrom, gt.dangerFrom]}
-                    zoneOf={(v) => glucoseZone(v, gluType)}
-                    formatY={glu.show}
-                    {...chart}
-                    floor={gt.borderlineFrom - 20}
-                    ceiling={gt.dangerFrom + 20}
-                    selectedId={gluId}
-                    onSelect={setGluId}
-                    height={280}
-                  />
-                  <div className="mt-4">
-                    <BandLegend
-                      items={[
-                        { zone: "normal", range: `< ${glu.show(gt.borderlineFrom)} ${glu.label}` },
-                        { zone: "borderline", range: `${glu.show(gt.borderlineFrom)}–${glu.show(gt.dangerFrom - 1)} ${glu.label}` },
-                        { zone: "danger", range: `≥ ${glu.show(gt.dangerFrom)} ${glu.label}` },
-                      ]}
-                    />
-                  </div>
-                </div>
-                <ReadingInspector entry={inspectable(entries.find((e) => e.id === gluId), gluType)} focus="glucose" />
+                <ReadingInspector entry={inspectable(entries.find((e) => e.id === bpId))} focus="bp" />
               </div>
             </section>
           )}

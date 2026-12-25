@@ -350,6 +350,7 @@ export function LabScanner() {
         <ProgressButton
           label={kind === "lab" ? "Extract Lab Report" : "Extract Prescription"}
           doneLabel="Values extracted"
+          statusText={checking ? "Checking document safety..." : kind === "lab" ? "Reading lab values..." : "Reading prescription..."}
           icon={<ScanLine {...ic} />}
           disabled={!hasReport}
           onRun={extract}

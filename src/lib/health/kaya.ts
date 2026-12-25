@@ -34,6 +34,14 @@ export interface MealSwap {
   reason: string;
 }
 
+export interface TrendInsight {
+  baseline: string;
+  takeaway: string;
+  trendSummary: string;
+  actionPlan: string;
+  direction: "rising" | "falling" | "stable" | "mixed";
+}
+
 /** Why a KayaSaiyam AI request failed. */
 export type KayaFailure = "no_key" | "key_rejected" | "rate_limit" | "timeout" | "upstream" | "bad_output" | "signed_out" | "records" | "rejected";
 
