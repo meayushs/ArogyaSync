@@ -72,10 +72,10 @@
 - [x] Edge-to-edge login with distinct light/dark cards; verified 375px, 1280×720 and 1440×900 in both themes, complete laptop form without clipping, mobile scrolling, gender/email independence, password visibility, validation and simulated verification/reset notices; 88 tests pass.
 
 ## Production readiness
-- [ ] Implement bounded record/history pages, input hardening, modern image copies and responsive loading controls.
-- [ ] Add request headers, redacted logs, authenticated internal metrics, readiness checks, timeouts and durable retry deduplication.
-- [ ] Add optional shared cache/circuit helpers, tests, operational documentation and deployment smoke checks.
-- [ ] Verify mobile/tablet/desktop in both themes and all tests.
-- [ ] Encrypted on-demand JSON snapshot: use Atlas for scheduled cluster backups; snapshot endpoint waits for CRON_SECRET configuration.
-- [ ] Durable background worker/OTLP collector: waiting for chosen provider and configuration; existing browser OCR/PDF stays local.
+- [x] Bounded record and saved-conversation pages, injection guards, WebP/JPEG copies, progressive controls, strong new-password checks; existing optimistic rollback and skeletons preserved.
+- [x] Headers, metadata-only logging, admin-only metrics, readiness/liveness, deadlines, user-scoped durable deduplication and optional OTLP hook.
+- [x] Optional Redis REST cache/circuit with direct/browser fallback, focused tests, operational README and deployment smoke check. Raw TCP Redis, pooled/global request state and manual compression intentionally excluded for this runtime.
+- [x] Verified 375/768/1280 in both themes with an isolated sample session: layouts, gender/email, strong-password validation, older pages, WebP preparation, chat failure feedback and complete paginated JSON downloads. Live readiness and anonymous internal-route denial pass; 117 tests pass. Real account, Redis, collector and Vercel deployment checks unavailable.
+- [x] Encrypted on-demand snapshot streams complete authenticated chunks in tests; CRON_SECRET saved, no external bucket. Atlas policy/restore drill remain the owner’s deployment check; live cluster snapshot download was not exercised.
+- [ ] Durable background worker: awaiting the processing/service choice; existing browser OCR/PDF and foreground watch sync preserved. Optional Redis/OTLP destinations remain unconfigured and are documented as inactive.
 - [x] Keep provider limits, as confirmed; no custom request limiter or auth throttling.

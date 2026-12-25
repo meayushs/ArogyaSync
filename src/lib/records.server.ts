@@ -56,7 +56,7 @@ export async function attempt<T extends object>(
 
 // Wide enough for years of daily watch records, so "All" on Vitals Trends is never cut short.
 export async function readCheckups(db: Db, userId: string, limit = 5000) {
-  const docs = await checkups(db).find({ userId }).sort({ recordedAt: -1 }).limit(limit).toArray();
+  const docs = await checkups(db).find({ userId }, { projection: { userId: 0, createdAt: 0, updatedAt: 0 } }).sort({ recordedAt: -1 }).limit(limit).toArray();
   return docs.map(present);
 }
 
@@ -108,7 +108,7 @@ export const loadProfile = (userId: string, claims: Claims) =>
 
 export const listCheckups = (userId: string, cursor?: RecordCursor | null) =>
   attempt(() => withDb(async db => {
-    const docs = await checkups(db).find(cursorFilter(userId, cursor)).sort({ recordedAt: -1, _id: -1 }).limit(PAGE_SIZE + 1).toArray();
+    const docs = await checkups(db).find(cursorFilter(userId, cursor), { projection: { userId: 0, createdAt: 0, updatedAt: 0 } }).sort({ recordedAt: -1, _id: -1 }).limit(PAGE_SIZE + 1).toArray();
     const page = docs.slice(0, PAGE_SIZE);
     const last = page.at(-1);
     return { ok: true as const, checkups: page.map(present), nextCursor: docs.length > PAGE_SIZE && last ? { at: last.recordedAt.toISOString(), id: last._id } : null };
@@ -278,36 +278,9 @@ function parsed(text: unknown): unknown {
   }
 }
 
-/** Everything kept about this user, for their own backup file. */
+/** Export metadata only; the browser assembles paginated records and conversations without truncation. */
 export const exportEverything = (userId: string, claims: Claims) =>
-  attempt(() =>
-    withDb(async (db) => {
-      const [profile, list, talks] = await Promise.all([
-        readProfile(db, userId, claims),
-        readCheckups(db, userId, 5000),
-        db.collection("ai_consultations").find({ userId }).sort({ createdAt: -1 }).limit(2000).toArray(),
-      ]);
-      return {
-        ok: true as const,
-        // Built as text here so the answers, whatever their shape, travel as one plain value.
-        json: JSON.stringify(
-          {
-            app: "ArogyaSync",
-            exportedAt: new Date().toISOString(),
-            profile,
-            checkups: list,
-            aiConsultations: talks.map((t) => ({
-              prompt: typeof t["prompt"] === "string" ? t["prompt"] : "",
-              response: parsed(t["response"]),
-              createdAt: t["createdAt"] instanceof Date ? t["createdAt"].toISOString() : null,
-            })),
-          },
-          null,
-          2,
-        ),
-      };
-    }),
-  );
+  attempt(() => withDb(async db => ({ ok: true as const, json: JSON.stringify({ app: "ArogyaSync", exportedAt: new Date().toISOString(), profile: await readProfile(db, userId, claims), checkups: [], aiConsultations: [] }), paginated: true as const })));
 
 export const clearConsultations = (userId: string) =>
   attempt<{ deleted: number }>(() =>

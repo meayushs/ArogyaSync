@@ -18,7 +18,8 @@ export async function encryptedBackup(passphrase: string): Promise<Response> {
   let cancelled = false, wake: (() => void) | undefined;
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
+    start(controller) {
+      void (async () => {
       let sequence = 0;
       const push = async (text: string) => {
         while (!cancelled && (controller.desiredSize ?? 0) <= 0) await new Promise<void>(resolve => { wake = resolve; });
@@ -42,6 +43,7 @@ export async function encryptedBackup(passphrase: string): Promise<Response> {
         await push(`],"complete":true,"chunkCount":${sequence}}`);
         controller.close();
       } catch (error) { if (!cancelled) controller.error(new Error("Snapshot incomplete. Retry the export.")); }
+      })();
     },
     pull() { wake?.(); wake = undefined; },
     cancel() { cancelled = true; wake?.(); wake = undefined; },

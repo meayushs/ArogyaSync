@@ -15,6 +15,6 @@ export async function verifySecret(secret: string, stored: string) {
   if (kind !== "argon2id" || version !== "v1" || !salt64 || !hash64) return false;
   const salt = Buffer.from(salt64, "base64"), expected = Buffer.from(hash64, "base64");
   if (salt.length !== 16 || expected.length !== 32) return false;
-  const actual = await argon2idAsync(secret, salt, OPTIONS);
+  const actual = await argon2idAsync(secret, Uint8Array.from(salt), OPTIONS);
   return timingSafeEqual(actual, expected);
 }

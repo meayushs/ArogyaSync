@@ -100,7 +100,7 @@ export async function callGroq(messages: Message[], mode: Mode, family: Family =
       if (!res.ok) {
         const body = (await res.text()).slice(0, 600);
         if ((res.status === 404 || res.status === 400) && /model/i.test(body) && i + 1 < MODELS.length) {
-          logEvent("warn", "groq", "provider_failure"); using ${MODELS[i + 1]}.`);
+          logEvent("warn", "groq", "model_unavailable");
           pool.preferred = i + 1;
           continue;
         }

@@ -26,7 +26,7 @@ export function Avatar({
       )}
     >
       {src ? (
-        <img loading="lazy" decoding="async" src={src} alt="" className="size-full object-cover" />
+        <img width={36} height={36} loading="lazy" decoding="async" src={src} alt="" className="size-full object-cover" />
       ) : (
         <span aria-hidden className={cn("heading leading-none tracking-normal", initialsClassName)}>
           {initialsOf(name)}

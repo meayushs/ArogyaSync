@@ -23,7 +23,7 @@ import {
 // The MongoDB API. Every function needs a signed-in user and only ever touches that user's documents.
 // Each returns { ok: false, reason } when the database cannot be reached, so the page can say so.
 
-const id = z.object({ id: z.string().uuid() });
+const id = z.object({ id: z.string().uuid() }).strict();
 const field = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/);
 const edits = z.record(field, z.number().finite().nullable());
 
@@ -68,6 +68,7 @@ export const editCheckup = createServerFn({ method: "POST" })
         title: z.string().max(120).optional(),
         note: z.string().max(200).optional(),
       })
+      .strict()
       .refine(
         (p) =>
           p.panels !== undefined ||
@@ -87,12 +88,12 @@ export const deleteCheckup = createServerFn({ method: "POST" })
 
 export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => profileFieldsSchema.parse(d))
+  .inputValidator((d) => { assertSafeKeys(d); return profileFieldsSchema.strict().parse(d); })
   .handler(({ data, context }) => deduplicate(context.userId, "profile", data, async () => { const result = await writeProfile(context.userId, context.claims, data); if (result.ok) await invalidateReadCache(context.userId); return result; }));
 
 export const updateSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => settingsSchema.parse(d))
+  .inputValidator((d) => { assertSafeKeys(d); return settingsSchema.strict().parse(d); })
   .handler(({ data, context }) => deduplicate(context.userId, "settings", data, async () => { const result = await writeSettings(context.userId, data); if (result.ok) await invalidateReadCache(context.userId); return result; }));
 
 export const exportMyData = createServerFn({ method: "GET" })

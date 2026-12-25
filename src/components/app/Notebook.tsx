@@ -178,7 +178,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
       {picked && (
         <div data-attachment-chip className="mb-2 flex max-w-full items-center gap-2.5 rounded-xl border bg-secondary/60 p-1.5 pr-2">
           {picked.url ? (
-            <img loading="lazy" decoding="async" src={picked.url} alt="" className="size-10 shrink-0 rounded-lg border bg-card object-cover" />
+            <img width={40} height={40} loading="lazy" decoding="async" src={picked.url} alt="" className="size-10 shrink-0 rounded-lg border bg-card object-cover" />
           ) : (
             <span className="grid size-10 shrink-0 place-items-center rounded-lg border bg-card text-muted-foreground">
               <FileText {...ic} />

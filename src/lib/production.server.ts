@@ -1,3 +1,4 @@
+import { timedSpan } from "./tracing.server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getRequestHeader } from "@tanstack/react-start/server";
@@ -52,26 +53,22 @@ export async function deduplicate<T>(userId: string, scope: string, input: unkno
   const { withDb } = await import("./mongo.server");
   const digest = createHash("sha256").update(JSON.stringify(input) ?? "null").digest("hex");
   const recordId = createHash("sha256").update(`${userId}:${scope}:${key}`).digest("hex");
-  const reserved = await withDb(async db => {
+  return withDb(async db => {
     const col = db.collection<{ _id: string; userId: string; digest: string; state: string; response?: T; expiresAt: Date }>("idempotency_keys");
-    try { await col.insertOne({ _id: recordId, userId, digest, state: "pending", expiresAt: new Date(Date.now() + 86400000) }); return { fresh: true as const }; }
+    try { await col.insertOne({ _id: recordId, userId, digest, state: "pending", expiresAt: new Date(Date.now() + 86400000) }); }
     catch (error) {
       if (!(typeof error === "object" && error && "code" in error && error.code === 11000)) throw error;
       const old = await col.findOne({ _id: recordId, userId });
       if (old?.digest !== digest) throw new OperationError(409, "idempotency_conflict");
       if (old.state !== "done") throw new OperationError(409, "submission_in_progress");
-      return { fresh: false as const, response: old.response as T };
+      return old.response as T;
     }
+    const response = await run();
+    const failed = typeof response === "object" && response !== null && "ok" in response && response.ok === false;
+    if (failed) await col.deleteOne({ _id: recordId, userId });
+    else await col.updateOne({ _id: recordId, userId }, { $set: { state: "done", response } });
+    return response;
   });
-  if (!reserved.fresh) return reserved.response;
-  const response = await run();
-  // Retryable read/provider failures made no successful mutation; a retry may claim this key again.
-  const failed = typeof response === "object" && response !== null && "ok" in response && response.ok === false;
-  await withDb(async db => {
-    if (failed) await db.collection<{ _id: string; userId: string }>("idempotency_keys").deleteOne({ _id: recordId, userId });
-    else await db.collection<{ _id: string; userId: string; state: string; response: T }>("idempotency_keys").updateOne({ _id: recordId, userId }, { $set: { state: "done", response } });
-  });
-  return response;
 }
 
 /** Optional Redis REST transport. No shared-memory fallback, no private response caching at the edge. */
@@ -104,8 +101,14 @@ export async function serviceFetch(service: "groq" | "google-health", input: str
   const key = `arogya:circuit:${service}`;
   const opened = await redisCommand(["GET", `${key}:open`]);
   if (opened) throw new Error("Service temporarily unavailable. Try again shortly.");
+  const failures = await redisCommand(["GET", `${key}:failures`]);
+  const probing = Number(failures ?? 0) >= 5;
+  if (probing) {
+    const probe = await redisCommand(["SET", `${key}:probe`, "1", "NX", "EX", 30]);
+    if (probe !== "OK") throw new Error("Service temporarily unavailable. Try again shortly.");
+  }
   try {
-    const response = await fetch(input, init);
+    const response = await timedSpan(service, () => fetch(input, init));
     if (response.status >= 500) {
       const count = await redisCommand(["INCR", `${key}:failures`]);
       await redisCommand(["EXPIRE", `${key}:failures`, 60]);
@@ -117,5 +120,7 @@ export async function serviceFetch(service: "groq" | "google-health", input: str
     await redisCommand(["EXPIRE", `${key}:failures`, 60]);
     if (typeof count === "number" && count >= 5) await redisCommand(["SET", `${key}:open`, "1", "EX", 30]);
     throw error;
+  } finally {
+    if (probing) await redisCommand(["DEL", `${key}:probe`]);
   }
 }

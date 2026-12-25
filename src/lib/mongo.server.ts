@@ -1,3 +1,4 @@
+import { timedSpan } from "./tracing.server";
 import type { Db } from "mongodb";
 import { logEvent, OperationError } from "./production.server";
 
@@ -49,7 +50,7 @@ export async function withDb<T>(run: (db: Db) => Promise<T>): Promise<T> {
       ]);
       indexed = true;
     }
-    return await run(db);
+    return await timedSpan("mongo", () => run(db));
   } catch (error) {
     if (error instanceof MongoError || error instanceof OperationError) throw error;
     // The driver's messages can carry the host name, so only the error name is logged.

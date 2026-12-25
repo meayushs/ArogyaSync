@@ -10,7 +10,7 @@ import { TactileRadio } from "@/components/craft/TactileRadio";
 import { supabase } from "@/integrations/supabase/client";
 import { authMessage, passwordError } from "@/lib/auth-rules";
 import { useHealth } from "@/lib/health/store";
-import { clearAiHistory, deleteAccount, exportMyData } from "@/lib/records.functions";
+import { clearAiHistory, deleteAccount, exportMyData, getCheckups, getConsultations } from "@/lib/records.functions";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { AuthField } from "./AuthLayout";
@@ -182,6 +182,8 @@ function PasswordForm() {
 
 function DataCard() {
   const exportAll = useServerFn(exportMyData);
+  const exportRecords = useServerFn(getCheckups);
+  const exportTalks = useServerFn(getConsultations);
   const clear = useServerFn(clearAiHistory);
   const [exporting, setExporting] = useState(false);
 
@@ -190,9 +192,27 @@ function DataCard() {
     try {
       const res = await exportAll();
       if (!res.ok) throw new Error(res.reason);
+      const chunks: BlobPart[] = [res.json.slice(0, -1).replace(/,"checkups":\[\],"aiConsultations":\[\]$/, ""), ',"checkups":['];
+      let cursor: import("@/lib/production").RecordCursor | null = null;
+      let count = 0;
+      do {
+        const page = await exportRecords({ data: cursor ? { cursor } : {} });
+        if (!page.ok) throw new Error(page.reason);
+        for (const record of page.checkups) chunks.push((count++ ? "," : "") + JSON.stringify(record));
+        cursor = page.nextCursor;
+      } while (cursor);
+      chunks.push('],"aiConsultations":[');
+      count = 0;
+      do {
+        const page = await exportTalks({ data: cursor ? { cursor } : {} });
+        if (!page.ok) throw new Error(page.reason);
+        for (const talk of page.conversations) chunks.push((count++ ? "," : "") + JSON.stringify({ prompt: talk.prompt, response: (() => { try { return JSON.parse(talk.response) as unknown; } catch { return talk.response; } })(), createdAt: talk.at }));
+        cursor = page.nextCursor;
+      } while (cursor);
+      chunks.push("]}");
       const { downloadBlob } = await import("@/lib/health/pdf");
       downloadBlob(
-        new Blob([res.json], { type: "application/json" }),
+        new Blob(chunks, { type: "application/json" }),
         `ArogyaSync-my-data-${new Date().toISOString().slice(0, 10)}.json`,
       );
       toast("Your data file was downloaded");

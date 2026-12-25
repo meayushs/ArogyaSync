@@ -1,3 +1,4 @@
+import { assertSafeKeys } from "./production";
 import { deduplicate } from "./production.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
@@ -16,15 +17,17 @@ const turn = z.object({ role: z.enum(["user", "assistant"]), content: z.string()
 
 export const askKaya = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z
+  .inputValidator((d) => {
+    assertSafeKeys(d);
+    return z
       .object({
         question: z.string().trim().min(1).max(500),
         history: z.array(turn).max(HISTORY_LIMIT).default([]),
         attachment: uploadSchema.optional(),
       })
-      .parse(d),
-  )
+      .strict()
+      .parse(d);
+  })
   .handler(async ({ data, context }) => deduplicate(context.userId, "ask-kaya", data, async () => {
     // An attachment passes the safety and relevance check before anything is answered. Only its checked
     // transcription travels on to the assistant; a refused file is dropped here and never stored.

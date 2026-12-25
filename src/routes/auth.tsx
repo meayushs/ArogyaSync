@@ -278,7 +278,7 @@ function AuthPage() {
                   maxLength={72}
                   autoComplete={mode === "signup" ? "new-password" : "current-password"}
                   error={errors.password}
-                  {...(mode === "signup" ? { hint: "At least 8 characters." } : {})}
+                  {...(mode === "signup" ? { hint: "12+ characters, uppercase, lowercase and a number." } : {})}
                 />
               )}
 

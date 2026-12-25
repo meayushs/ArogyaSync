@@ -15,7 +15,7 @@ export function emailError(email: string) {
 }
 
 export function passwordError(password: string) {
-  return password.length >= 12 && password.length <= 128 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /[0-9]/.test(password) ? undefined : "Use 12–128 characters with uppercase, lowercase and a number.";
+  return password.length >= 12 && password.length <= 72 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /[0-9]/.test(password) ? undefined : "Use 12–72 characters with uppercase, lowercase and a number.";
 }
 
 /** Problems with the sign-up form, keyed by field. Empty when it can be submitted. */
@@ -38,7 +38,7 @@ export function authMessage(message: string): string {
   if (/already registered|already been registered/i.test(message)) return "An account with this email already exists. Sign in instead.";
   if (/email not confirmed/i.test(message)) return "This email is not verified yet. Open the verification link in your inbox before signing in.";
   if (/rate limit|too many/i.test(message)) return "Too many attempts. Wait a minute and try again.";
-  if (/password/i.test(message) && /weak|short|least/i.test(message)) return "Use 12–128 characters with uppercase, lowercase and a number.";
+  if (/password/i.test(message) && /weak|short|least/i.test(message)) return "Use 12–72 characters with uppercase, lowercase and a number.";
   if (/fetch|network/i.test(message)) return "Could not reach the server. Check your connection and try again.";
   return message;
 }

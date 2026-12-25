@@ -136,6 +136,9 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const syncProfile = useServerFn(getProfile);
+  useEffect(() => {
+    if (import.meta.env["VITE_ENABLE_WEB_VITALS"] === "true") void import("@/lib/client-metrics").then(m => m.startClientMetrics()).catch(() => undefined);
+  }, []);
 
   // The one auth listener: re-run route guards when the signed-in identity changes.
   useEffect(() => {
