@@ -14,6 +14,7 @@ import {
   type FieldErrors,
 } from "@/lib/auth-rules";
 import { ContentReveal } from "@/components/craft/ContentReveal";
+import { clearOnboardingPending, markOnboardingPending } from "@/lib/onboarding";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -122,8 +123,10 @@ function AuthPage() {
     setBusy(true);
     try {
       if (mode === "signin") {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) return setFormError(authMessage(error.message));
+        // Existing accounts signing in must never be routed into new-user onboarding.
+        clearOnboardingPending(data.user?.id, data.user?.email ?? email.trim());
         void navigate({ to: "/", replace: true });
       } else if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
@@ -137,6 +140,10 @@ function AuthPage() {
         if (error) return setFormError(authMessage(error.message));
         if (data.user && data.user.identities?.length === 0)
           return setFormError("An account with this email already exists. Sign in instead.");
+        if (data.user) {
+          // Flag this brand-new account for one-time guided profile onboarding (both instant session & email verification flows).
+          markOnboardingPending(data.user.id, data.user.email ?? email.trim());
+        }
         if (data.session) void navigate({ to: "/", replace: true });
         else if (data.user) openInbox(null);
       } else {
