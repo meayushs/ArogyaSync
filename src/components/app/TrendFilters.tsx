@@ -16,6 +16,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { caretCls } from "@/components/craft/Caret";
 import { Calendar } from "@/components/ui/calendar";
+import { SquashToggle } from "@/components/craft/SquashToggle";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -555,27 +556,15 @@ export function TrendFilterBar({
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         {/* Independent Date Range selector (kept completely separate from Filters) */}
         <div className="momentum-strip no-scrollbar -mx-1 flex min-w-0 flex-1 snap-x items-center gap-2 overflow-x-auto px-1 py-0.5 md:flex-none md:overflow-visible">
-          <div role="radiogroup" aria-label="Time range" className="inline-flex shrink-0 rounded-full border bg-secondary p-1">
-            {RANGE_KEYS.map((key) => {
-              const on = choice === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => onRange(key)}
-                  className={cn(
-                    "num inline-flex h-8 min-w-11 snap-start items-center justify-center rounded-full px-3 text-[13px] font-semibold transition-colors max-md:h-10 max-md:min-w-12",
-                    focusRing,
-                    on ? "bg-primary text-primary-foreground shadow-knob" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {RANGE_LABEL[key]}
-                </button>
-              );
-            })}
-          </div>
+          <SquashToggle
+            size="sm"
+            label="Time range"
+            value={choice === "custom" ? "" : choice}
+            onChange={onRange}
+            className="num shrink-0"
+            itemClassName="min-w-11 text-[13px] font-semibold max-md:h-10 max-md:min-w-12"
+            options={RANGE_KEYS.map((key) => ({ value: key, label: RANGE_LABEL[key] }))}
+          />
           <CustomRange active={choice === "custom"} window={window} onApply={onCustom} />
         </div>
 

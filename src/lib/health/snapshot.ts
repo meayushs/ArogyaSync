@@ -201,6 +201,81 @@ export function panelSummaries(s: Snapshot, sex?: Sex): PanelSummary[] {
   });
 }
 
+export interface HealthScoreSummary {
+  /** Rounded 0–100 score, or null when no values have been recorded yet. */
+  score: number | null;
+  /** Clinical band; null when empty so the UI shows a calm neutral state instead of red danger. */
+  zone: Zone | null;
+  /** True when BMI is the sole recorded metric (e.g. immediately after sign-up onboarding). */
+  bmiOnly: boolean;
+  /** Short status label for the pill badge. */
+  label: string;
+  /** Brief helper text explaining what the score reflects. */
+  context: string;
+}
+
+const clampScore = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+/** Graded 0–100 score from BMI alone so a single borderline/high BMI never shows 0%. */
+export function bmiBaselineScore(bmi: number): { score: number; zone: Zone } {
+  const zone = METRICS.bmi.zone(bmi);
+  if (zone === "normal") {
+    const dist = Math.abs(bmi - 21.7);
+    return { score: Math.round(clampScore(98 - dist * 3, 88, 98)), zone };
+  }
+  if (zone === "borderline") {
+    const dist = bmi < 18.5 ? 18.5 - bmi : bmi - 24.9;
+    return { score: Math.round(clampScore(78 - dist * 2.6, 65, 78)), zone };
+  }
+  const dist = bmi < 16 ? 16 - bmi : bmi - 30;
+  return { score: Math.round(clampScore(55 - dist * 1.2, 40, 55)), zone };
+}
+
+/**
+ * Computes a clinically sensible Overall Health Score (0–100) from measured panel rows.
+ * - 0 readings or BMI only (no blood/lab or other vitals readings) -> `score: 0`, `zone: null`
+ * - Blood/lab or multi-vital readings -> proportional band weighting (Normal 100, Borderline 68, Danger 32)
+ */
+export function computeHealthScore(panels: readonly PanelSummary[], snapshot: Snapshot): HealthScoreSummary {
+  const measuredRows = panels.flatMap((p) => p.rows.filter((r) => r.zone !== undefined));
+  const nonBmiRows = measuredRows.filter((r) => r.id !== "bmi");
+  const total = measuredRows.length;
+  if (total === 0) {
+    return {
+      score: 0,
+      zone: null,
+      bmiOnly: false,
+      label: "No data yet",
+      context: "Add a blood report or vitals reading to calculate your health score.",
+    };
+  }
+
+  if (nonBmiRows.length === 0 && snapshot.labs.bmi !== undefined) {
+    return {
+      score: 0,
+      zone: null,
+      bmiOnly: true,
+      label: "No blood data yet",
+      context: "Health score stays 0 until blood or lab entries are recorded — BMI alone is not scored.",
+    };
+  }
+
+  const points = measuredRows.reduce(
+    (sum, r) => sum + (r.zone === "normal" ? 100 : r.zone === "borderline" ? 68 : 32),
+    0,
+  );
+  const inRange = measuredRows.filter((r) => r.zone === "normal").length;
+  const score = Math.round(points / total);
+  const zone: Zone = score >= 80 ? "normal" : score >= 60 ? "borderline" : "danger";
+  return {
+    score,
+    zone,
+    bmiOnly: false,
+    label: zone === "normal" ? "Normal" : zone === "borderline" ? "Borderline" : "High",
+    context: `${inRange} of ${total} recorded values within normal range.`,
+  };
+}
+
 /** Latest values by panel, sent to KayaSaiyam AI with every question. */
 export function snapshotSummary(s: Snapshot, sex?: Sex): string {
   return panelSummaries(s, sex)

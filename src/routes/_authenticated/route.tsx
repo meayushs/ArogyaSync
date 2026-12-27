@@ -1,8 +1,12 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+import { LoaderCircle } from "lucide-react";
+import { useState } from "react";
 import { CareDueNotice } from "@/components/app/CareDueNotice";
 import { AppShell } from "@/components/app/AppShell";
-import { HealthProvider } from "@/lib/health/store";
+import { ProfileOnboarding } from "@/components/app/ProfileOnboarding";
+import { HealthProvider, useHealth } from "@/lib/health/store";
 import { CareProvider } from "@/lib/health/care-store";
+import { shouldShowOnboarding } from "@/lib/onboarding";
 import { signedInUser } from "@/lib/session-user";
 
 // Every page under this layout needs a signed-in user. The session lives in the browser,
@@ -22,10 +26,37 @@ function SignedInLayout() {
   const { user } = Route.useRouteContext();
   return (
     <HealthProvider key={user.id} userId={user.id} email={user.email} fallbackName={user.name}>
-      <CareProvider><AppShell>
+      <AuthenticatedGate onboardingCompleted={user.onboardingCompleted} />
+    </HealthProvider>
+  );
+}
+
+function AuthenticatedGate({ onboardingCompleted }: { onboardingCompleted: boolean | undefined }) {
+  const { ready } = useHealth();
+  // Account-backed gate from Supabase user_metadata: false locks to onboarding across devices;
+  // true or undefined (existing/legacy accounts) bypasses directly to Overview.
+  const [needsOnboarding, setNeedsOnboarding] = useState(() =>
+    shouldShowOnboarding({ onboarding_completed: onboardingCompleted }),
+  );
+
+  if (needsOnboarding) {
+    if (!ready) {
+      return (
+        <div className="auth-canvas relative isolate flex min-h-dvh w-full items-center justify-center">
+          <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
+          <LoaderCircle size={24} className="animate-spin text-primary motion-reduce:animate-none" />
+        </div>
+      );
+    }
+    return <ProfileOnboarding onComplete={() => setNeedsOnboarding(false)} />;
+  }
+
+  return (
+    <CareProvider>
+      <AppShell>
         <CareDueNotice />
         <Outlet />
-      </AppShell></CareProvider>
-    </HealthProvider>
+      </AppShell>
+    </CareProvider>
   );
 }

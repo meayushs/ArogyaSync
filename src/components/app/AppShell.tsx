@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useReducedMotion } from "framer-motion";
 import {
+  CalendarHeart,
   LayoutGrid,
   LineChart,
   LogOut,
@@ -9,7 +10,6 @@ import {
   ScanLine,
   Settings,
   UserRound,
-  Utensils,
 } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ContentReveal } from "@/components/craft/ContentReveal";
@@ -26,7 +26,7 @@ import { ic } from "./styles";
 const TABS = [
   { to: "/", label: "Overview", short: "Overview", icon: LayoutGrid },
   { to: "/log", label: "Scan & Log", short: "Scan", icon: ScanLine },
-  { to: "/calories", label: "Calorie Counter", short: "Calories", icon: Utensils },
+  { to: "/daily-care", label: "Daily Care Tools", short: "Daily Care", icon: CalendarHeart },
   { to: "/trends", label: "Vitals Trends", short: "Trends", icon: LineChart },
   { to: "/kaya", label: "KayaSaiyam AI", short: "Kaya AI", icon: NotebookPen },
 ] as const;

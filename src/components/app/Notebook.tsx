@@ -1,8 +1,9 @@
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
-import { Mic, CornerDownLeft, FileText, ImageIcon, Paperclip, RotateCcw, ShieldAlert, X } from "lucide-react";
+import { Mic, CornerDownLeft, FileText, ImageIcon, Paperclip, RotateCcw, ShieldAlert, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Bone, Handoff } from "@/components/craft/Handoff";
+import { useInlineDictation } from "@/hooks/use-inline-dictation";
 import { fmtStamp } from "@/lib/health/format";
 import { recentTurns, thrownFailure, type ChatTurn, type KayaFailure } from "@/lib/health/kaya";
 import { PDF_TYPE, UPLOAD_ACCEPT, fileProblem, type UploadPayload } from "@/lib/health/moderation";
@@ -10,8 +11,6 @@ import { askKaya } from "@/lib/kaya.functions";
 import { spring } from "@/lib/motion";
 import { FailureLines } from "./FailureLines";
 import { btnPrimary, btnQuiet, ic } from "./styles";
-import { SpeechInput } from "./SpeechInput";
-import { RefinedModal } from "@/components/craft/RefinedModal";
 import { SectionHeader } from "./SectionHeader";
 
 interface NoteEntry {
@@ -55,14 +54,45 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
   const ask = useServerFn(askKaya);
   const [text, setText] = useState(initialPrompt);
-  const [voiceOpen, setVoiceOpen] = useState(false);
-  const [voiceDraft, setVoiceDraft] = useState("");
+  const textRef = useRef(text);
+  textRef.current = text;
+  const desktopTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const mobileTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const [desktopOverflow, setDesktopOverflow] = useState(false);
+  const [desktopMultiline, setDesktopMultiline] = useState(false);
+  const [mobileOverflow, setMobileOverflow] = useState(false);
+  const dictation = useInlineDictation({
+    getText: () => textRef.current,
+    onText: setText,
+    maxLength: 500,
+    lang: "en-IN",
+  });
   const lastPrompt = useRef(initialPrompt);
   useEffect(() => {
     if (lastPrompt.current === initialPrompt) return;
     lastPrompt.current = initialPrompt;
     if (initialPrompt) setText(initialPrompt);
   }, [initialPrompt]);
+
+  // Keep textareas sleek at single-line height and auto-grow smoothly up to 120px with no stray scrollbar.
+  useEffect(() => {
+    const sync = (
+      el: HTMLTextAreaElement | null,
+      minH: number,
+      setOver: (v: boolean) => void,
+      setMulti?: (v: boolean) => void,
+    ) => {
+      if (!el) return;
+      el.style.height = "auto";
+      const natural = el.scrollHeight;
+      const next = Math.min(natural, 120);
+      el.style.height = `${Math.max(minH, next)}px`;
+      setOver(natural > 120);
+      setMulti?.(natural > 48);
+    };
+    sync(desktopTextareaRef.current, 40, setDesktopOverflow, setDesktopMultiline);
+    sync(mobileTextareaRef.current, 40, setMobileOverflow);
+  }, [text]);
   const [busy, setBusy] = useState(false);
   const counter = useRef(0);
   const [notes, setNotes] = useState<NoteEntry[]>([]);
@@ -142,6 +172,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
   };
 
   const submit = async (raw: string) => {
+    if (dictation.listening) dictation.stop();
     const sending = picked?.upload ? picked : null;
     const question = raw.trim().slice(0, 500) || (sending ? ATTACHMENT_QUESTION : "");
     // A chosen file that is still being prepared holds the question back for a moment.
@@ -168,8 +199,8 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
     list.current?.querySelector(`[data-note="${newest}"]`)?.scrollIntoView({ block: "end", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [newest]);
 
-  /** The question box. Phones show it pinned above the dock at the end of the conversation; wider screens show it under the title. */
-  const composer = (id: string) => (
+  /** The question box. Phones show a clean two-row layout pinned above the dock; wider screens keep the single-row layout under the title. */
+  const composer = (id: string, mobile = false) => (
     <motion.form layout="position" transition={{ duration: 0.2 }}
       onSubmit={(e) => {
         e.preventDefault();
@@ -210,50 +241,147 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
           <span>{pickProblem}</span>
         </p>
       )}
-      <div className="flex items-end gap-2 rounded-xl border border-input bg-card p-2 focus-within:border-primary">
-        <label
-          className={`tap relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring max-md:size-11 ${busy ? "pointer-events-none opacity-45" : ""}`}
-        >
-          <Paperclip {...ic} />
-          <span className="sr-only">Attach an image or PDF</span>
-          <input
-            type="file"
-            accept={UPLOAD_ACCEPT}
-            disabled={busy}
-            className="sr-only"
+      {dictation.error && (
+        <p role="alert" data-voice-error className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-zone-borderline/35 bg-zone-borderline-tint px-3 py-2 text-xs leading-relaxed text-foreground">
+          <span>{dictation.error}</span>
+          <button
+            type="button"
+            aria-label="Dismiss voice notice"
+            onClick={dictation.clearError}
+            className="tap relative grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+          >
+            <X size={13} strokeWidth={1.75} />
+          </button>
+        </p>
+      )}
+      {mobile ? (
+        <div className="flex flex-col gap-1 rounded-[26px] border border-border/80 bg-card/95 px-2.5 pb-2 pt-2.5 shadow-[0_10px_30px_-10px_oklch(0.28_0.068_269.9/0.2)] backdrop-blur-md transition-[border-color,box-shadow] duration-200 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/90 dark:shadow-[0_14px_34px_-12px_oklch(0_0_0/0.65)]">
+          <textarea
+            ref={mobileTextareaRef}
+            id={id}
+            rows={1}
+            value={text}
+            maxLength={500}
             onChange={(e) => {
-              void attach(e.target.files?.[0]);
-              e.target.value = "";
+              if (dictation.listening) dictation.stop();
+              setText(e.target.value);
             }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void submit(text);
+              }
+            }}
+            placeholder={dictation.listening ? "Listening in Hinglish / English..." : "Ask KayaSaiyam AI about your health..."}
+            style={{ overflowY: mobileOverflow ? "auto" : "hidden" }}
+            className="kaya-textarea-mobile min-h-[40px] max-h-[120px] w-full resize-none bg-transparent px-2 py-2 text-base leading-6 outline-hidden placeholder:text-muted-foreground/70"
           />
-        </label>
-        <button type="button" aria-label="Ask by voice" disabled={busy} onClick={()=>{setVoiceDraft(text);setVoiceOpen(true);}} className="tap relative grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary max-md:size-11"><Mic {...ic}/></button>
-        <textarea
-          id={id}
-          rows={2}
-          value={text}
-          maxLength={500}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void submit(text);
-            }
-          }}
-          placeholder="Write anything, from a quick hello to a question about your report"
-          className="kaya-textarea min-h-12 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70 md:text-[15px]"
-        />
-        <button type="submit" disabled={busy || (picked ? !picked.upload : text.trim().length < 1)} className={`${btnPrimary} h-10 max-md:h-11 max-md:shrink-0`}>
-          Ask
-          <CornerDownLeft {...ic} />
-        </button>
-      </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              <label
+                className={`tap relative inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-primary/10 hover:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring dark:hover:bg-primary/15 ${busy ? "pointer-events-none opacity-45" : ""}`}
+              >
+                <Paperclip size={19} strokeWidth={1.85} />
+                <span className="sr-only">Attach an image or PDF</span>
+                <input
+                  type="file"
+                  accept={UPLOAD_ACCEPT}
+                  disabled={busy}
+                  className="sr-only"
+                  onChange={(e) => {
+                    void attach(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                aria-label={dictation.listening ? "Stop voice dictation" : "Ask by voice"}
+                aria-pressed={dictation.listening}
+                disabled={busy}
+                onClick={dictation.toggle}
+                className={`tap relative inline-flex size-10 shrink-0 items-center justify-center rounded-full outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45 ${dictation.listening ? "bg-primary/15 text-primary ring-2 ring-primary/35 motion-safe:animate-pulse dark:bg-primary/20" : "text-muted-foreground hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/15"}`}
+              >
+                {dictation.listening ? <Square size={14} strokeWidth={2.2} className="fill-current" /> : <Mic size={19} strokeWidth={1.85} />}
+              </button>
+            </div>
+            <button
+              type="submit"
+              disabled={busy || (picked ? !picked.upload : text.trim().length < 1)}
+              className={`${btnPrimary} tap relative h-10 shrink-0 px-4`}
+            >
+              Ask
+              <CornerDownLeft size={16} strokeWidth={1.85} />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`flex min-h-[56px] gap-1.5 border border-border/80 bg-card/95 py-2 pl-2 pr-2 shadow-[0_8px_24px_-10px_oklch(0.28_0.068_269.9/0.16)] backdrop-blur-md transition-[border-color,box-shadow,border-radius] duration-200 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/90 dark:shadow-[0_12px_28px_-12px_oklch(0_0_0/0.58)] ${desktopMultiline ? "items-end rounded-[26px]" : "items-center rounded-full"}`}
+        >
+          <div className="flex shrink-0 items-center gap-0.5">
+            <label
+              className={`tap relative inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-primary/10 hover:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring dark:hover:bg-primary/15 ${busy ? "pointer-events-none opacity-45" : ""}`}
+            >
+              <Paperclip size={19} strokeWidth={1.85} />
+              <span className="sr-only">Attach an image or PDF</span>
+              <input
+                type="file"
+                accept={UPLOAD_ACCEPT}
+                disabled={busy}
+                className="sr-only"
+                onChange={(e) => {
+                  void attach(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              aria-label={dictation.listening ? "Stop voice dictation" : "Ask by voice"}
+              aria-pressed={dictation.listening}
+              disabled={busy}
+              onClick={dictation.toggle}
+              className={`tap relative inline-flex size-10 shrink-0 items-center justify-center rounded-full outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45 ${dictation.listening ? "bg-primary/15 text-primary ring-2 ring-primary/35 motion-safe:animate-pulse dark:bg-primary/20" : "text-muted-foreground hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/15"}`}
+            >
+              {dictation.listening ? <Square size={14} strokeWidth={2.2} className="fill-current" /> : <Mic size={19} strokeWidth={1.85} />}
+            </button>
+          </div>
+          <textarea
+            ref={desktopTextareaRef}
+            id={id}
+            rows={1}
+            value={text}
+            maxLength={500}
+            onChange={(e) => {
+              if (dictation.listening) dictation.stop();
+              setText(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void submit(text);
+              }
+            }}
+            placeholder={dictation.listening ? "Listening in Hinglish / English..." : "Ask KayaSaiyam AI about your health..."}
+            style={{ overflowY: desktopOverflow ? "auto" : "hidden" }}
+            className="kaya-textarea min-h-[40px] max-h-[120px] min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-[15px] leading-6 outline-hidden placeholder:text-muted-foreground/70"
+          />
+          <button
+            type="submit"
+            disabled={busy || (picked ? !picked.upload : text.trim().length < 1)}
+            className={`${btnPrimary} h-10 shrink-0 px-4`}
+          >
+            Ask
+            <CornerDownLeft size={16} strokeWidth={1.85} />
+          </button>
+        </div>
+      )}
     </motion.form>
   );
 
   return (
     <section aria-labelledby="notebook-title" className="surface overflow-clip md:overflow-hidden">
-      <RefinedModal open={voiceOpen} onOpenChange={setVoiceOpen} icon={<Mic {...ic}/>} title="Ask by voice" description="Speak in Hindi, Hinglish or English, then edit your question. It is not sent automatically." action="Use this question" onAction={()=>{setText(voiceDraft.slice(0,500));setVoiceOpen(false);}} wide><div className="p-5 max-sm:p-4"><SpeechInput text={voiceDraft} onText={setVoiceDraft} samples={false} maxLength={500} scrim={false}/></div></RefinedModal>
       <header className="border-b px-5 py-5 sm:px-6">
         <SectionHeader
           id="notebook-title"
@@ -330,8 +458,8 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
           ))}
         </AnimatePresence>
       </ol>
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 border-t bg-card p-3 shadow-[0_6rem_0_0_var(--card)] md:hidden">
-        {composer("kaya-question-phone")}
+      <div className="pointer-events-none sticky bottom-[calc(5.1rem+env(safe-area-inset-bottom))] z-10 bg-gradient-to-t from-card via-card/85 to-transparent px-3 pb-3 pt-6 md:hidden">
+        <div className="pointer-events-auto">{composer("kaya-question-phone", true)}</div>
       </div>
     </section>
   );

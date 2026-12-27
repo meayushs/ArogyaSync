@@ -11,7 +11,8 @@ import { NO_FILTERS, RANGE_KEYS, RANGE_LABEL, TREND_METRICS, TREND_METRIC_CATEGO
 import type { Entry } from "@/lib/health/types";
 import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
-import { buildSnapshot, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
+import { isStepReadyToContinue, ONBOARDING_STEPS } from "@/lib/onboarding";
+import { bmiBaselineScore, buildSnapshot, computeHealthScore, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
 import { addStepTotals, addWatchPoints, checkupFromWatchDay, civilFilter, dayStamp, localDay, rollUpBody, sampleWatchWeek, sleepText, watchDayWrite, watchDays, watchWindow, wearerClock, type WatchFold } from "@/lib/health/watch";
 import { METRICS, crpZone, glucoseZone, normalizeCrpToMgL, systolicZone } from "@/lib/health/zones";
 describe("Overview AI question handoff", () => {
@@ -286,12 +287,12 @@ describe("manual reading rules", () => {
 });
 
 describe("sign-up rules", () => {
-  const ok = { name: "Asha Rao", age: "54", sex: "female", email: "asha@example.com", password: "LongEnough2026" };
-  it("accepts a complete form", () => {
+  const ok = { email: "asha@example.com", password: "LongEnough2026" };
+  it("accepts email and password only (name, age, and sex move to onboarding)", () => {
     expect(signUpErrors(ok)).toEqual({});
   });
-  it("needs a valid email, a strong password, an age and a sex", () => {
-    expect(Object.keys(signUpErrors({ ...ok, email: "asha@", password: "short", age: "0", sex: "" })).sort()).toEqual(["age", "email", "password", "sex"]);
+  it("needs a valid email and a strong password", () => {
+    expect(Object.keys(signUpErrors({ email: "asha@", password: "short" })).sort()).toEqual(["email", "password"]);
   });
 });
 
@@ -1021,5 +1022,68 @@ describe("Vitals Trends ranges and filters", () => {
       "Try paneer, sprouts, dal, and low-salt sabzi with curd instead.",
     ].join("\n");
     expect(checkDietaryCompliance(safeInsight, ["vegetarian"]).ok).toBe(true);
+  });
+
+  it("returns 0 when empty or BMI-only, and proportional multi-vital scores once blood or other vitals are present", () => {
+    // 1. Empty profile -> 0 (never red danger).
+    const emptySnap = buildSnapshot([], now, "female");
+    const emptyPanels = panelSummaries(emptySnap, "female");
+    expect(computeHealthScore(emptyPanels, emptySnap)).toMatchObject({
+      score: 0,
+      zone: null,
+      bmiOnly: false,
+      label: "No data yet",
+    });
+
+    // 2. BMI-only profiles stay at 0 until blood/lab or other vitals are recorded.
+    const bmiOnlyScore = (bmi: number) => {
+      const snap = buildSnapshot(
+        [{ id: "bmi-1", kind: "vitals", at: new Date(now).toISOString(), bmi }],
+        now,
+        "male",
+      );
+      return computeHealthScore(panelSummaries(snap, "male"), snap);
+    };
+    expect(bmiBaselineScore(22).zone).toBe("normal");
+    expect(bmiOnlyScore(22)).toMatchObject({ score: 0, zone: null, bmiOnly: true, label: "No blood data yet" });
+    expect(bmiOnlyScore(26.5)).toMatchObject({ score: 0, zone: null, bmiOnly: true, label: "No blood data yet" });
+    expect(bmiOnlyScore(33)).toMatchObject({ score: 0, zone: null, bmiOnly: true, label: "No blood data yet" });
+
+    // 3. Multi-vital weighted score (Normal 100, Borderline 68 -> avg 84 Normal).
+    const mixedSnap = buildSnapshot(
+      [
+        { id: "m-1", kind: "vitals", at: new Date(now).toISOString(), systolic: 118, diastolic: 76, bmi: 26.5 },
+      ],
+      now,
+      "male",
+    );
+    expect(computeHealthScore(panelSummaries(mixedSnap, "male"), mixedSnap)).toMatchObject({
+      score: 84,
+      zone: "normal",
+      bmiOnly: false,
+    });
+  });
+
+  it("enforces strict Continue validation and mandatory vs skippable onboarding steps", () => {
+    const byId = Object.fromEntries(ONBOARDING_STEPS.map((s) => [s.id, s]));
+    for (const req of ["name", "age", "sex", "body", "diet"] as const) {
+      expect(byId[req]?.optional).toBe(false);
+    }
+    for (const opt of ["bloodGroup", "conditions", "medications", "allergies", "avatar"] as const) {
+      expect(byId[opt]?.optional).toBe(true);
+    }
+
+    const empty = { ...EMPTY_PROFILE, name: "" };
+    for (const step of ONBOARDING_STEPS) {
+      expect(isStepReadyToContinue(step.id, empty)).toBe(false);
+    }
+    expect(isStepReadyToContinue("name", { ...empty, name: "Asha" })).toBe(true);
+    expect(isStepReadyToContinue("age", { ...empty, age: 42 })).toBe(true);
+    expect(isStepReadyToContinue("sex", { ...empty, sex: "female" })).toBe(true);
+    expect(isStepReadyToContinue("body", { ...empty, heightCm: 165, weightKg: null })).toBe(false);
+    expect(isStepReadyToContinue("body", { ...empty, heightCm: 165, weightKg: 60 })).toBe(true);
+    expect(isStepReadyToContinue("diet", { ...empty, diet: "vegetarian" })).toBe(true);
+    expect(isStepReadyToContinue("bloodGroup", { ...empty, bloodGroup: "O-" })).toBe(true);
+    expect(isStepReadyToContinue("conditions", { ...empty, conditions: ["Asthma"] })).toBe(true);
   });
 });

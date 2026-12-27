@@ -3,7 +3,6 @@ import { LoaderCircle, MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuthField, AuthLayout } from "@/components/app/AuthLayout";
 import { btnPrimary } from "@/components/app/styles";
-import { TactileRadio } from "@/components/craft/TactileRadio";
 import { supabase } from "@/integrations/supabase/client";
 import {
   RESEND_WAIT_SECONDS,
@@ -14,6 +13,7 @@ import {
   type FieldErrors,
 } from "@/lib/auth-rules";
 import { ContentReveal } from "@/components/craft/ContentReveal";
+import { forgetSignedInUser } from "@/lib/session-user";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -41,9 +41,6 @@ type Mode = "signin" | "signup" | "forgot";
 function AuthPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("signin");
-  const [name, setName] = useState("");
-  const [age, setAge] = useState("");
-  const [sex, setSex] = useState<"female" | "male" | "">("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -111,7 +108,7 @@ function AuthPage() {
     setFormError(null);
     const found: FieldErrors =
       mode === "signup"
-        ? signUpErrors({ name, age, sex, email, password })
+        ? signUpErrors({ email, password })
         : {
             ...(emailError(email) ? { email: emailError(email) as string } : {}),
             ...(mode === "signin" && !password ? { password: "Enter your password." } : {}),
@@ -124,6 +121,8 @@ function AuthPage() {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) return setFormError(authMessage(error.message));
+        // Clear cached identity so the route guard reads fresh account metadata (onboarding_completed).
+        forgetSignedInUser();
         void navigate({ to: "/", replace: true });
       } else if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
@@ -131,12 +130,14 @@ function AuthPage() {
           password,
           options: {
             emailRedirectTo: window.location.origin,
-            data: { full_name: name.trim(), age: age.trim(), sex },
+            // Persist onboarding gate directly on the Supabase account for cross-device enforcement.
+            data: { onboarding_completed: false },
           },
         });
         if (error) return setFormError(authMessage(error.message));
         if (data.user && data.user.identities?.length === 0)
           return setFormError("An account with this email already exists. Sign in instead.");
+        forgetSignedInUser();
         if (data.session) void navigate({ to: "/", replace: true });
         else if (data.user) openInbox(null);
       } else {
@@ -213,50 +214,11 @@ function AuthPage() {
               {mode === "signin"
                 ? "Your readings and reports are private to your account."
                 : mode === "signup"
-                  ? "It takes a minute. Age and sex are used to read each value against the right range."
+                  ? "Start with your email and password. We will guide you through your health profile next."
                   : "Enter the email you signed up with and we will send a reset link."}
             </p>
 
             <form onSubmit={(e) => void submit(e)} noValidate className="mt-6 grid gap-4">
-              {mode === "signup" && (
-                <>
-                  <AuthField
-                    id="auth-name"
-                    label="Full name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    maxLength={80}
-                    autoComplete="name"
-                    error={errors.name}
-                  />
-                  <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3">
-                    <AuthField
-                      id="auth-age"
-                      label="Age"
-                      value={age}
-                      onChange={(e) => setAge(e.target.value.replace(/\D/g, "").slice(0, 3))}
-                      inputMode="numeric"
-                      error={errors.age}
-                    />
-                    <div className="grid content-start gap-1.5">
-                      <span id="auth-sex-label" className="text-xs text-muted-foreground">
-                        Sex
-                      </span>
-                      <TactileRadio
-                        className="h-12 gap-x-3 max-md:h-auto max-md:min-h-12"
-                        label="Sex"
-                        value={sex}
-                        onChange={setSex}
-                        options={[
-                          { value: "female", label: "Female" },
-                          { value: "male", label: "Male" },
-                        ]}
-                      />
-                      {errors.sex && <p className="text-xs text-zone-danger">{errors.sex}</p>}
-                    </div>
-                  </div>
-                </>
-              )}
               <AuthField
                 id="auth-email"
                 label="Email"

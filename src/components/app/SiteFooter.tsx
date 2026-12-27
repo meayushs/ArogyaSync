@@ -45,6 +45,7 @@ export function SiteFooter() {
               <ul className="mt-4 grid gap-2.5 max-md:mt-2 max-md:gap-0">
                 <li><Link to="/" className={item}>Overview</Link></li>
                 <li><Link to="/log" className={item}>Scan &amp; Log</Link></li>
+                <li><Link to="/daily-care" className={item}>Daily Care Tools</Link></li>
                 <li><Link to="/trends" className={item}>Vitals Trends</Link></li>
                 <li><Link to="/kaya" className={item}>KayaSaiyam AI</Link></li>
               </ul>
