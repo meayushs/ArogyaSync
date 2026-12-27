@@ -185,13 +185,13 @@
   --glow-a: oklch(0.486 0.126 267 / 0.28); /* rgba(63, 90, 166, 0.28) */
   --glow-b: oklch(0.624 0.108 268.6 / 0.22); /* rgba(108, 132, 201, 0.22) */
 
-  /* WHO threshold zones */
-  --zone-normal: #186f49;
-  --zone-normal-tint: oklch(0.965 0.016 166.7); /* #EAF7F1 */
-  --zone-borderline: #8f5400;
-  --zone-borderline-tint: oklch(0.976 0.02 81.8); /* #FEF6E8 */
-  --zone-danger: oklch(0.564 0.176 27.2); /* #C83E37 */
-  --zone-danger-tint: oklch(0.961 0.016 17.4); /* #FDEEEE */
+  /* Clinical status zones: crisp emerald, luminous amber-gold, refined coral-rose */
+  --zone-normal: #047857;
+  --zone-normal-tint: #ECFDF5;
+  --zone-borderline: #B45309;
+  --zone-borderline-tint: #FEF3C7;
+  --zone-danger: #E11D48;
+  --zone-danger-tint: #FFF1F2;
 
   --shadow-card: 0 10px 30px oklch(0.28 0.068 269.9 / 0.06); /* rgba(28, 38, 74, 0.06) */
   --shadow-pop: 0 18px 44px -14px oklch(0.28 0.068 269.9 / 0.22);
@@ -205,8 +205,8 @@
   --tick: oklch(0.511 0.033 268 / 0.3);
   --scrim: oklch(0.211 0.025 270 / 0.42);
 
-  --chart-1: oklch(0.563 0.119 158.9);
-  --chart-2: oklch(0.644 0.138 66.9); /* Preserve the existing chart amber. */
+  --chart-1: #10B981;
+  --chart-2: #F59E0B;
   --chart-3: var(--zone-danger);
   --chart-4: var(--muted-foreground);
   --chart-5: var(--royal);
@@ -260,14 +260,14 @@
   --glow-a: oklch(0.599 0.202 263.1 / 0.2);
   --glow-b: oklch(0.624 0.108 268.6 / 0.16);
 
-  --zone-normal: oklch(0.727 0.125 162.3);
-  --chart-1: var(--zone-normal);
-  --zone-normal-tint: oklch(0.253 0.029 165.5);
-  --zone-borderline: oklch(0.755 0.127 73.1);
-  --chart-2: var(--zone-borderline);
-  --zone-borderline-tint: oklch(0.261 0.027 81.1);
-  --zone-danger: oklch(0.709 0.141 25.9);
-  --zone-danger-tint: oklch(0.251 0.034 13.6);
+  --zone-normal: #34D399;
+  --chart-1: #10B981;
+  --zone-normal-tint: rgb(16 185 129 / 0.16);
+  --zone-borderline: #FBBF24;
+  --chart-2: #F59E0B;
+  --zone-borderline-tint: rgb(245 158 11 / 0.18);
+  --zone-danger: #FB7185;
+  --zone-danger-tint: rgb(244 63 94 / 0.18);
 
   --shadow-card: 0 10px 30px oklch(0 0 0 / 0.28);
   --shadow-pop: 0 18px 44px -14px oklch(0 0 0 / 0.6);
@@ -630,11 +630,11 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
 }
 
 .wave-front {
-  animation: wave-left 7s linear infinite;
+  animation: wave-left 4.8s linear infinite;
 }
 
 .wave-back {
-  animation: wave-right 11s linear infinite;
+  animation: wave-right 6s linear infinite;
 }
 
 /* Between 601px and the desktop breakpoint the phone dock is still showing, so notices sit above it. */

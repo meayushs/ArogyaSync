@@ -150,31 +150,36 @@ function Overview() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 lg:shrink-0">
             <div
-              className="flex h-11 min-w-0 items-center gap-2.5 rounded-full border border-border/80 bg-card/85 pl-1.5 pr-2.5 shadow-card backdrop-blur-sm dark:bg-card/80"
+              className="inline-flex min-h-[52px] min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-2 shadow-pop ring-1 ring-primary/10 backdrop-blur-sm dark:bg-secondary/80 dark:ring-primary/20"
               title={
                 measured
                   ? `${Math.round(share * 100)}% of your recorded values are within normal range`
                   : "Your balance appears here once a value is recorded"
               }
             >
-              <div className="scale-[0.72] -mx-1">
-                <LiquidHeart
-                  zone={measured ? zone : "normal"}
-                  level={measured ? 0.2 + share * 0.66 : 0.12}
-                />
+              <LiquidHeart
+                naked
+                size={30}
+                zone={measured ? zone : "normal"}
+                level={measured ? share : 0}
+              />
+              <div className="leading-none">
+                <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                  Health score
+                </div>
+                <div className="num mt-0.5 text-xl font-semibold leading-none text-foreground">
+                  {measured ? `${Math.round(share * 100)}%` : "–"}
+                </div>
               </div>
-              <span className="num text-base font-semibold leading-none">
-                {measured ? `${Math.round(share * 100)}%` : "–"}
-              </span>
               {measured > 0 ? (
                 <ZoneBadge zone={zone} />
               ) : (
-                <span className="pr-1 text-xs text-muted-foreground">No values yet</span>
+                <span className="text-xs text-muted-foreground">No values</span>
               )}
             </div>
-            <Link to="/log" className={btnPrimary}>
+            <Link to="/log" className={`${btnPrimary} h-11 shrink-0`}>
               Add a record
               <ArrowRight {...ic} />
             </Link>
@@ -196,8 +201,8 @@ function Overview() {
             <dt className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
               <span>Outside range</span>
               {measured > inRange && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-zone-borderline/12 px-2 py-0.5 text-[10.5px] font-medium text-zone-borderline dark:bg-zone-borderline/20">
-                  <span aria-hidden className="size-1.5 rounded-full bg-zone-borderline" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-zone-borderline-tint px-2 py-0.5 text-[10.5px] font-medium text-zone-borderline">
+                  <span aria-hidden className="size-1.5 rounded-full bg-chart-2" />
                   Review
                 </span>
               )}
