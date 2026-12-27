@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import {
   Activity,
@@ -22,7 +22,7 @@ import { fmtDate } from "@/lib/health/format";
 import type { PanelSummary } from "@/lib/health/snapshot";
 import type { MetricGroup } from "@/lib/health/types";
 import { GROUPS } from "@/lib/health/zones";
-import { spring } from "@/lib/motion";
+import { spring, springSnappy } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { SectionHeader } from "./SectionHeader";
 import { ZoneBadge, zoneText } from "./ZoneBadge";
@@ -53,15 +53,6 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
   const measured = panels.reduce((sum, p) => sum + p.measured, 0);
   const inRange = panels.reduce((sum, p) => sum + p.inRange, 0);
   const recorded = panels.filter((p) => p.measured > 0).length;
-  const hasBloodEntries = panels.some(
-    (p) => p.group !== "vitals" && p.measured > 0,
-  );
-  const scoreRows = panels.flatMap((p) =>
-    p.rows.filter((r) => r.zone !== undefined && r.id !== "bmi"),
-  );
-  const scorePct = hasBloodEntries && scoreRows.length
-    ? (scoreRows.filter((r) => r.zone === "normal").length / scoreRows.length) * 100
-    : 0;
   return (
     <>
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4">
@@ -173,8 +164,8 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
               </dl>
             </div>
             <div className="grid gap-2.5 border-t pt-3 text-xs text-muted-foreground">
-              <TickedBar label="Health summary: values in range" value={scorePct} tone="primary" className="h-3" />
-              <span>{hasBloodEntries ? "Ask AI about your results" : "Add blood entries to calculate score"}</span>
+              <TickedBar label="Health summary: values in range" value={measured ? (inRange / measured) * 100 : 0} tone="primary" className="h-3" />
+              <span>Ask AI about your results</span>
             </div>
           </Link>
         </li>
@@ -238,6 +229,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
 
 /** Tabbed table of every value in one panel, with its reference range and status. */
 export function PanelTable({ panels, active }: { panels: PanelSummary[]; active: MetricGroup }) {
+  const reduced = useReducedMotion();
   const panel = panels.find((p) => p.group === active) ?? panels[0];
   if (!panel) return null;
   return (
@@ -252,8 +244,8 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
           title={panel.label}
           subtitle="Every value against its WHO or standard clinical reference range"
         />
-        <nav aria-label="Checkup panels" className="-mx-1 mt-4 overflow-x-auto pb-3">
-          <div className="inline-flex gap-1 px-1 py-1">
+        <nav aria-label="Checkup panels" className="momentum-strip no-scrollbar -mx-1 mt-4 overflow-x-auto pb-2">
+          <div className="inline-flex items-center rounded-full border bg-secondary p-1">
             {GROUPS.map((g) => {
               const on = g.key === panel.group;
               return (
@@ -265,15 +257,15 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                   replace
                   aria-current={on ? "true" : undefined}
                   className={cn(
-                    "relative whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-11 max-md:items-center",
-                    on ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                    "relative whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-10 max-md:items-center",
+                    on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {on && (
                     <motion.span
                       layoutId="panel-tab"
-                      transition={spring}
-                      className="absolute inset-0 rounded-full bg-accent"
+                      transition={reduced ? { duration: 0 } : springSnappy}
+                      className="absolute inset-0 rounded-full border bg-card shadow-card"
                     />
                   )}
                   <span className="relative">{g.short}</span>

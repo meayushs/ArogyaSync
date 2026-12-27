@@ -233,30 +233,31 @@ export function bmiBaselineScore(bmi: number): { score: number; zone: Zone } {
 
 /**
  * Computes a clinically sensible Overall Health Score (0–100) from measured panel rows.
- * - 0 readings or BMI only (no blood/lab or other vitals readings) -> `score: 0`, `zone: null`
- * - Blood/lab or multi-vital readings -> proportional band weighting (Normal 100, Borderline 68, Danger 32)
+ * - 0 readings -> `score: null` ("N/A · No data yet")
+ * - BMI only -> graded baseline score from BMI distance (never 0%)
+ * - Multiple readings -> proportional band weighting (Normal 100, Borderline 68, Danger 32)
  */
 export function computeHealthScore(panels: readonly PanelSummary[], snapshot: Snapshot): HealthScoreSummary {
   const measuredRows = panels.flatMap((p) => p.rows.filter((r) => r.zone !== undefined));
-  const nonBmiRows = measuredRows.filter((r) => r.id !== "bmi");
   const total = measuredRows.length;
   if (total === 0) {
     return {
-      score: 0,
+      score: null,
       zone: null,
       bmiOnly: false,
       label: "No data yet",
-      context: "Add a blood report or vitals reading to calculate your health score.",
+      context: "Scan a lab report or log vitals to see your full-body score.",
     };
   }
 
-  if (nonBmiRows.length === 0 && snapshot.labs.bmi !== undefined) {
+  if (total === 1 && measuredRows[0]?.id === "bmi" && snapshot.labs.bmi !== undefined) {
+    const { score, zone } = bmiBaselineScore(snapshot.labs.bmi.value);
     return {
-      score: 0,
-      zone: null,
+      score,
+      zone,
       bmiOnly: true,
-      label: "No blood data yet",
-      context: "Health score stays 0 until blood or lab entries are recorded — BMI alone is not scored.",
+      label: zone === "normal" ? "Normal" : zone === "borderline" ? "Borderline" : "High",
+      context: "Baseline from BMI only — scan a lab report or log vitals for a full-body score.",
     };
   }
 
