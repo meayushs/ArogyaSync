@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useState } from "react";
 import {
   Activity,
@@ -22,7 +22,7 @@ import { fmtDate } from "@/lib/health/format";
 import type { PanelSummary } from "@/lib/health/snapshot";
 import type { MetricGroup } from "@/lib/health/types";
 import { GROUPS } from "@/lib/health/zones";
-import { spring, springSnappy } from "@/lib/motion";
+import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { SectionHeader } from "./SectionHeader";
 import { ZoneBadge, zoneText } from "./ZoneBadge";
@@ -238,7 +238,6 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
 
 /** Tabbed table of every value in one panel, with its reference range and status. */
 export function PanelTable({ panels, active }: { panels: PanelSummary[]; active: MetricGroup }) {
-  const reduced = useReducedMotion();
   const panel = panels.find((p) => p.group === active) ?? panels[0];
   if (!panel) return null;
   return (
@@ -253,8 +252,8 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
           title={panel.label}
           subtitle="Every value against its WHO or standard clinical reference range"
         />
-        <nav aria-label="Checkup panels" className="momentum-strip no-scrollbar -mx-1 mt-4 overflow-x-auto pb-2">
-          <div className="inline-flex items-center rounded-full border bg-secondary p-1">
+        <nav aria-label="Checkup panels" className="-mx-1 mt-4 overflow-x-auto pb-3">
+          <div className="inline-flex gap-1 px-1 py-1">
             {GROUPS.map((g) => {
               const on = g.key === panel.group;
               return (
@@ -266,15 +265,15 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                   replace
                   aria-current={on ? "true" : undefined}
                   className={cn(
-                    "relative whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-10 max-md:items-center",
-                    on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                    "relative whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-11 max-md:items-center",
+                    on ? "text-primary" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {on && (
                     <motion.span
                       layoutId="panel-tab"
-                      transition={reduced ? { duration: 0 } : springSnappy}
-                      className="absolute inset-0 rounded-full border bg-card shadow-card"
+                      transition={spring}
+                      className="absolute inset-0 rounded-full bg-accent"
                     />
                   )}
                   <span className="relative">{g.short}</span>

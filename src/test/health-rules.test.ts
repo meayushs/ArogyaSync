@@ -1024,18 +1024,18 @@ describe("Vitals Trends ranges and filters", () => {
     expect(checkDietaryCompliance(safeInsight, ["vegetarian"]).ok).toBe(true);
   });
 
-  it("computes N/A when empty, graded BMI baseline after sign-up, and proportional multi-vital scores", () => {
-    // 1. Empty profile -> N/A (never 0% High).
+  it("returns 0 when empty or BMI-only, and proportional multi-vital scores once blood or other vitals are present", () => {
+    // 1. Empty profile -> 0 (never red danger).
     const emptySnap = buildSnapshot([], now, "female");
     const emptyPanels = panelSummaries(emptySnap, "female");
     expect(computeHealthScore(emptyPanels, emptySnap)).toMatchObject({
-      score: null,
+      score: 0,
       zone: null,
       bmiOnly: false,
       label: "No data yet",
     });
 
-    // 2. BMI-only profiles (normal, borderline, severe) -> valid graded score, never 0%.
+    // 2. BMI-only profiles stay at 0 until blood/lab or other vitals are recorded.
     const bmiOnlyScore = (bmi: number) => {
       const snap = buildSnapshot(
         [{ id: "bmi-1", kind: "vitals", at: new Date(now).toISOString(), bmi }],
@@ -1045,18 +1045,9 @@ describe("Vitals Trends ranges and filters", () => {
       return computeHealthScore(panelSummaries(snap, "male"), snap);
     };
     expect(bmiBaselineScore(22).zone).toBe("normal");
-    expect(bmiOnlyScore(22)).toMatchObject({ zone: "normal", bmiOnly: true, label: "Normal" });
-    expect(bmiOnlyScore(22).score).toBeGreaterThanOrEqual(88);
-
-    const borderline = bmiOnlyScore(26.5);
-    expect(borderline).toMatchObject({ zone: "borderline", bmiOnly: true, label: "Borderline" });
-    expect(borderline.score).toBeGreaterThanOrEqual(65);
-    expect(borderline.score).toBeLessThanOrEqual(78);
-
-    const severe = bmiOnlyScore(33);
-    expect(severe).toMatchObject({ zone: "danger", bmiOnly: true, label: "High" });
-    expect(severe.score).toBeGreaterThanOrEqual(40);
-    expect(severe.score).toBeLessThanOrEqual(55);
+    expect(bmiOnlyScore(22)).toMatchObject({ score: 0, zone: null, bmiOnly: true, label: "No blood data yet" });
+    expect(bmiOnlyScore(26.5)).toMatchObject({ score: 0, zone: null, bmiOnly: true, label: "No blood data yet" });
+    expect(bmiOnlyScore(33)).toMatchObject({ score: 0, zone: null, bmiOnly: true, label: "No blood data yet" });
 
     // 3. Multi-vital weighted score (Normal 100, Borderline 68 -> avg 84 Normal).
     const mixedSnap = buildSnapshot(

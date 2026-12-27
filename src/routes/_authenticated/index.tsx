@@ -103,8 +103,14 @@ function Overview() {
 
   const measured = panels.reduce((n, p) => n + p.measured, 0);
   const inRange = panels.reduce((n, p) => n + p.inRange, 0);
+  const nonBmiMeasured = panels.flatMap((p) => p.rows.filter((r) => r.zone !== undefined && r.id !== "bmi")).length;
+  const hasScoreData = nonBmiMeasured > 0;
   const attention = panels.filter((p) => p.zone && p.zone !== "normal");
+<<<<<<< HEAD
   const share = measured ? inRange / measured : 0;
+=======
+  const share = hasScoreData && measured ? inRange / measured : 0;
+>>>>>>> 79d61166b98b523080978297d9d5aeeda249d787
   const zone: Zone = share >= 0.8 ? "normal" : share >= 0.5 ? "borderline" : "danger";
   const recorded = panels.filter((p) => p.measured > 0).length;
   const latest = entries[0]?.at;
@@ -157,6 +163,7 @@ function Overview() {
           </div>
           <div className="mt-6 flex items-center justify-center gap-3">
             <LiquidHeart
+<<<<<<< HEAD
               zone={measured ? zone : "normal"}
               level={measured ? 0.2 + share * 0.66 : 0.12}
             />
@@ -168,13 +175,34 @@ function Overview() {
                 <ZoneBadge zone={zone} />
               ) : (
                 <span className="pr-2 text-xs text-muted-foreground">No values yet</span>
+=======
+              zone={hasScoreData ? zone : "normal"}
+              level={hasScoreData ? 0.2 + share * 0.66 : 0.12}
+            />
+            <div className="flex h-11 min-w-0 items-center gap-2.5 rounded-full border bg-card pl-4 pr-2 shadow-card">
+              <span className="num text-lg font-semibold leading-none">
+                {hasScoreData ? `${Math.round(share * 100)}%` : "0%"}
+              </span>
+              {hasScoreData ? (
+                <ZoneBadge zone={zone} />
+              ) : (
+                <span className="pr-2 text-xs text-muted-foreground">
+                  {measured > 0 ? "No blood data yet" : "No values yet"}
+                </span>
+>>>>>>> 79d61166b98b523080978297d9d5aeeda249d787
               )}
             </div>
           </div>
           <p className="mx-auto mt-3 max-w-xs text-center text-xs leading-relaxed text-muted-foreground">
+<<<<<<< HEAD
             {measured
               ? "of your recorded values are within normal range"
               : "Your balance appears here once a value is recorded"}
+=======
+            {hasScoreData
+              ? "of your recorded values are within normal range"
+              : "Health score stays 0% until blood or lab entries are recorded"}
+>>>>>>> 79d61166b98b523080978297d9d5aeeda249d787
           </p>
 
           <dl className="mt-8 grid grid-cols-1 gap-3 sm:mt-7 sm:grid-cols-3 sm:gap-4">
