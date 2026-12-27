@@ -58,6 +58,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
   const desktopTextareaRef = useRef<HTMLTextAreaElement>(null);
   const mobileTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [desktopOverflow, setDesktopOverflow] = useState(false);
+  const [desktopMultiline, setDesktopMultiline] = useState(false);
   const [mobileOverflow, setMobileOverflow] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState("");
@@ -70,14 +71,21 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
 
   // Keep textareas sleek at single-line height and auto-grow smoothly up to 120px with no stray scrollbar.
   useEffect(() => {
-    const sync = (el: HTMLTextAreaElement | null, minH: number, setOver: (v: boolean) => void) => {
+    const sync = (
+      el: HTMLTextAreaElement | null,
+      minH: number,
+      setOver: (v: boolean) => void,
+      setMulti?: (v: boolean) => void,
+    ) => {
       if (!el) return;
       el.style.height = "auto";
-      const next = Math.min(el.scrollHeight, 120);
+      const natural = el.scrollHeight;
+      const next = Math.min(natural, 120);
       el.style.height = `${Math.max(minH, next)}px`;
-      setOver(el.scrollHeight > 120);
+      setOver(natural > 120);
+      setMulti?.(natural > 48);
     };
-    sync(desktopTextareaRef.current, 40, setDesktopOverflow);
+    sync(desktopTextareaRef.current, 40, setDesktopOverflow, setDesktopMultiline);
     sync(mobileTextareaRef.current, 40, setMobileOverflow);
   }, [text]);
   const [busy, setBusy] = useState(false);
@@ -228,7 +236,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
         </p>
       )}
       {mobile ? (
-        <div className="flex flex-col gap-1 rounded-[28px] border border-border/80 bg-card/95 px-3 pb-2 pt-2 shadow-[0_10px_30px_-10px_oklch(0.28_0.068_269.9/0.2)] backdrop-blur-md transition-[border-color,box-shadow] duration-200 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/90 dark:shadow-[0_14px_34px_-12px_oklch(0_0_0/0.65)]">
+        <div className="flex flex-col gap-1 rounded-[26px] border border-border/80 bg-card/95 px-2.5 pb-2 pt-2.5 shadow-[0_10px_30px_-10px_oklch(0.28_0.068_269.9/0.2)] backdrop-blur-md transition-[border-color,box-shadow] duration-200 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/90 dark:shadow-[0_14px_34px_-12px_oklch(0_0_0/0.65)]">
           <textarea
             ref={mobileTextareaRef}
             id={id}
@@ -242,16 +250,16 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                 void submit(text);
               }
             }}
-            placeholder="Ask KayaSaiyam AI..."
+            placeholder="Ask KayaSaiyam AI about your health..."
             style={{ overflowY: mobileOverflow ? "auto" : "hidden" }}
-            className="kaya-textarea-mobile min-h-[40px] max-h-[120px] w-full resize-none bg-transparent px-1.5 py-2 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70"
+            className="kaya-textarea-mobile min-h-[40px] max-h-[120px] w-full resize-none bg-transparent px-2 py-2 text-base leading-6 outline-hidden placeholder:text-muted-foreground/70"
           />
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-0.5">
+            <div className="flex items-center gap-1">
               <label
-                className={`tap relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring ${busy ? "pointer-events-none opacity-45" : ""}`}
+                className={`tap relative inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-primary/10 hover:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring dark:hover:bg-primary/15 ${busy ? "pointer-events-none opacity-45" : ""}`}
               >
-                <Paperclip {...ic} />
+                <Paperclip size={19} strokeWidth={1.85} />
                 <span className="sr-only">Attach an image or PDF</span>
                 <input
                   type="file"
@@ -267,14 +275,15 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
               <button
                 type="button"
                 aria-label="Ask by voice"
+                aria-pressed={voiceOpen}
                 disabled={busy}
                 onClick={() => {
                   setVoiceDraft(text);
                   setVoiceOpen(true);
                 }}
-                className="tap relative grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45"
+                className={`tap relative inline-flex size-10 shrink-0 items-center justify-center rounded-full outline-hidden transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45 dark:hover:bg-primary/15 ${voiceOpen ? "bg-primary/12 text-primary motion-safe:animate-pulse" : "text-muted-foreground"}`}
               >
-                <Mic {...ic} />
+                <Mic size={19} strokeWidth={1.85} />
               </button>
             </div>
             <button
@@ -283,40 +292,45 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
               className={`${btnPrimary} tap relative h-10 shrink-0 px-4`}
             >
               Ask
-              <CornerDownLeft {...ic} />
+              <CornerDownLeft size={16} strokeWidth={1.85} />
             </button>
           </div>
         </div>
       ) : (
-        <div className="flex items-end gap-1.5 rounded-[28px] border border-border/80 bg-card/95 p-1.5 pl-2 shadow-[0_8px_24px_-10px_oklch(0.28_0.068_269.9/0.16)] backdrop-blur-md transition-[border-color,box-shadow] duration-200 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/90 dark:shadow-[0_12px_28px_-12px_oklch(0_0_0/0.58)]">
-          <label
-            className={`tap relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring ${busy ? "pointer-events-none opacity-45" : ""}`}
-          >
-            <Paperclip {...ic} />
-            <span className="sr-only">Attach an image or PDF</span>
-            <input
-              type="file"
-              accept={UPLOAD_ACCEPT}
+        <div
+          className={`flex min-h-[56px] gap-1.5 border border-border/80 bg-card/95 py-2 pl-2 pr-2 shadow-[0_8px_24px_-10px_oklch(0.28_0.068_269.9/0.16)] backdrop-blur-md transition-[border-color,box-shadow,border-radius] duration-200 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/90 dark:shadow-[0_12px_28px_-12px_oklch(0_0_0/0.58)] ${desktopMultiline ? "items-end rounded-[26px]" : "items-center rounded-full"}`}
+        >
+          <div className="flex shrink-0 items-center gap-0.5">
+            <label
+              className={`tap relative inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-primary/10 hover:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring dark:hover:bg-primary/15 ${busy ? "pointer-events-none opacity-45" : ""}`}
+            >
+              <Paperclip size={19} strokeWidth={1.85} />
+              <span className="sr-only">Attach an image or PDF</span>
+              <input
+                type="file"
+                accept={UPLOAD_ACCEPT}
+                disabled={busy}
+                className="sr-only"
+                onChange={(e) => {
+                  void attach(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              aria-label="Ask by voice"
+              aria-pressed={voiceOpen}
               disabled={busy}
-              className="sr-only"
-              onChange={(e) => {
-                void attach(e.target.files?.[0]);
-                e.target.value = "";
+              onClick={() => {
+                setVoiceDraft(text);
+                setVoiceOpen(true);
               }}
-            />
-          </label>
-          <button
-            type="button"
-            aria-label="Ask by voice"
-            disabled={busy}
-            onClick={() => {
-              setVoiceDraft(text);
-              setVoiceOpen(true);
-            }}
-            className="tap relative grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45"
-          >
-            <Mic {...ic} />
-          </button>
+              className={`tap relative inline-flex size-10 shrink-0 items-center justify-center rounded-full outline-hidden transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45 dark:hover:bg-primary/15 ${voiceOpen ? "bg-primary/12 text-primary motion-safe:animate-pulse" : "text-muted-foreground"}`}
+            >
+              <Mic size={19} strokeWidth={1.85} />
+            </button>
+          </div>
           <textarea
             ref={desktopTextareaRef}
             id={id}
@@ -330,17 +344,17 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                 void submit(text);
               }
             }}
-            placeholder="Write anything, from a quick hello to a question about your report"
+            placeholder="Ask KayaSaiyam AI about your health..."
             style={{ overflowY: desktopOverflow ? "auto" : "hidden" }}
-            className="kaya-textarea min-h-[40px] max-h-[120px] min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-[15px] leading-relaxed outline-hidden placeholder:text-muted-foreground/70"
+            className="kaya-textarea min-h-[40px] max-h-[120px] min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-[15px] leading-6 outline-hidden placeholder:text-muted-foreground/70"
           />
           <button
             type="submit"
             disabled={busy || (picked ? !picked.upload : text.trim().length < 1)}
-            className={`${btnPrimary} h-9 shrink-0 px-4`}
+            className={`${btnPrimary} h-10 shrink-0 px-4`}
           >
             Ask
-            <CornerDownLeft {...ic} />
+            <CornerDownLeft size={16} strokeWidth={1.85} />
           </button>
         </div>
       )}
