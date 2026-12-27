@@ -6,7 +6,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { ProfileOnboarding } from "@/components/app/ProfileOnboarding";
 import { HealthProvider, useHealth } from "@/lib/health/store";
 import { CareProvider } from "@/lib/health/care-store";
-import { clearOnboardingPending, isOnboardingPending } from "@/lib/onboarding";
+import { shouldShowOnboarding } from "@/lib/onboarding";
 import { signedInUser } from "@/lib/session-user";
 
 // Every page under this layout needs a signed-in user. The session lives in the browser,
@@ -26,14 +26,18 @@ function SignedInLayout() {
   const { user } = Route.useRouteContext();
   return (
     <HealthProvider key={user.id} userId={user.id} email={user.email} fallbackName={user.name}>
-      <AuthenticatedGate userId={user.id} email={user.email} />
+      <AuthenticatedGate onboardingCompleted={user.onboardingCompleted} />
     </HealthProvider>
   );
 }
 
-function AuthenticatedGate({ userId, email }: { userId: string; email: string }) {
+function AuthenticatedGate({ onboardingCompleted }: { onboardingCompleted: boolean | undefined }) {
   const { ready } = useHealth();
-  const [needsOnboarding, setNeedsOnboarding] = useState(() => isOnboardingPending(userId, email));
+  // Account-backed gate from Supabase user_metadata: false locks to onboarding across devices;
+  // true or undefined (existing/legacy accounts) bypasses directly to Overview.
+  const [needsOnboarding, setNeedsOnboarding] = useState(() =>
+    shouldShowOnboarding({ onboarding_completed: onboardingCompleted }),
+  );
 
   if (needsOnboarding) {
     if (!ready) {
@@ -44,14 +48,7 @@ function AuthenticatedGate({ userId, email }: { userId: string; email: string })
         </div>
       );
     }
-    return (
-      <ProfileOnboarding
-        onComplete={() => {
-          clearOnboardingPending(userId, email);
-          setNeedsOnboarding(false);
-        }}
-      />
-    );
+    return <ProfileOnboarding onComplete={() => setNeedsOnboarding(false)} />;
   }
 
   return (

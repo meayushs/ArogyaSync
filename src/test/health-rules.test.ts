@@ -287,12 +287,12 @@ describe("manual reading rules", () => {
 });
 
 describe("sign-up rules", () => {
-  const ok = { name: "Asha Rao", age: "54", sex: "female", email: "asha@example.com", password: "LongEnough2026" };
-  it("accepts a complete form", () => {
+  const ok = { email: "asha@example.com", password: "LongEnough2026" };
+  it("accepts email and password only (name, age, and sex move to onboarding)", () => {
     expect(signUpErrors(ok)).toEqual({});
   });
-  it("needs a valid email, a strong password, an age and a sex", () => {
-    expect(Object.keys(signUpErrors({ ...ok, email: "asha@", password: "short", age: "0", sex: "" })).sort()).toEqual(["age", "email", "password", "sex"]);
+  it("needs a valid email and a strong password", () => {
+    expect(Object.keys(signUpErrors({ email: "asha@", password: "short" })).sort()).toEqual(["email", "password"]);
   });
 });
 

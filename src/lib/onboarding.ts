@@ -57,6 +57,60 @@ export function markOnboardingPending(
   writeRaw(storage, list);
 }
 
+const DRAFT_KEY_PREFIX = "arogyasync.onboarding.draft.";
+
+/**
+ * Account-backed onboarding gate using Supabase `user_metadata.onboarding_completed`:
+ * - `false` -> ALWAYS lock the account to onboarding (across refreshes, logouts, and devices).
+ * - `true` or `undefined` (legacy accounts) -> ALWAYS bypass directly to Overview.
+ */
+export function shouldShowOnboarding(
+  meta: { onboarding_completed?: unknown } | undefined | null,
+): boolean {
+  return meta?.onboarding_completed === false;
+}
+
+/** Saves an in-progress onboarding draft locally so mid-flow refreshes preserve entered values without marking complete. */
+export function saveOnboardingDraft(
+  userId: string,
+  draft: Partial<OnboardingDraft>,
+  storage: Pick<Storage, "setItem"> | undefined = defaultStorage(),
+) {
+  if (!storage || !userId) return;
+  try {
+    storage.setItem(`${DRAFT_KEY_PREFIX}${userId}`, JSON.stringify(draft));
+  } catch {
+    // Ignore storage quota/privacy failures.
+  }
+}
+
+export function loadOnboardingDraft(
+  userId: string,
+  storage: Pick<Storage, "getItem"> | undefined = defaultStorage(),
+): Partial<OnboardingDraft> | null {
+  if (!storage || !userId) return null;
+  try {
+    const raw = storage.getItem(`${DRAFT_KEY_PREFIX}${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return typeof parsed === "object" && parsed !== null ? (parsed as Partial<OnboardingDraft>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearOnboardingDraft(
+  userId: string,
+  storage: Pick<Storage, "removeItem"> | undefined = defaultStorage(),
+) {
+  if (!storage || !userId) return;
+  try {
+    storage.removeItem(`${DRAFT_KEY_PREFIX}${userId}`);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
 /** True ONLY when this exact user has an explicit pending sign-up onboarding flag. */
 export function isOnboardingPending(
   userId: string,
@@ -220,7 +274,7 @@ export interface OnboardingDraft {
   sex: SexChoice | null;
   heightCm: number | null;
   weightKg: number | null;
-  bloodGroup: string | null;
+  bloodGroup: ProfileFields["bloodGroup"];
   conditions: string[];
   medications: string[];
   allergies: string[];

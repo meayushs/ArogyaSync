@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_PROFILE, type ProfileFields } from "@/lib/health/profile";
 import {
   ONBOARDING_STEPS,
+  clearOnboardingDraft,
   clearOnboardingPending,
   isOnboardingPending,
+  loadOnboardingDraft,
   markOnboardingPending,
   onboardingInitialFields,
+  saveOnboardingDraft,
+  shouldShowOnboarding,
   validateOnboardingFields,
 } from "@/lib/onboarding";
 
@@ -41,6 +45,28 @@ describe("sign-up-only profile onboarding gating", () => {
     markOnboardingPending("u-1", "user@example.com", store);
     clearOnboardingPending("u-1", "user@example.com", store);
     expect(isOnboardingPending("u-1", "user@example.com", store)).toBe(false);
+  });
+
+  it("enforces cross-device account-backed onboarding_completed metadata strictly", () => {
+    // Incomplete brand-new account: ALWAYS locked to onboarding across sessions/devices.
+    expect(shouldShowOnboarding({ onboarding_completed: false })).toBe(true);
+    // Completed account: bypasses directly to Overview.
+    expect(shouldShowOnboarding({ onboarding_completed: true })).toBe(false);
+    // Pre-existing / legacy accounts without the flag: bypass directly to Overview.
+    expect(shouldShowOnboarding({})).toBe(false);
+    expect(shouldShowOnboarding({ onboarding_completed: undefined })).toBe(false);
+    expect(shouldShowOnboarding(undefined)).toBe(false);
+    expect(shouldShowOnboarding(null)).toBe(false);
+  });
+
+  it("persists and clears mid-onboarding drafts per user without altering completion status", () => {
+    const store = memoryStorage();
+    expect(loadOnboardingDraft("u-new", store)).toBeNull();
+    saveOnboardingDraft("u-new", { name: "Asha", age: 31, sex: "female" }, store);
+    expect(loadOnboardingDraft("u-new", store)).toEqual({ name: "Asha", age: 31, sex: "female" });
+    expect(loadOnboardingDraft("u-other", store)).toBeNull();
+    clearOnboardingDraft("u-new", store);
+    expect(loadOnboardingDraft("u-new", store)).toBeNull();
   });
 });
 

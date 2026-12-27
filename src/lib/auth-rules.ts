@@ -1,7 +1,4 @@
 export interface SignUpFields {
-  name: string;
-  age: string;
-  sex: string;
   email: string;
   password: string;
 }
@@ -21,10 +18,6 @@ export function passwordError(password: string) {
 /** Problems with the sign-up form, keyed by field. Empty when it can be submitted. */
 export function signUpErrors(f: SignUpFields): FieldErrors {
   const errors: FieldErrors = {};
-  if (f.name.trim().length < 2) errors.name = "Enter your name.";
-  const age = Number(f.age);
-  if (!/^\d{1,3}$/.test(f.age.trim()) || age < 1 || age > 120) errors.age = "Enter an age between 1 and 120.";
-  if (f.sex !== "female" && f.sex !== "male") errors.sex = "Choose one, so ranges that differ for men and women are read correctly.";
   const e = emailError(f.email);
   if (e) errors.email = e;
   const p = passwordError(f.password);

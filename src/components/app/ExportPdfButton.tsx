@@ -42,7 +42,7 @@ function ExportOption({
           "grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
           checked
             ? "border-primary bg-primary text-primary-foreground"
-            : "border-input bg-card hover:border-primary/60",
+            : "border-[#394988]/35 bg-card hover:border-primary/70 dark:border-slate-500 dark:hover:border-[#AED5F5]/70",
         )}
       >
         <CheckboxPrimitive.Indicator className="grid place-items-center text-current">
@@ -54,80 +54,117 @@ function ExportOption({
   );
 }
 
+export function ExportPdfCheckboxes({
+  includeCare,
+  onIncludeCareChange,
+  includeNutrition,
+  onIncludeNutritionChange,
+  className,
+}: {
+  includeCare: boolean;
+  onIncludeCareChange: (checked: boolean) => void;
+  includeNutrition: boolean;
+  onIncludeNutritionChange: (checked: boolean) => void;
+  className?: string;
+}) {
+  return (
+    <div className={cn("grid gap-1.5", className)}>
+      <ExportOption
+        id="pdf-include-care"
+        checked={includeCare}
+        onCheckedChange={onIncludeCareChange}
+        label="Include medicines and adherence"
+      />
+      <ExportOption
+        id="pdf-include-nutrition"
+        checked={includeNutrition}
+        onCheckedChange={onIncludeNutritionChange}
+        label="Include nutrition summary and nutrient gaps"
+      />
+    </div>
+  );
+}
+
 export function ExportPdfButton({
   className,
   label = "Export 30-Day Doctor PDF",
+  includeCare: controlledCare,
+  includeNutrition: controlledNutrition,
+  hideCheckboxes = false,
 }: {
   className?: string;
   label?: string;
+  includeCare?: boolean;
+  includeNutrition?: boolean;
+  hideCheckboxes?: boolean;
 }) {
   const { entries, profile, account } = useHealth();
   const care = useCare();
   const fetchCalories = useServerFn(getRecentCalorieLogs);
-  const [includeCare, setIncludeCare] = useState(false);
-  const [includeNutrition, setIncludeNutrition] = useState(false);
+  const [localCare, setLocalCare] = useState(false);
+  const [localNutrition, setLocalNutrition] = useState(false);
+  const includeCare = controlledCare ?? localCare;
+  const includeNutrition = controlledNutrition ?? localNutrition;
+
+  const button = (
+    <ProgressButton
+      {...(className ? { className } : {})}
+      label={label}
+      doneLabel="Summary downloaded"
+      icon={<FileDown {...ic} />}
+      onRun={async (setProgress) => {
+        const { buildDoctorPdf, downloadBlob } = await import("@/lib/health/pdf");
+        if (includeCare && !care.data) throw new Error("Pill schedules are not loaded yet.");
+        let nutrition:
+          | {
+              loggedDays: number;
+              average: import("@/lib/health/calories").Nutrients;
+              gaps: import("@/lib/health/calories").NutrientGap[];
+            }
+          | undefined;
+        if (includeNutrition) {
+          const cal = await fetchCalories();
+          if (!cal.ok) throw new Error("Calorie logs could not be loaded.");
+          const week = rollingAverageNutrients(cal.logs, localDate(), 7);
+          nutrition = {
+            loggedDays: week.loggedDays,
+            average: week.average,
+            gaps: analyzeDietGaps(week.average, account.sex ?? profile.sex, account.diet),
+          };
+        }
+        const week = care.data?.summary.reduce(
+          (a, d) => ({ taken: a.taken + d.taken, total: a.total + d.total }),
+          { taken: 0, total: 0 },
+        );
+        const blob = await buildDoctorPdf(
+          entries,
+          profile,
+          setProgress,
+          includeCare && care.data && week
+            ? {
+                ...week,
+                medications: care.data.medications.filter((m) => scheduledOn(m, care.date)),
+              }
+            : undefined,
+          nutrition,
+        );
+        downloadBlob(blob, `ArogyaSync-30-day-summary-${format(new Date(), "yyyy-MM-dd")}.pdf`);
+      }}
+      onError={() => toast.error("The summary could not be created. Please try again.")}
+    />
+  );
+
+  if (hideCheckboxes) return button;
 
   return (
     <div className="grid gap-2">
-      <div className="grid gap-1.5">
-        <ExportOption
-          id="pdf-include-care"
-          checked={includeCare}
-          onCheckedChange={setIncludeCare}
-          label="Include medicines and adherence"
-        />
-        <ExportOption
-          id="pdf-include-nutrition"
-          checked={includeNutrition}
-          onCheckedChange={setIncludeNutrition}
-          label="Include nutrition summary and nutrient gaps"
-        />
-      </div>
-      <ProgressButton
-        {...(className ? { className } : {})}
-        label={label}
-        doneLabel="Summary downloaded"
-        icon={<FileDown {...ic} />}
-        onRun={async (setProgress) => {
-          const { buildDoctorPdf, downloadBlob } = await import("@/lib/health/pdf");
-          if (includeCare && !care.data) throw new Error("Pill schedules are not loaded yet.");
-          let nutrition:
-            | {
-                loggedDays: number;
-                average: import("@/lib/health/calories").Nutrients;
-                gaps: import("@/lib/health/calories").NutrientGap[];
-              }
-            | undefined;
-          if (includeNutrition) {
-            const cal = await fetchCalories();
-            if (!cal.ok) throw new Error("Calorie logs could not be loaded.");
-            const week = rollingAverageNutrients(cal.logs, localDate(), 7);
-            nutrition = {
-              loggedDays: week.loggedDays,
-              average: week.average,
-              gaps: analyzeDietGaps(week.average, account.sex ?? profile.sex, account.diet),
-            };
-          }
-          const week = care.data?.summary.reduce(
-            (a, d) => ({ taken: a.taken + d.taken, total: a.total + d.total }),
-            { taken: 0, total: 0 },
-          );
-          const blob = await buildDoctorPdf(
-            entries,
-            profile,
-            setProgress,
-            includeCare && care.data && week
-              ? {
-                  ...week,
-                  medications: care.data.medications.filter((m) => scheduledOn(m, care.date)),
-                }
-              : undefined,
-            nutrition,
-          );
-          downloadBlob(blob, `ArogyaSync-30-day-summary-${format(new Date(), "yyyy-MM-dd")}.pdf`);
-        }}
-        onError={() => toast.error("The summary could not be created. Please try again.")}
+      <ExportPdfCheckboxes
+        includeCare={includeCare}
+        onIncludeCareChange={setLocalCare}
+        includeNutrition={includeNutrition}
+        onIncludeNutritionChange={setLocalNutrition}
       />
+      {button}
     </div>
   );
 }

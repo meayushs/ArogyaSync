@@ -4,7 +4,7 @@ import { ChevronRight, ArrowRight, Brain, Languages, Pill } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageSkeleton } from "@/components/app/AppShell";
-import { ExportPdfButton } from "@/components/app/ExportPdfButton";
+import { ExportPdfButton, ExportPdfCheckboxes } from "@/components/app/ExportPdfButton";
 import { PanelCards, PanelTable } from "@/components/app/MetricPanels";
 import { SectionHeader } from "@/components/app/SectionHeader";
 import { useCare } from "@/lib/health/care-store";
@@ -68,6 +68,8 @@ function Overview() {
   const glu = useGlucose();
   const returned = search.health;
   const [question, setQuestion] = useState("");
+  const [includeCare, setIncludeCare] = useState(false);
+  const [includeNutrition, setIncludeNutrition] = useState(false);
 
   // Back from Google: say what happened once, read the watch straight away, and tidy the address.
   const handled = useRef(false);
@@ -228,58 +230,81 @@ function Overview() {
           </div>
         </dl>
 
-        {/* Streamlined Quick-Ask handoff bar + inline actions */}
-        <div className="relative mt-4 flex flex-col gap-3 lg:flex-row lg:items-end">
-          <form
-            aria-label="Ask KayaSaiyam AI about these values"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const prompt = questionDraft(question);
-              if (prompt) void navigate({ to: "/kaya", search: { prompt } });
-            }}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-input bg-card/90 py-1 pl-4 pr-1.5 backdrop-blur-sm transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/80"
+        {/* Quick-Ask + actions in cols 1–2; export checkboxes flush under Last updated (col 3) */}
+        <div className="relative mt-4 grid grid-cols-1 items-start gap-3 sm:grid-cols-3 sm:gap-3.5">
+          <div
+            className={
+              measured > 0
+                ? "flex min-w-0 flex-col gap-2.5 sm:col-span-2"
+                : "flex min-w-0 flex-col gap-2.5 sm:col-span-3 lg:flex-row lg:items-center"
+            }
           >
-            <Brain {...ic} aria-hidden className="shrink-0 text-muted-foreground" />
-            <input
-              type="text"
+            <form
               aria-label="Ask KayaSaiyam AI about these values"
-              placeholder="Ask KayaSaiyam AI about these values..."
-              value={question}
-              maxLength={500}
-              onChange={(e) => setQuestion(e.target.value)}
-              className="h-10 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground/70 md:text-sm"
-            />
-            <button
-              type="submit"
-              aria-label="Send question to KayaSaiyam AI"
-              disabled={!questionDraft(question)}
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const prompt = questionDraft(question);
+                if (prompt) void navigate({ to: "/kaya", search: { prompt } });
+              }}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-input bg-card/90 py-1 pl-4 pr-1.5 backdrop-blur-sm transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/80"
             >
-              <ArrowRight {...ic} />
-            </button>
-          </form>
-          <div className="flex flex-wrap items-end gap-2.5 lg:shrink-0">
-            {measured > 0 ? (
-              <>
-                <ExportPdfButton label="Export report for doctor" />
-                <Link to="/trends" className={`${btnQuiet} h-11 shrink-0`}>
-                  View trends
-                </Link>
-              </>
-            ) : (
+              <Brain {...ic} aria-hidden className="shrink-0 text-muted-foreground" />
+              <input
+                type="text"
+                aria-label="Ask KayaSaiyam AI about these values"
+                placeholder="Ask KayaSaiyam AI about these values..."
+                value={question}
+                maxLength={500}
+                onChange={(e) => setQuestion(e.target.value)}
+                className="h-10 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground/70 md:text-sm"
+              />
               <button
-                type="button"
-                className={`${btnQuiet} h-11 shrink-0`}
-                onClick={() =>
-                  void loadSample().then((ok) => {
-                    if (!ok) toast.error("The sample records could not be added. Try again.");
-                  })
-                }
+                type="submit"
+                aria-label="Send question to KayaSaiyam AI"
+                disabled={!questionDraft(question)}
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
               >
-                Load sample records
+                <ArrowRight {...ic} />
               </button>
-            )}
+            </form>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {measured > 0 ? (
+                <>
+                  <ExportPdfButton
+                    hideCheckboxes
+                    includeCare={includeCare}
+                    includeNutrition={includeNutrition}
+                    label="Export report for doctor"
+                  />
+                  <Link to="/trends" className={`${btnQuiet} h-11 shrink-0`}>
+                    View trends
+                  </Link>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className={`${btnQuiet} h-11 shrink-0`}
+                  onClick={() =>
+                    void loadSample().then((ok) => {
+                      if (!ok) toast.error("The sample records could not be added. Try again.");
+                    })
+                  }
+                >
+                  Load sample records
+                </button>
+              )}
+            </div>
           </div>
+          {measured > 0 && (
+            <div className="sm:col-start-3">
+              <ExportPdfCheckboxes
+                includeCare={includeCare}
+                onIncludeCareChange={setIncludeCare}
+                includeNutrition={includeNutrition}
+                onIncludeNutritionChange={setIncludeNutrition}
+              />
+            </div>
+          )}
         </div>
       </section>
 

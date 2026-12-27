@@ -1,9 +1,10 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Camera, Check, LoaderCircle, Plus, ShieldAlert, Trash2, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { TactileRadio } from "@/components/craft/TactileRadio";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
+import { supabase } from "@/integrations/supabase/client";
 import { PHOTO_ACCEPT } from "@/lib/health/moderation";
 import {
   BLOOD_GROUPS,
@@ -25,10 +26,14 @@ import {
   DIET_NOTE,
   ONBOARDING_STEPS,
   SEX_NOTE,
+  clearOnboardingDraft,
   isStepReadyToContinue,
+  loadOnboardingDraft,
   onboardingInitialFields,
+  saveOnboardingDraft,
   validateOnboardingFields,
 } from "@/lib/onboarding";
+import { forgetSignedInUser } from "@/lib/session-user";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
 import { BrandLogo } from "./BrandLogo";
@@ -60,8 +65,25 @@ const SEX_OPTIONS: readonly { value: SexChoice; label: string }[] = [
  */
 export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
   const reduced = useReducedMotion();
-  const { account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry } = useHealth();
-  const initial = onboardingInitialFields(account);
+  const { userId, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry } = useHealth();
+  const [initial] = useState(() => {
+    const base = onboardingInitialFields(account);
+    const saved = loadOnboardingDraft(userId);
+    if (!saved) return base;
+    return {
+      ...base,
+      ...(typeof saved.name === "string" ? { name: saved.name } : {}),
+      ...(saved.age !== undefined ? { age: saved.age } : {}),
+      ...(saved.sex !== undefined ? { sex: saved.sex } : {}),
+      ...(saved.heightCm !== undefined ? { heightCm: saved.heightCm } : {}),
+      ...(saved.weightKg !== undefined ? { weightKg: saved.weightKg } : {}),
+      ...(saved.bloodGroup !== undefined ? { bloodGroup: saved.bloodGroup } : {}),
+      ...(Array.isArray(saved.conditions) ? { conditions: saved.conditions } : {}),
+      ...(Array.isArray(saved.medications) ? { medications: saved.medications } : {}),
+      ...(Array.isArray(saved.allergies) ? { allergies: saved.allergies } : {}),
+      ...(saved.diet !== undefined ? { diet: saved.diet } : {}),
+    };
+  });
   const imperial = settings.units === "imperial";
 
   const [stepIdx, setStepIdx] = useState(0);
@@ -126,6 +148,34 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
     avatar: account.avatar,
   };
 
+  // Persist mid-onboarding draft locally so refreshes keep entered values without marking complete.
+  useEffect(() => {
+    saveOnboardingDraft(userId, {
+      name: currentDraft.name,
+      age: currentDraft.age,
+      sex: currentDraft.sex,
+      heightCm: currentDraft.heightCm,
+      weightKg: currentDraft.weightKg,
+      bloodGroup: currentDraft.bloodGroup,
+      conditions: currentDraft.conditions,
+      medications: currentDraft.medications,
+      allergies: currentDraft.allergies,
+      diet: currentDraft.diet,
+    });
+  }, [
+    userId,
+    currentDraft.name,
+    currentDraft.age,
+    currentDraft.sex,
+    currentDraft.heightCm,
+    currentDraft.weightKg,
+    currentDraft.bloodGroup,
+    currentDraft.conditions,
+    currentDraft.medications,
+    currentDraft.allergies,
+    currentDraft.diet,
+  ]);
+
   // Single source of truth: Continue / Finish setup is strictly disabled until valid selection/value.
   const canContinue = isStepReadyToContinue(step.id, currentDraft);
 
@@ -140,11 +190,22 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
     setSaving(true);
     setStepError(null);
     const ok = await saveProfile(checked.data);
-    setSaving(false);
     if (!ok) {
+      setSaving(false);
       setStepError("Your profile could not be saved. Check your connection and try again.");
       return;
     }
+    // Mark onboarding complete on the Supabase account ONLY after Health Profile saves successfully.
+    const { error: authErr } = await supabase.auth.updateUser({
+      data: { onboarding_completed: true, full_name: checked.data.name },
+    });
+    setSaving(false);
+    if (authErr) {
+      setStepError("Could not finish account setup. Check your connection and try again.");
+      return;
+    }
+    forgetSignedInUser();
+    clearOnboardingDraft(userId);
     if (bmi !== undefined) {
       addEntry({
         id: newId(),
