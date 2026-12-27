@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { authMessage, passwordError } from "@/lib/auth-rules";
 import { useHealth } from "@/lib/health/store";
 import { getCareExport } from "@/lib/care.functions";
+import { getCalorieExport } from "@/lib/calories.functions";
 import { clearAiHistory, deleteAccount, exportMyData, getCheckups, getConsultations } from "@/lib/records.functions";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -186,6 +187,7 @@ function DataCard() {
   const exportRecords = useServerFn(getCheckups);
   const exportTalks = useServerFn(getConsultations);
   const exportCare = useServerFn(getCareExport);
+  const exportCalories = useServerFn(getCalorieExport);
   const clear = useServerFn(clearAiHistory);
   const [exporting, setExporting] = useState(false);
 
@@ -217,7 +219,16 @@ function DataCard() {
         do { const page = await exportCare({data:{collection,...(careCursor?{cursor:careCursor}:{})}}); if(!page.ok)throw new Error(page.reason); for(const item of page.items)chunks.push((careCount++?",":"")+JSON.stringify(item)); careCursor=page.nextCursor; } while(careCursor);
         chunks.push("]");
       }
-      chunks.push("}");
+      chunks.push(',"calorie_logs":[');
+      let calCursor: import("@/lib/production").RecordCursor | null = null;
+      let calCount = 0;
+      do {
+        const page = await exportCalories({ data: calCursor ? { cursor: calCursor } : {} });
+        if (!page.ok) throw new Error(page.reason);
+        for (const item of page.logs) chunks.push((calCount++ ? "," : "") + JSON.stringify(item));
+        calCursor = page.nextCursor;
+      } while (calCursor);
+      chunks.push("]}");
       const { downloadBlob } = await import("@/lib/health/pdf");
       downloadBlob(
         new Blob(chunks, { type: "application/json" }),

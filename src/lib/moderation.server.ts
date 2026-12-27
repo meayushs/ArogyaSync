@@ -69,6 +69,7 @@ const ACCEPTED_TEXT: Record<ScanPurpose, string> = {
   lab: "This upload is for a LAB REPORT scan: only a genuine medical laboratory or diagnostic report is acceptable.",
   prescription: "This upload is for a PRESCRIPTION scan: only a genuine medical prescription, a doctor's note, or medicine or pill packaging is acceptable.",
   kaya: "This upload is an attachment to a health question: lab reports, prescriptions, doctor's notes, medicine strips or bottles, blood pressure monitor or glucometer readings, smartwatch or health-app screens, and nutrition labels are acceptable.",
+  food: "This upload is for the CALORIE COUNTER: only a genuine photo of food, a meal, a beverage, fruit, or a nutrition facts label is acceptable.",
 };
 
 function gatePrompt(purpose: ScanPurpose, findings: boolean) {
@@ -85,6 +86,7 @@ function gatePrompt(purpose: ScanPurpose, findings: boolean) {
 - "device_reading": the display of a blood pressure monitor, glucometer, oximeter, thermometer or weighing scale.
 - "health_app_screen": a smartwatch face or health-app screenshot showing health values such as heart rate, SpO2, steps or sleep.
 - "nutrition_label": a nutrition facts or ingredients label on food.
+- "food_photo": a clear photograph of food, a meal, thali, dish, fruit, snack, or drink.
 - "person_photo": a selfie or any photo whose main subject is a person or a face.
 - "blank_or_unreadable": a blank page, or a picture too dark or blurred to read.
 - "irrelevant": anything else, including memes, screenshots of unrelated apps or chats, scenery, animals, objects, receipts, ID cards, and documents that are not medical.
