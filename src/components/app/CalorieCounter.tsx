@@ -16,6 +16,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RefinedModal } from "@/components/craft/RefinedModal";
+import { SquashToggle } from "@/components/craft/SquashToggle";
 import { TactileRadio } from "@/components/craft/TactileRadio";
 import {
   deleteCalorieLog,
@@ -811,34 +812,19 @@ export function CalorieCounter() {
                   <label htmlFor="food-qty" className="text-xs font-medium text-muted-foreground">
                     Quantity / Amount consumed
                   </label>
-                  <div className="inline-flex rounded-full border bg-card p-0.5 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAmountMode("servings");
-                        setAmount(1);
-                      }}
-                      className={cn(
-                        "rounded-full px-2.5 py-0.5 font-medium transition-colors",
-                        amountMode === "servings" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
-                      )}
-                    >
-                      Servings
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAmountMode("grams");
-                        setAmount(pickedFood?.servingGrams ?? 100);
-                      }}
-                      className={cn(
-                        "rounded-full px-2.5 py-0.5 font-medium transition-colors",
-                        amountMode === "grams" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
-                      )}
-                    >
-                      Grams
-                    </button>
-                  </div>
+                  <SquashToggle
+                    size="sm"
+                    label="Quantity unit"
+                    value={amountMode}
+                    onChange={(next) => {
+                      setAmountMode(next);
+                      setAmount(next === "servings" ? 1 : pickedFood?.servingGrams ?? 100);
+                    }}
+                    options={[
+                      { value: "servings", label: "Servings" },
+                      { value: "grams", label: "Grams" },
+                    ]}
+                  />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
@@ -852,22 +838,17 @@ export function CalorieCounter() {
                     onChange={(e) => setAmount(Math.max(0.1, Number(e.target.value) || 0.1))}
                     className={cn(inputCls, "num w-24 max-md:h-11")}
                   />
-                  {amountMode === "servings" &&
-                    QUICK_QTY.map((q) => (
-                      <button
-                        key={q}
-                        type="button"
-                        onClick={() => setAmount(q)}
-                        className={cn(
-                          "num h-9 rounded-full border px-3 text-xs font-medium transition-colors max-md:h-11",
-                          amount === q
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "bg-card text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {q}×
-                      </button>
-                    ))}
+                  {amountMode === "servings" && (
+                    <SquashToggle
+                      size="sm"
+                      label="Quick serving multiplier"
+                      value={QUICK_QTY.includes(amount as (typeof QUICK_QTY)[number]) ? String(amount) : ""}
+                      onChange={(next) => setAmount(Number(next))}
+                      className="num"
+                      itemClassName="px-2.5"
+                      options={QUICK_QTY.map((q) => ({ value: String(q), label: `${q}×` }))}
+                    />
+                  )}
                   {amountMode === "grams" && <span className="text-xs text-muted-foreground">grams</span>}
                 </div>
               </div>
@@ -1011,28 +992,16 @@ export function CalorieCounter() {
               aria-label="Summary date"
               className={cn(inputCls, "h-9 w-auto max-md:h-11")}
             />
-            <div className="inline-flex rounded-full border bg-card p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setSummaryWindow("daily")}
-                className={cn(
-                  "rounded-full px-3 py-1 font-medium transition-colors max-md:min-h-9",
-                  summaryWindow === "daily" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
-                )}
-              >
-                Daily
-              </button>
-              <button
-                type="button"
-                onClick={() => setSummaryWindow("week")}
-                className={cn(
-                  "rounded-full px-3 py-1 font-medium transition-colors max-md:min-h-9",
-                  summaryWindow === "week" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
-                )}
-              >
-                7-day avg
-              </button>
-            </div>
+            <SquashToggle
+              size="sm"
+              label="Summary window"
+              value={summaryWindow}
+              onChange={setSummaryWindow}
+              options={[
+                { value: "daily", label: "Daily" },
+                { value: "week", label: "7-day avg" },
+              ]}
+            />
           </div>
         </div>
 
@@ -1116,22 +1085,17 @@ export function CalorieCounter() {
       <div className="grid gap-4 border-t pt-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="text-lg font-semibold tracking-tight">Calorie Log History</h3>
-          <div className="flex flex-wrap gap-1.5">
-            {(["all", ...MEAL_TYPES] as const).map((filter) => (
-              <button
-                key={filter}
-                type="button"
-                onClick={() => setHistoryMealFilter(filter)}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors max-md:min-h-10",
-                  historyMealFilter === filter
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "bg-card text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {filter === "all" ? "All meals" : MEAL_LABEL[filter]}
-              </button>
-            ))}
+          <div className="momentum-strip no-scrollbar max-w-full overflow-x-auto pb-0.5">
+            <SquashToggle
+              size="sm"
+              label="Filter meal history"
+              value={historyMealFilter}
+              onChange={setHistoryMealFilter}
+              options={(["all", ...MEAL_TYPES] as const).map((filter) => ({
+                value: filter,
+                label: filter === "all" ? "All meals" : MEAL_LABEL[filter],
+              }))}
+            />
           </div>
         </div>
 
