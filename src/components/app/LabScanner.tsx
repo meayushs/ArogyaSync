@@ -468,7 +468,7 @@ export function LabScanner() {
                         ) : status === "plain" ? (
                           <span className="text-xs text-muted-foreground">No band</span>
                         ) : status ? (
-                          <ZoneBadge zone={status} className="h-5 px-2 text-[11px]" />
+                          <ZoneBadge zone={status} metric={r.key} className="h-5 px-2 text-[11px]" />
                         ) : (
                           <span className={cn("text-xs", showProblems ? "text-zone-danger" : "text-muted-foreground")}>Enter a value</span>
                         )}

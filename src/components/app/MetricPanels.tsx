@@ -215,7 +215,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                     >
                       {r.value ?? "–"}
                     </span>
-                    {r.zone && <ZoneBadge zone={r.zone} className="h-5 px-2 text-[11px]" />}
+                    {r.zone && <ZoneBadge zone={r.zone} metric={r.id} className="h-5 px-2 text-[11px]" />}
                   </dd>
                 </div>
               ))}
@@ -372,7 +372,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
                 </td>
                 <td className="px-3 py-3">
                   {r.zone ? (
-                    <ZoneBadge zone={r.zone} className="h-5 px-2 text-[11px]" />
+                    <ZoneBadge zone={r.zone} metric={r.id} className="h-5 px-2 text-[11px]" />
                   ) : (
                     <span className="text-xs text-muted-foreground">{r.value !== undefined ? (r.id === "steps" ? "No goal set" : "No standard range") : "Not recorded"}</span>
                   )}

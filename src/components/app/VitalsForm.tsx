@@ -113,9 +113,9 @@ export function VitalsForm() {
       <fieldset className="grid gap-3">
         <legend className="mb-3 flex w-full flex-wrap items-center justify-between gap-3">
           <span className="text-sm font-medium">Heart, oxygen and body mass</span>
-          <span className="flex h-6 items-center gap-2">
-            {h !== undefined && h >= 30 && h <= 220 && heartRateZone(h) !== "normal" && <ZoneBadge zone={heartRateZone(h)} />}
-            {o !== undefined && o >= 50 && o <= 100 && METRICS.spo2.zone(o) !== "normal" && <ZoneBadge zone={METRICS.spo2.zone(o)} />}
+          <span className="flex h-6 items-center gap-2 max-sm:h-auto max-sm:min-h-6 max-sm:flex-wrap">
+            {h !== undefined && h >= 30 && h <= 220 && heartRateZone(h) !== "normal" && <ZoneBadge zone={heartRateZone(h)} metric="heartRate" />}
+            {o !== undefined && o >= 50 && o <= 100 && METRICS.spo2.zone(o) !== "normal" && <ZoneBadge zone={METRICS.spo2.zone(o)} metric="spo2" />}
             {b !== undefined && b >= 10 && b <= 70 && METRICS.bmi.zone(b) !== "normal" && <ZoneBadge zone={METRICS.bmi.zone(b)} />}
           </span>
         </legend>

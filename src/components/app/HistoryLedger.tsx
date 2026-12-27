@@ -38,6 +38,17 @@ function entryZone(e: Entry, sex?: Sex): Zone | null {
   return zones.length ? worstZone(zones) : null;
 }
 
+function entryZoneBadgeMetric(e: Entry, zone: Zone | null): string | undefined {
+  if (!zone || zone === "normal" || e.kind !== "vitals") return undefined;
+  const otherMatches =
+    (e.systolic !== undefined && systolicZone(e.systolic) === zone) ||
+    (e.glucose !== undefined && glucoseZone(e.glucose, e.glucoseType ?? "fasting") === zone) ||
+    (e.bmi !== undefined && METRICS.bmi.zone(e.bmi) === zone);
+  if (otherMatches) return undefined;
+  if (e.spo2 !== undefined && METRICS.spo2.zone(e.spo2) === zone) return "spo2";
+  return undefined;
+}
+
 const KIND_ICON = { vitals: Activity, lab: FlaskConical, prescription: Pill } as const;
 const PAGE = 8;
 
@@ -138,7 +149,7 @@ export function HistoryLedger({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                         <span className={e.kind === "vitals" ? "num truncate text-sm font-medium" : "truncate text-sm font-medium"}>{title}</span>
-                        {zone && <ZoneBadge zone={zone} className="h-5 px-2 text-[11px]" />}
+                        {zone && <ZoneBadge zone={zone} metric={entryZoneBadgeMetric(e, zone)} className="h-5 px-2 text-[11px]" />}
                       </div>
                       <div className="mt-0.5 truncate text-xs text-muted-foreground">
                         <span className="num">

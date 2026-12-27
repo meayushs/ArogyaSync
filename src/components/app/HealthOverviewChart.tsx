@@ -16,7 +16,7 @@ import {
 } from "@/lib/health/trends";
 import type { GlucoseType, Zone } from "@/lib/health/types";
 import { sleepText } from "@/lib/health/watch";
-import { ZONE_COLOR, ZONE_LABEL } from "@/lib/health/zones";
+import { ZONE_COLOR, ZONE_LABEL, isRiskLabelMetric, zoneBadgeLabel } from "@/lib/health/zones";
 import { cn } from "@/lib/utils";
 
 const NUM = "var(--font-num)";
@@ -170,7 +170,7 @@ function ChartTooltip({
                 </div>
                 {zone && (
                   <span className="pl-3.5 text-[11px] font-medium" style={{ color: ZONE_COLOR[zone] }}>
-                    {ZONE_LABEL[zone]}
+                    {isRiskLabelMetric(metric) ? zoneBadgeLabel(zone, metric) : ZONE_LABEL[zone]}
                   </span>
                 )}
               </div>

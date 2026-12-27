@@ -15,7 +15,7 @@ import { buildSeed } from "@/lib/health/seed";
 import { isStepReadyToContinue, ONBOARDING_STEPS } from "@/lib/onboarding";
 import { bmiBaselineScore, buildSnapshot, computeHealthScore, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
 import { addStepTotals, addWatchPoints, checkupFromWatchDay, civilFilter, dayStamp, localDay, rollUpBody, sampleWatchWeek, sleepText, watchDayWrite, watchDays, watchWindow, wearerClock, type WatchFold } from "@/lib/health/watch";
-import { METRICS, crpZone, glucoseZone, normalizeCrpToMgL, systolicZone } from "@/lib/health/zones";
+import { METRICS, crpZone, glucoseZone, normalizeCrpToMgL, systolicZone, zoneBadgeLabel } from "@/lib/health/zones";
 describe("Overview AI question handoff", () => {
   it("preserves a typed question as an editable draft", () => {
     expect(questionDraft("  What do my values mean?  ")).toBe("What do my values mean?");
@@ -1115,6 +1115,20 @@ describe("Vitals Trends ranges and filters", () => {
     // Pasting a number above 100 clamps to 100.
     expect(sanitizeSpo2Input("150", "")).toBe("100");
     expect(sanitizeSpo2Input("abc", "")).toBe("");
+  });
+
+  it("shows Borderline risk and High risk for SpO2 and heart rate only", () => {
+    expect(zoneBadgeLabel("normal", "spo2")).toBe("Normal");
+    expect(zoneBadgeLabel("borderline", "spo2")).toBe("Borderline risk");
+    expect(zoneBadgeLabel("danger", "spo2")).toBe("High risk");
+    expect(zoneBadgeLabel("borderline", "heartRate")).toBe("Borderline risk");
+    expect(zoneBadgeLabel("danger", "heartRate")).toBe("High risk");
+    expect(zoneBadgeLabel("borderline", "heart_rate")).toBe("Borderline risk");
+    expect(zoneBadgeLabel("danger", "heart_rate")).toBe("High risk");
+    // Other metrics keep their existing badge text.
+    expect(zoneBadgeLabel("borderline", "bmi")).toBe("Borderline");
+    expect(zoneBadgeLabel("danger", "bmi")).toBe("High");
+    expect(zoneBadgeLabel("danger")).toBe("High");
   });
 
   it("enforces strict Continue validation and mandatory vs skippable onboarding steps", () => {
