@@ -104,7 +104,13 @@ function Overview() {
   const measured = panels.reduce((n, p) => n + p.measured, 0);
   const inRange = panels.reduce((n, p) => n + p.inRange, 0);
   const attention = panels.filter((p) => p.zone && p.zone !== "normal");
-  const share = measured ? inRange / measured : 0;
+  // Overall health score excludes BMI and stays 0 until at least one blood/lab panel entry is present.
+  const bloodGroups = new Set(["glycemic", "lipid", "liver", "kidney", "cbc", "thyroid", "iron"]);
+  const hasBloodEntries = panels.some((p) => bloodGroups.has(p.group) && p.measured > 0);
+  const scoreRows = panels.flatMap((p) => p.rows.filter((r) => r.zone !== undefined && r.id !== "bmi"));
+  const scoreMeasured = hasBloodEntries ? scoreRows.length : 0;
+  const scoreInRange = hasBloodEntries ? scoreRows.filter((r) => r.zone === "normal").length : 0;
+  const share = scoreMeasured ? scoreInRange / scoreMeasured : 0;
   const zone: Zone = share >= 0.8 ? "normal" : share >= 0.5 ? "borderline" : "danger";
   const recorded = panels.filter((p) => p.measured > 0).length;
   const latest = entries[0]?.at;
@@ -157,24 +163,24 @@ function Overview() {
           </div>
           <div className="mt-6 flex items-center justify-center gap-3">
             <LiquidHeart
-              zone={measured ? zone : "normal"}
-              level={measured ? 0.2 + share * 0.66 : 0.12}
+              zone={scoreMeasured ? zone : "normal"}
+              level={scoreMeasured ? 0.2 + share * 0.66 : 0.12}
             />
             <div className="flex h-11 min-w-0 items-center gap-2.5 rounded-full border bg-card pl-4 pr-2 shadow-card">
               <span className="num text-lg font-semibold leading-none">
-                {measured ? `${Math.round(share * 100)}%` : "–"}
+                {scoreMeasured ? `${Math.round(share * 100)}%` : "0%"}
               </span>
-              {measured > 0 ? (
+              {scoreMeasured > 0 ? (
                 <ZoneBadge zone={zone} />
               ) : (
-                <span className="pr-2 text-xs text-muted-foreground">No values yet</span>
+                <span className="pr-2 text-xs text-muted-foreground">No blood entries yet</span>
               )}
             </div>
           </div>
           <p className="mx-auto mt-3 max-w-xs text-center text-xs leading-relaxed text-muted-foreground">
-            {measured
-              ? "of your recorded values are within normal range"
-              : "Your balance appears here once a value is recorded"}
+            {scoreMeasured
+              ? "of your recorded values (excluding BMI) are within normal range"
+              : "Your overall score stays 0% until you add a blood or lab entry"}
           </p>
 
           <dl className="mt-8 grid grid-cols-1 gap-3 sm:mt-7 sm:grid-cols-3 sm:gap-4">
