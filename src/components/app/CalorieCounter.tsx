@@ -915,8 +915,7 @@ export function CalorieCounter() {
             <div className="grid justify-items-center gap-2">
               <Sparkles size={22} strokeWidth={1.5} className="text-royal" />
               <p className="max-w-lg text-sm text-muted-foreground">
-                Upload or capture a photo of your meal. It passes ArogyaSync’s safety &amp; food moderation check first,
-                then Groq Vision AI estimates items and nutrients for you to review and edit. The photo is never stored.
+                Upload or capture a photo of your meal. It passes ArogyaSync’s safety &amp; food moderation check first.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
