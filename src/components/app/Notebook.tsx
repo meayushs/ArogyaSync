@@ -55,7 +55,9 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
   const ask = useServerFn(askKaya);
   const [text, setText] = useState(initialPrompt);
+  const desktopTextareaRef = useRef<HTMLTextAreaElement>(null);
   const mobileTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const [desktopOverflow, setDesktopOverflow] = useState(false);
   const [mobileOverflow, setMobileOverflow] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState("");
@@ -66,14 +68,17 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
     if (initialPrompt) setText(initialPrompt);
   }, [initialPrompt]);
 
-  // Keep mobile textarea height compact (44px min) and auto-grow smoothly up to 120px with no stray scrollbar.
+  // Keep textareas sleek at single-line height and auto-grow smoothly up to 120px with no stray scrollbar.
   useEffect(() => {
-    const el = mobileTextareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    const next = Math.min(el.scrollHeight, 120);
-    el.style.height = `${Math.max(44, next)}px`;
-    setMobileOverflow(el.scrollHeight > 120);
+    const sync = (el: HTMLTextAreaElement | null, minH: number, setOver: (v: boolean) => void) => {
+      if (!el) return;
+      el.style.height = "auto";
+      const next = Math.min(el.scrollHeight, 120);
+      el.style.height = `${Math.max(minH, next)}px`;
+      setOver(el.scrollHeight > 120);
+    };
+    sync(desktopTextareaRef.current, 40, setDesktopOverflow);
+    sync(mobileTextareaRef.current, 40, setMobileOverflow);
   }, [text]);
   const [busy, setBusy] = useState(false);
   const counter = useRef(0);
@@ -223,7 +228,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
         </p>
       )}
       {mobile ? (
-        <div className="flex flex-col gap-1.5 rounded-2xl border border-input bg-card p-2.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/20">
+        <div className="flex flex-col gap-1 rounded-[28px] border border-border/80 bg-card/95 px-3 pb-2 pt-2 shadow-[0_10px_30px_-10px_oklch(0.28_0.068_269.9/0.2)] backdrop-blur-md transition-[border-color,box-shadow] duration-200 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/90 dark:shadow-[0_14px_34px_-12px_oklch(0_0_0/0.65)]">
           <textarea
             ref={mobileTextareaRef}
             id={id}
@@ -237,12 +242,12 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                 void submit(text);
               }
             }}
-            placeholder="Write anything, from a quick hello to a question about your report"
+            placeholder="Ask KayaSaiyam AI..."
             style={{ overflowY: mobileOverflow ? "auto" : "hidden" }}
-            className="kaya-textarea-mobile min-h-[44px] max-h-[120px] w-full resize-none bg-transparent px-1.5 py-2 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70"
+            className="kaya-textarea-mobile min-h-[40px] max-h-[120px] w-full resize-none bg-transparent px-1.5 py-2 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70"
           />
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <div className="flex items-center gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-0.5">
               <label
                 className={`tap relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring ${busy ? "pointer-events-none opacity-45" : ""}`}
               >
@@ -275,7 +280,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
             <button
               type="submit"
               disabled={busy || (picked ? !picked.upload : text.trim().length < 1)}
-              className={`${btnPrimary} h-10 shrink-0 px-4`}
+              className={`${btnPrimary} tap relative h-10 shrink-0 px-4`}
             >
               Ask
               <CornerDownLeft {...ic} />
@@ -283,9 +288,9 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
           </div>
         </div>
       ) : (
-        <div className="flex items-end gap-2 rounded-xl border border-input bg-card p-2 focus-within:border-primary">
+        <div className="flex items-end gap-1.5 rounded-[28px] border border-border/80 bg-card/95 p-1.5 pl-2 shadow-[0_8px_24px_-10px_oklch(0.28_0.068_269.9/0.16)] backdrop-blur-md transition-[border-color,box-shadow] duration-200 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/90 dark:shadow-[0_12px_28px_-12px_oklch(0_0_0/0.58)]">
           <label
-            className={`tap relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring max-md:size-11 ${busy ? "pointer-events-none opacity-45" : ""}`}
+            className={`tap relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring ${busy ? "pointer-events-none opacity-45" : ""}`}
           >
             <Paperclip {...ic} />
             <span className="sr-only">Attach an image or PDF</span>
@@ -300,10 +305,22 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
               }}
             />
           </label>
-          <button type="button" aria-label="Ask by voice" disabled={busy} onClick={()=>{setVoiceDraft(text);setVoiceOpen(true);}} className="tap relative grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary max-md:size-11"><Mic {...ic}/></button>
+          <button
+            type="button"
+            aria-label="Ask by voice"
+            disabled={busy}
+            onClick={() => {
+              setVoiceDraft(text);
+              setVoiceOpen(true);
+            }}
+            className="tap relative grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45"
+          >
+            <Mic {...ic} />
+          </button>
           <textarea
+            ref={desktopTextareaRef}
             id={id}
-            rows={2}
+            rows={1}
             value={text}
             maxLength={500}
             onChange={(e) => setText(e.target.value)}
@@ -314,9 +331,14 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
               }
             }}
             placeholder="Write anything, from a quick hello to a question about your report"
-            className="kaya-textarea min-h-12 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70 md:text-[15px]"
+            style={{ overflowY: desktopOverflow ? "auto" : "hidden" }}
+            className="kaya-textarea min-h-[40px] max-h-[120px] min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-[15px] leading-relaxed outline-hidden placeholder:text-muted-foreground/70"
           />
-          <button type="submit" disabled={busy || (picked ? !picked.upload : text.trim().length < 1)} className={`${btnPrimary} h-10 max-md:h-11 max-md:shrink-0`}>
+          <button
+            type="submit"
+            disabled={busy || (picked ? !picked.upload : text.trim().length < 1)}
+            className={`${btnPrimary} h-9 shrink-0 px-4`}
+          >
             Ask
             <CornerDownLeft {...ic} />
           </button>
@@ -404,8 +426,8 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
           ))}
         </AnimatePresence>
       </ol>
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 border-t bg-card p-3 shadow-[0_6rem_0_0_var(--card)] md:hidden">
-        {composer("kaya-question-phone", true)}
+      <div className="pointer-events-none sticky bottom-[calc(5.1rem+env(safe-area-inset-bottom))] z-10 bg-gradient-to-t from-card via-card/85 to-transparent px-3 pb-3 pt-6 md:hidden">
+        <div className="pointer-events-auto">{composer("kaya-question-phone", true)}</div>
       </div>
     </section>
   );

@@ -727,10 +727,13 @@ body:has([data-focus-popover][data-state="open"])::after {
   background: var(--scrim);
   backdrop-filter: blur(2px);
 }
-.kaya-textarea { field-sizing: content; max-height: 10rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.kaya-textarea,
 .kaya-textarea-mobile { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.kaya-textarea::-webkit-scrollbar,
 .kaya-textarea-mobile::-webkit-scrollbar { width: 4px; }
+.kaya-textarea::-webkit-scrollbar-track,
 .kaya-textarea-mobile::-webkit-scrollbar-track { background: transparent; }
+.kaya-textarea::-webkit-scrollbar-thumb,
 .kaya-textarea-mobile::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
 @media (width < 768px) {
   .momentum-strip {
