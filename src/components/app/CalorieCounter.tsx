@@ -13,7 +13,7 @@ import {
   Utensils,
   X,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RefinedModal } from "@/components/craft/RefinedModal";
 import { TactileRadio } from "@/components/craft/TactileRadio";
@@ -23,6 +23,7 @@ import {
   getCalorieLogs,
   saveCalorieLog,
   scanFoodPhoto,
+  searchGlobalFood,
 } from "@/lib/calories.functions";
 import {
   CALORIE_DISCLAIMER,
@@ -269,7 +270,7 @@ function EditableItemsForm({
                     min="0"
                     step={k === "calories" ? "1" : "0.1"}
                     inputMode="decimal"
-                    className={cn(inputCls, "num h-8 bg-card text-xs max-md:h-10")}
+                    className={cn(inputCls, "num h-8 bg-card text-xs max-md:h-11 max-md:text-sm")}
                     value={item.nutrients[k]}
                     onChange={(e) => updateNutrient(idx, k, e.target.value)}
                   />
@@ -292,7 +293,7 @@ function EditableItemsForm({
                       min="0"
                       step={k === "vitaminB12" ? "0.01" : "0.1"}
                       inputMode="decimal"
-                      className={cn(inputCls, "num h-8 bg-card text-xs max-md:h-10")}
+                      className={cn(inputCls, "num h-8 bg-card text-xs max-md:h-11 max-md:text-sm")}
                       value={item.nutrients[k]}
                       onChange={(e) => updateNutrient(idx, k, e.target.value)}
                     />
@@ -319,7 +320,7 @@ function EditableItemsForm({
           Add blank item
         </button>
         <input
-          className={cn(inputCls, "h-10 min-w-0 flex-1 sm:max-w-xs max-md:h-11")}
+          className={cn(inputCls, "h-10 min-w-0 flex-1 max-sm:w-full max-sm:flex-none sm:max-w-xs max-md:h-11")}
           placeholder="Optional note (e.g. less oil, homemade)"
           maxLength={240}
           value={note}
@@ -355,6 +356,7 @@ export function CalorieCounter() {
   const updateLog = useServerFn(editCalorieLog);
   const removeLog = useServerFn(deleteCalorieLog);
   const scanFood = useServerFn(scanFoodPhoto);
+  const lookupGlobal = useServerFn(searchGlobalFood);
 
   const queryKey = useMemo(() => ["calorie-logs", userId] as const, [userId]);
   const logsQuery = useQuery({
@@ -384,6 +386,8 @@ export function CalorieCounter() {
   const [amountMode, setAmountMode] = useState<"servings" | "grams">("servings");
   const [amount, setAmount] = useState<number>(1);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
 
   // Pre-save review state (never auto-saved)
   const [draftItems, setDraftItems] = useState<CalorieItem[]>([]);
@@ -400,6 +404,31 @@ export function CalorieCounter() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDropdownOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [dropdownOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+    };
+  }, [photoPreview]);
 
   // Edit modal state
   const [editing, setEditing] = useState<CalorieLog | null>(null);
@@ -409,8 +438,55 @@ export function CalorieCounter() {
   const [editNote, setEditNote] = useState("");
   const [editBusy, setEditBusy] = useState(false);
 
+  const runGlobalLookup = async () => {
+    const q = foodQuery.trim();
+    if (q.length < 2 || lookingUp) return;
+    setLookingUp(true);
+    setLookupError(null);
+    try {
+      const res = await lookupGlobal({ data: { query: q } });
+      if (!res.ok) {
+        setLookupError(`${FAILURE_TEXT[res.reason]}${res.detail ? ` ${res.detail}` : ""}`);
+        return;
+      }
+      const d = res.item;
+      const tempFood: FoodItem = {
+        id: `global_${crypto.randomUUID().slice(0, 8)}`,
+        name: d.name,
+        aliases: [],
+        category: "global_fast",
+        servingLabel: d.portion,
+        servingGrams: Math.max(1, Math.round(d.grams ?? 100)),
+        diet: ["vegetarian", "eggetarian", "non_vegetarian", "vegan", "jain"],
+        nutrients: {
+          calories: d.calories,
+          protein: d.protein,
+          carbs: d.carbs,
+          fat: d.fat,
+          fiber: d.fiber,
+          iron: d.iron,
+          calcium: d.calcium,
+          vitaminD: d.vitaminD,
+          vitaminB12: d.vitaminB12,
+          vitaminC: d.vitaminC,
+          zinc: d.zinc,
+        },
+      };
+      setPickedFood(tempFood);
+      setFoodQuery(tempFood.name);
+      setAmountMode("servings");
+      setAmount(1);
+      setDropdownOpen(false);
+      toast.success(`Found ${tempFood.name} — review serving and nutrients before adding.`);
+    } catch (error) {
+      setLookupError(error instanceof Error ? error.message : "Could not look up that food.");
+    } finally {
+      setLookingUp(false);
+    }
+  };
+
   const foodOptions = useMemo(
-    () => searchFoods(foodQuery, matchDietOnly ? diet : null).slice(0, 30),
+    () => searchFoods(foodQuery, matchDietOnly ? diet : null).slice(0, 40),
     [foodQuery, matchDietOnly, diet],
   );
 
@@ -642,10 +718,10 @@ export function CalorieCounter() {
           <div className="grid gap-4 rounded-2xl border bg-secondary/25 p-4 sm:p-5">
             <div className="grid gap-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
               {/* Searchable Food Autocomplete */}
-              <div className="relative grid gap-1.5">
+              <div ref={searchBoxRef} className="relative grid gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label htmlFor="food-search" className="text-xs font-medium text-muted-foreground">
-                    Search food (dal, roti, rice, sabzi, paneer, eggs, fruit)
+                    Search any food (vada pav, samosa, chaat, dal, roti, pizza…)
                   </label>
                   {diet && (
                     <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -663,11 +739,12 @@ export function CalorieCounter() {
                   <input
                     id="food-search"
                     value={foodQuery}
-                    placeholder="Type e.g. Moong dal, Roti, Paneer, Egg, Guava…"
+                    placeholder="Type e.g. Vada pav, Samosa, Chaat, Biryani, Pizza, Dal…"
                     onFocus={() => setDropdownOpen(true)}
                     onChange={(e) => {
                       setFoodQuery(e.target.value);
                       setPickedFood(null);
+                      setLookupError(null);
                       setDropdownOpen(true);
                     }}
                     className={cn(inputCls, "pl-9 max-md:h-11")}
@@ -690,11 +767,11 @@ export function CalorieCounter() {
                   <ul
                     role="listbox"
                     aria-label="Matching foods"
-                    className="absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-64 overflow-y-auto rounded-xl border bg-card p-1 shadow-lg"
+                    className="absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-72 overflow-y-auto rounded-xl border bg-card p-1 shadow-lg"
                   >
                     {foodOptions.length === 0 ? (
-                      <li className="px-3 py-3 text-xs text-muted-foreground">
-                        No exact match. Add a custom item in the review form below.
+                      <li className="px-3 py-2 text-xs text-muted-foreground">
+                        Not in the built-in list yet — use AI lookup below to estimate any dish worldwide.
                       </li>
                     ) : (
                       foodOptions.map((food) => (
@@ -723,7 +800,33 @@ export function CalorieCounter() {
                         </li>
                       ))
                     )}
+                    {foodQuery.trim().length >= 2 && (
+                      <li className="mt-1 border-t pt-1">
+                        <button
+                          type="button"
+                          disabled={lookingUp}
+                          onClick={() => void runGlobalLookup()}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-royal hover:bg-secondary max-md:min-h-11 disabled:opacity-60"
+                        >
+                          {lookingUp ? (
+                            <LoaderCircle size={14} className="shrink-0 animate-spin motion-reduce:animate-none" />
+                          ) : (
+                            <Sparkles size={14} strokeWidth={1.5} className="shrink-0" />
+                          )}
+                          <span className="min-w-0 truncate">
+                            {lookingUp
+                              ? `Looking up “${foodQuery.trim()}”…`
+                              : `Look up “${foodQuery.trim()}” worldwide with AI`}
+                          </span>
+                        </button>
+                      </li>
+                    )}
                   </ul>
+                )}
+                {lookupError && (
+                  <p role="alert" className="text-xs text-zone-danger">
+                    {lookupError}
+                  </p>
                 )}
               </div>
 
@@ -741,7 +844,7 @@ export function CalorieCounter() {
                         setAmount(1);
                       }}
                       className={cn(
-                        "rounded-full px-2.5 py-0.5 font-medium transition-colors",
+                        "rounded-full px-2.5 py-0.5 font-medium transition-colors max-md:min-h-9 max-md:px-3",
                         amountMode === "servings" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
                       )}
                     >
@@ -754,7 +857,7 @@ export function CalorieCounter() {
                         setAmount(pickedFood?.servingGrams ?? 100);
                       }}
                       className={cn(
-                        "rounded-full px-2.5 py-0.5 font-medium transition-colors",
+                        "rounded-full px-2.5 py-0.5 font-medium transition-colors max-md:min-h-9 max-md:px-3",
                         amountMode === "grams" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
                       )}
                     >
@@ -939,7 +1042,7 @@ export function CalorieCounter() {
                 type="button"
                 onClick={() => setSummaryWindow("daily")}
                 className={cn(
-                  "rounded-full px-3 py-1 font-medium transition-colors max-md:min-h-9",
+                  "rounded-full px-3 py-1 font-medium transition-colors max-md:min-h-11",
                   summaryWindow === "daily" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
                 )}
               >
@@ -949,7 +1052,7 @@ export function CalorieCounter() {
                 type="button"
                 onClick={() => setSummaryWindow("week")}
                 className={cn(
-                  "rounded-full px-3 py-1 font-medium transition-colors max-md:min-h-9",
+                  "rounded-full px-3 py-1 font-medium transition-colors max-md:min-h-11",
                   summaryWindow === "week" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
                 )}
               >
@@ -979,7 +1082,7 @@ export function CalorieCounter() {
           {/* Meal-wise Breakdown */}
           <div className="grid gap-3 rounded-2xl border bg-card p-4 sm:p-5">
             <span className="text-sm font-semibold">Meal-wise breakdown ({selectedDate})</span>
-            <dl className="grid grid-cols-2 gap-3">
+            <dl className="grid grid-cols-2 gap-3 max-[360px]:grid-cols-1">
               {MEAL_TYPES.map((meal) => {
                 const entry = daySummary.byMeal[meal];
                 return (
@@ -1046,7 +1149,7 @@ export function CalorieCounter() {
                 type="button"
                 onClick={() => setHistoryMealFilter(filter)}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors max-md:min-h-10",
+                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors max-md:min-h-11",
                   historyMealFilter === filter
                     ? "border-primary bg-primary text-primary-foreground"
                     : "bg-card text-muted-foreground hover:text-foreground",

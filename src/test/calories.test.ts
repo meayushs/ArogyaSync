@@ -25,8 +25,15 @@ describe("Calorie Counter food database and portion scaling", () => {
     expect(names.some((n) => n.includes("egg"))).toBe(true);
   });
 
-  it("filters foods by search query and user dietary preference", () => {
+  it("filters foods by search query, street food aliases and user dietary preference", () => {
     expect(searchFoods("dal").length).toBeGreaterThanOrEqual(3);
+    expect(searchFoods("vadapav").some((f) => f.id === "vada_pav")).toBe(true);
+    expect(searchFoods("samosa").some((f) => f.id === "samosa")).toBe(true);
+    expect(searchFoods("chat").length).toBeGreaterThanOrEqual(6);
+    expect(searchFoods("panipuri").some((f) => f.id === "pani_puri")).toBe(true);
+    expect(searchFoods("momos").length).toBeGreaterThanOrEqual(2);
+    expect(searchFoods("pizza").some((f) => f.id === "pizza_margherita")).toBe(true);
+    expect(searchFoods("biryani").length).toBeGreaterThanOrEqual(4);
     expect(searchFoods("egg", "vegetarian")).toEqual([]);
     expect(searchFoods("egg", "eggetarian").length).toBeGreaterThanOrEqual(2);
     expect(searchFoods("paneer", "vegan")).toEqual([]);

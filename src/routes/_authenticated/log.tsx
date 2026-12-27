@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Mic, Pill, PenLine, ScanLine, Utensils } from "lucide-react";
+import { Mic, Pill, PenLine, ScanLine } from "lucide-react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
-import { CalorieCounter } from "@/components/app/CalorieCounter";
 import { HistoryLedger, type HistoryFilter } from "@/components/app/HistoryLedger";
 import { LabScanner } from "@/components/app/LabScanner";
 import { VoiceLogger } from "@/components/app/VoiceLogger";
@@ -12,7 +11,7 @@ import { TactileRadio } from "@/components/craft/TactileRadio";
 import { ContentReveal } from "@/components/craft/ContentReveal";
 import { useHealth } from "@/lib/health/store";
 
-type Mode = "manual" | "scan" | "voice" | "calories";
+type Mode = "manual" | "scan" | "voice";
 const FILTERS: HistoryFilter[] = ["all", "vitals", "lab", "prescription"];
 
 export const Route = createFileRoute("/_authenticated/log")({
@@ -21,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/log")({
     const q = search["q"];
     const type = search["type"];
     return {
-      ...(mode === "scan" || mode === "voice" || mode === "calories" ? { mode } : {}),
+      ...(mode === "scan" || mode === "voice" ? { mode } : {}),
       ...(typeof q === "string" && q ? { q: q.slice(0, 80) } : {}),
       ...(typeof type === "string" && type !== "all" && (FILTERS as string[]).includes(type) ? { type: type as HistoryFilter } : {}),
     };
@@ -47,7 +46,7 @@ type LogSearch = { mode?: Mode; q?: string; type?: HistoryFilter };
 function nextSearch(prev: LogSearch, patch: { mode?: Mode; q?: string; type?: HistoryFilter }): LogSearch {
   const merged = { ...prev, ...patch };
   return {
-    ...(merged.mode === "scan" || merged.mode === "voice" || merged.mode === "calories" ? { mode: merged.mode } : {}),
+    ...(merged.mode === "scan" || merged.mode === "voice" ? { mode: merged.mode } : {}),
     ...(merged.q ? { q: merged.q } : {}),
     ...(merged.type && merged.type !== "all" ? { type: merged.type } : {}),
   };
@@ -78,7 +77,6 @@ function LogPage() {
               { value: "manual", label: "Manual", icon: <PenLine {...ic} /> },
               { value: "scan", label: "Report scan", icon: <ScanLine {...ic} /> },
               { value: "voice", label: "Voice", icon: <Mic {...ic} /> },
-              { value: "calories", label: "Calories", icon: <Utensils {...ic} /> },
             ]}
           />
         }
@@ -90,17 +88,13 @@ function LogPage() {
               <div className="mx-auto max-w-xl">
                 <VitalsForm />
               </div>
-            ) : mode === "voice" ? (
-              <VoiceLogger />
-            ) : mode === "calories" ? (
-              <CalorieCounter />
-            ) : (
+            ) : mode === "voice" ? <VoiceLogger /> : (
               <LabScanner />
             )}
           </ContentReveal>
       </section>
 
-      <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2"><Link to="/pills" className="inline-flex min-h-11 items-center gap-2 text-sm text-royal"><Pill {...ic}/>Open Pill Reminders</Link><button type="button" onClick={() => void navigate({ to: ".", search: (prev) => nextSearch(prev, { mode: "calories" }), replace: true, resetScroll: false })} className="inline-flex min-h-11 items-center gap-2 text-sm text-royal"><Utensils {...ic}/>Open Calorie Counter &amp; Diet Gaps</button></div>
+      <div className="mt-5"><Link to="/pills" className="inline-flex min-h-11 items-center gap-2 text-sm text-royal"><Pill {...ic}/>Open Pill Reminders</Link></div>
       <div className="mt-8">
         <WatchCard />
       </div>

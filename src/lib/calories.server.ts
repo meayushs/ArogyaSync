@@ -202,3 +202,39 @@ export async function analyzeFoodPhoto(upload: UploadPayload): Promise<FoodScanR
   }
   return { ok: true, items: parsed.data.items, summary: parsed.data.summary };
 }
+
+export type FoodLookupResult =
+  | { ok: true; item: DetectedFood }
+  | { ok: false; reason: KayaFailure; detail: string | null };
+
+const FOOD_LOOKUP_PROMPT = `You are a global nutrition database assistant for ArogyaSync.
+Given ANY food item, street food, regional dish, brand meal, drink, or dessert from anywhere in the world, return its approximate nutritional profile for ONE typical serving using reliable references (IFCT/ICMR-NIN for Indian foods, USDA for global foods).
+Reply with one JSON object only, no markdown:
+{"name": string, "portion": string (e.g. "1 piece", "1 plate", "1 bowl / katori", "100 g", "1 cup"), "grams": number, "calories": number, "protein": number, "carbs": number, "fat": number, "fiber": number, "iron": number, "calcium": number, "vitaminD": number, "vitaminB12": number, "vitaminC": number, "zinc": number}
+Units: calories in kcal; protein, carbs, fat, fiber in g; iron, calcium, vitaminC, zinc in mg; vitaminD and vitaminB12 in mcg. Use 0 when negligible.`;
+
+/** Looks up approximate nutrition for ANY food worldwide via Groq text AI. User always reviews before saving. */
+export async function lookupFoodNutrition(query: string): Promise<FoodLookupResult> {
+  const cleaned = query.trim().slice(0, 120);
+  if (cleaned.length < 2) return { ok: false, reason: "bad_output", detail: "Enter a food name first." };
+  const raw = await callGroq(
+    [
+      { role: "system", content: FOOD_LOOKUP_PROMPT },
+      { role: "user", content: `Provide nutrition facts for one standard serving of: ${cleaned}` },
+    ],
+    "json",
+    "text",
+  );
+  if (!raw.ok) return { ok: false, reason: raw.reason, detail: raw.detail ?? null };
+  let parsed;
+  try {
+    parsed = detectedFoodSchema.safeParse(JSON.parse(raw.data.replace(/^```(?:json)?\s*|\s*```$/g, "")));
+  } catch {
+    parsed = null;
+  }
+  if (!parsed?.success) {
+    logEvent("error", "calories", "operation_failed");
+    return { ok: false, reason: "bad_output", detail: "Could not read nutrition values for that food." };
+  }
+  return { ok: true, item: parsed.data };
+}

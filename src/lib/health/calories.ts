@@ -165,6 +165,11 @@ export type FoodCategory =
   | "sabzi_veg"
   | "dairy_paneer"
   | "eggs_protein"
+  | "street_chaat"
+  | "indo_chinese"
+  | "global_fast"
+  | "sweets"
+  | "beverages"
   | "fruit"
   | "breakfast"
   | "nuts_snacks";
@@ -265,6 +270,120 @@ export const FOOD_DATABASE: FoodItem[] = [
   { id: "roasted_chana", name: "Roasted Chana (Bhuna Chana)", aliases: ["chana", "roasted chana", "snack"], category: "nuts_snacks", servingLabel: "1 handful (30 g)", servingGrams: 30, diet: ALL_DIETS, nutrients: n(110, 6.2, 17.5, 1.6, 5.0, 1.6, 20, 0, 0, 0.5, 0.9) },
   { id: "almonds", name: "Almonds (Badam)", aliases: ["almonds", "badam", "nuts"], category: "nuts_snacks", servingLabel: "10 pieces (12 g)", servingGrams: 12, diet: ALL_DIETS, nutrients: n(70, 2.5, 2.6, 6.0, 1.5, 0.5, 32, 0, 0, 0, 0.4) },
   { id: "peanuts", name: "Roasted Peanuts (Singdana)", aliases: ["peanuts", "singdana", "moongphali", "nuts"], category: "nuts_snacks", servingLabel: "1 handful (30 g)", servingGrams: 30, diet: ALL_DIETS, nutrients: n(170, 7.6, 5.2, 14.2, 2.5, 0.9, 27, 0, 0, 0, 1.0) },
+  { id: "walnuts", name: "Walnuts (Akhrot)", aliases: ["walnut", "akhrot", "nuts"], category: "nuts_snacks", servingLabel: "7 halves (14 g)", servingGrams: 14, diet: ALL_DIETS, nutrients: n(92, 2.1, 1.9, 9.1, 0.9, 0.4, 14, 0, 0, 0.2, 0.4) },
+  { id: "cashews", name: "Cashews (Kaju)", aliases: ["cashew", "kaju", "nuts"], category: "nuts_snacks", servingLabel: "10 pieces (16 g)", servingGrams: 16, diet: ALL_DIETS, nutrients: n(89, 2.9, 4.8, 7.0, 0.5, 1.1, 6, 0, 0, 0, 0.9) },
+  { id: "pistachios", name: "Pistachios (Pista)", aliases: ["pistachio", "pista", "nuts"], category: "nuts_snacks", servingLabel: "20 pieces (15 g)", servingGrams: 15, diet: ALL_DIETS, nutrients: n(84, 3.0, 4.1, 6.8, 1.6, 0.6, 16, 0, 0, 0.8, 0.3) },
+  { id: "dates", name: "Dates (Khajoor)", aliases: ["date", "khajoor", "dry fruit"], category: "nuts_snacks", servingLabel: "2 pieces (16 g)", servingGrams: 16, diet: ALL_DIETS, nutrients: n(45, 0.4, 12.0, 0, 1.2, 0.2, 10, 0, 0, 0, 0.1) },
+  { id: "raisins", name: "Raisins (Kishmish)", aliases: ["raisin", "kishmish", "dry fruit"], category: "nuts_snacks", servingLabel: "1 tbsp (15 g)", servingGrams: 15, diet: ALL_DIETS, nutrients: n(45, 0.5, 11.9, 0.1, 0.6, 0.3, 8, 0, 0, 0.3, 0.1) },
+  { id: "makhana", name: "Roasted Makhana (Fox Nuts)", aliases: ["makhana", "fox nuts", "lotus seeds", "snack"], category: "nuts_snacks", servingLabel: "1 bowl (25 g)", servingGrams: 25, diet: ALL_DIETS, nutrients: n(88, 2.4, 19.0, 0.3, 1.8, 0.4, 15, 0, 0, 0, 0.3) },
+  { id: "popcorn", name: "Popcorn (salted)", aliases: ["popcorn", "corn", "snack"], category: "nuts_snacks", servingLabel: "1 large bowl (30 g)", servingGrams: 30, diet: ALL_DIETS, nutrients: n(130, 3.2, 19.5, 4.8, 3.8, 0.9, 3, 0, 0, 0, 0.8) },
+  { id: "potato_chips", name: "Potato Chips / Wafers", aliases: ["chips", "wafers", "lays", "crisps"], category: "nuts_snacks", servingLabel: "1 small packet (30 g)", servingGrams: 30, diet: VEG_NO_JAIN, nutrients: n(162, 2.0, 15.8, 10.2, 1.2, 0.5, 7, 0, 0, 5.0, 0.3) },
+
+  // Indian Street Food & Chaat
+  { id: "vada_pav", name: "Vada Pav", aliases: ["vadapav", "wada pav", "wadapav", "batata vada", "mumbai street food"], category: "street_chaat", servingLabel: "1 piece", servingGrams: 130, diet: VEG_NO_JAIN, nutrients: n(290, 6.2, 39.0, 12.2, 3.4, 1.6, 36, 0, 0, 8.0, 0.6) },
+  { id: "samosa", name: "Punjabi Samosa", aliases: ["samosa", "aloo samosa", "singhara", "chat", "chaat"], category: "street_chaat", servingLabel: "1 piece", servingGrams: 100, diet: VEG_NO_JAIN, nutrients: n(262, 4.6, 32.0, 13.0, 2.8, 1.4, 24, 0, 0, 6.0, 0.5) },
+  { id: "samosa_chaat", name: "Samosa Chaat", aliases: ["samosa chat", "samosa chaat", "chaat", "chat"], category: "street_chaat", servingLabel: "1 plate", servingGrams: 220, diet: VEG_DAIRY_NO_JAIN, nutrients: n(385, 8.4, 48.0, 17.5, 5.4, 2.3, 88, 0.1, 0.2, 12.0, 0.9) },
+  { id: "pani_puri", name: "Pani Puri / Golgappe", aliases: ["panipuri", "pani puri", "golgappa", "golgappe", "puchka", "phuchka", "chaat", "chat"], category: "street_chaat", servingLabel: "6 pieces (1 plate)", servingGrams: 120, diet: VEG_NO_JAIN, nutrients: n(180, 3.4, 28.0, 6.2, 2.6, 1.4, 22, 0, 0, 10.0, 0.5) },
+  { id: "bhel_puri", name: "Bhel Puri", aliases: ["bhelpuri", "bhel", "bhel puri", "chaat", "chat"], category: "street_chaat", servingLabel: "1 plate", servingGrams: 150, diet: VEG_NO_JAIN, nutrients: n(245, 5.2, 38.0, 8.2, 3.8, 1.9, 32, 0, 0, 14.0, 0.8) },
+  { id: "sev_puri", name: "Sev Puri", aliases: ["sevpuri", "sev puri", "chaat", "chat"], category: "street_chaat", servingLabel: "6 pieces (1 plate)", servingGrams: 150, diet: VEG_NO_JAIN, nutrients: n(295, 5.8, 35.0, 14.5, 3.2, 1.6, 28, 0, 0, 12.0, 0.6) },
+  { id: "dahi_puri", name: "Dahi Puri", aliases: ["dahipuri", "dahi puri", "dahi batata puri", "chaat", "chat"], category: "street_chaat", servingLabel: "6 pieces (1 plate)", servingGrams: 170, diet: VEG_DAIRY_NO_JAIN, nutrients: n(310, 7.6, 39.0, 13.8, 3.0, 1.6, 115, 0.1, 0.3, 10.0, 0.8) },
+  { id: "papdi_chaat", name: "Papdi Chaat / Dahi Bhalla", aliases: ["papdi chat", "papdi chaat", "dahi bhalla", "chaat", "chat"], category: "street_chaat", servingLabel: "1 plate", servingGrams: 200, diet: VEG_DAIRY_NO_JAIN, nutrients: n(340, 8.8, 44.0, 14.2, 4.0, 2.0, 135, 0.1, 0.3, 11.0, 0.9) },
+  { id: "aloo_tikki_chaat", name: "Aloo Tikki Chaat", aliases: ["aloo tikki", "tikki chat", "tikki chaat", "chaat", "chat"], category: "street_chaat", servingLabel: "1 plate (2 tikkis)", servingGrams: 200, diet: VEG_DAIRY_NO_JAIN, nutrients: n(355, 7.0, 46.0, 16.0, 4.8, 2.1, 90, 0.1, 0.2, 14.0, 0.8) },
+  { id: "pav_bhaji", name: "Pav Bhaji (with butter)", aliases: ["pavbhaji", "pav bhaji", "pao bhaji", "bhaji pav", "street food"], category: "street_chaat", servingLabel: "1 plate (2 pav)", servingGrams: 300, diet: VEG_DAIRY_NO_JAIN, nutrients: n(420, 9.8, 56.0, 17.5, 6.2, 2.5, 68, 0.1, 0.1, 28.0, 1.0) },
+  { id: "dabeli", name: "Kutchi Dabeli", aliases: ["dabeli", "kutchi dabeli", "street food", "chaat", "chat"], category: "street_chaat", servingLabel: "1 piece", servingGrams: 130, diet: VEG_NO_JAIN, nutrients: n(275, 5.6, 40.0, 10.5, 3.2, 1.5, 30, 0, 0, 9.0, 0.6) },
+  { id: "misal_pav", name: "Misal Pav", aliases: ["misal", "misal pav", "usals", "street food"], category: "street_chaat", servingLabel: "1 plate (2 pav)", servingGrams: 320, diet: VEG_NO_JAIN, nutrients: n(455, 13.5, 62.0, 17.0, 7.8, 3.4, 58, 0, 0, 14.0, 1.5) },
+  { id: "ragda_pattice", name: "Ragda Pattice", aliases: ["ragda", "ragda patties", "ragda pattice", "chaat", "chat"], category: "street_chaat", servingLabel: "1 plate", servingGrams: 220, diet: VEG_NO_JAIN, nutrients: n(320, 8.6, 46.0, 11.2, 6.4, 2.6, 42, 0, 0, 11.0, 1.1) },
+  { id: "kachori", name: "Kachori (Dal / Pyaaz)", aliases: ["kachori", "pyaz kachori", "khasta kachori", "dal kachori"], category: "street_chaat", servingLabel: "1 piece", servingGrams: 90, diet: VEG_NO_JAIN, nutrients: n(295, 5.4, 30.0, 17.2, 2.8, 1.7, 25, 0, 0, 2.0, 0.7) },
+  { id: "pakora", name: "Pakora / Bhajiya (Kanda / Mix)", aliases: ["pakora", "pakoda", "bhajiya", "bhaji", "fritter", "pyaz pakora"], category: "street_chaat", servingLabel: "1 plate (5 pieces)", servingGrams: 100, diet: VEG_NO_JAIN, nutrients: n(285, 6.4, 26.0, 17.5, 3.2, 1.9, 34, 0, 0, 6.0, 0.9) },
+  { id: "bread_pakora", name: "Bread Pakora (stuffed)", aliases: ["bread pakora", "bread pakoda"], category: "street_chaat", servingLabel: "1 piece", servingGrams: 120, diet: VEG_NO_JAIN, nutrients: n(310, 6.8, 34.0, 16.5, 2.6, 1.6, 38, 0, 0, 5.0, 0.7) },
+  { id: "dhokla", name: "Khaman Dhokla", aliases: ["dhokla", "khaman", "gujarati snack"], category: "street_chaat", servingLabel: "2 pieces (100 g)", servingGrams: 100, diet: ALL_DIETS, nutrients: n(160, 5.8, 24.0, 4.5, 2.8, 1.6, 32, 0, 0, 3.5, 0.8) },
+  { id: "khandvi", name: "Khandvi", aliases: ["khandvi", "gujarati snack"], category: "street_chaat", servingLabel: "4 rolls (100 g)", servingGrams: 100, diet: VEG_DAIRY, nutrients: n(145, 5.6, 17.0, 6.0, 2.0, 1.2, 72, 0.1, 0.2, 2.0, 0.7) },
+  { id: "chole_bhature", name: "Chole Bhature", aliases: ["chole bhature", "chana bhatura", "bhature", "punjabi"], category: "street_chaat", servingLabel: "1 plate (2 bhature)", servingGrams: 340, diet: VEG_NO_JAIN, nutrients: n(590, 14.5, 72.0, 27.0, 8.2, 3.8, 95, 0, 0, 8.0, 1.7) },
+  { id: "veg_frankie", name: "Veg Frankie / Kathi Roll", aliases: ["frankie", "kathi roll", "veg roll", "wrap"], category: "street_chaat", servingLabel: "1 roll", servingGrams: 180, diet: VEG_NO_JAIN, nutrients: n(315, 7.8, 42.0, 12.8, 4.2, 1.8, 44, 0, 0, 10.0, 0.8) },
+  { id: "egg_roll", name: "Egg Kathi Roll", aliases: ["egg roll", "anda roll", "kathi roll"], category: "street_chaat", servingLabel: "1 roll", servingGrams: 200, diet: EGG_DIETS, nutrients: n(365, 13.5, 39.0, 17.0, 3.0, 2.2, 68, 1.1, 0.6, 6.0, 1.2) },
+  { id: "bun_maska", name: "Bun Maska", aliases: ["bun maska", "irani cafe", "butter bun"], category: "street_chaat", servingLabel: "1 bun", servingGrams: 85, diet: VEG_DAIRY, nutrients: n(285, 5.5, 34.0, 14.2, 1.4, 1.0, 28, 0.1, 0.1, 0, 0.4) },
+
+  // Additional Indian Meals, South Indian & Mughlai
+  { id: "masala_dosa", name: "Masala Dosa", aliases: ["masala dosa", "dosa", "south indian"], category: "breakfast", servingLabel: "1 dosa", servingGrams: 200, diet: VEG_NO_JAIN, nutrients: n(345, 7.2, 52.0, 12.0, 4.0, 1.9, 36, 0, 0, 8.0, 0.9) },
+  { id: "uttapam", name: "Onion Tomato Uttapam", aliases: ["uttapam", "oothappam", "south indian"], category: "breakfast", servingLabel: "1 uttapam", servingGrams: 150, diet: VEG_NO_JAIN, nutrients: n(210, 5.4, 34.0, 5.8, 2.6, 1.3, 30, 0, 0, 9.0, 0.7) },
+  { id: "medu_vada", name: "Medu Vada", aliases: ["medu vada", "vada", "uzhunnu vada", "south indian"], category: "breakfast", servingLabel: "2 pieces", servingGrams: 110, diet: ALL_DIETS, nutrients: n(285, 8.4, 28.0, 15.5, 3.6, 1.8, 42, 0, 0, 0, 1.0) },
+  { id: "sambar", name: "Sambar (South Indian)", aliases: ["sambar", "sambhar", "dal"], category: "dal_legume", servingLabel: "1 bowl / katori", servingGrams: 180, diet: VEG_NO_JAIN, nutrients: n(115, 5.2, 16.5, 3.2, 4.0, 1.5, 42, 0, 0, 8.0, 0.6) },
+  { id: "curd_rice", name: "Curd Rice (Thayir Sadam)", aliases: ["curd rice", "dahi chawal", "thayir sadam"], category: "rice_grain", servingLabel: "1 bowl / katori", servingGrams: 200, diet: VEG_DAIRY, nutrients: n(215, 6.4, 33.0, 6.2, 1.0, 0.6, 130, 0.1, 0.4, 2.0, 0.8) },
+  { id: "lemon_rice", name: "Lemon Rice", aliases: ["lemon rice", "chitranna"], category: "rice_grain", servingLabel: "1 bowl / katori", servingGrams: 180, diet: ALL_DIETS, nutrients: n(245, 4.8, 39.0, 7.6, 1.8, 0.9, 24, 0, 0, 12.0, 0.7) },
+  { id: "veg_biryani", name: "Veg Biryani", aliases: ["veg biryani", "biryani", "vegetable biryani"], category: "rice_grain", servingLabel: "1 plate", servingGrams: 250, diet: VEG_NO_JAIN, nutrients: n(340, 7.2, 52.0, 11.4, 4.2, 1.9, 54, 0, 0, 9.0, 1.0) },
+  { id: "paneer_biryani", name: "Paneer Biryani", aliases: ["paneer biryani", "biryani"], category: "rice_grain", servingLabel: "1 plate", servingGrams: 270, diet: VEG_DAIRY_NO_JAIN, nutrients: n(430, 15.2, 50.0, 18.5, 3.2, 1.6, 220, 0.3, 0.4, 7.0, 1.8) },
+  { id: "egg_biryani", name: "Egg Biryani", aliases: ["egg biryani", "anda biryani", "biryani"], category: "rice_grain", servingLabel: "1 plate", servingGrams: 270, diet: EGG_DIETS, nutrients: n(410, 14.0, 52.0, 16.0, 2.4, 2.0, 52, 1.1, 0.6, 5.0, 1.3) },
+  { id: "chicken_biryani", name: "Chicken Biryani (Hyderabadi)", aliases: ["chicken biryani", "biryani", "dum biryani"], category: "rice_grain", servingLabel: "1 plate", servingGrams: 280, diet: NON_VEG, nutrients: n(460, 22.0, 52.0, 18.0, 2.6, 2.0, 48, 0.1, 0.3, 6.0, 1.6) },
+  { id: "dal_makhani", name: "Dal Makhani", aliases: ["dal makhani", "black dal", "makhni", "dal"], category: "dal_legume", servingLabel: "1 bowl / katori", servingGrams: 180, diet: VEG_DAIRY_NO_JAIN, nutrients: n(275, 9.6, 26.0, 14.8, 6.0, 2.6, 86, 0.2, 0.2, 3.0, 1.2) },
+  { id: "butter_chicken", name: "Butter Chicken (Murgh Makhani)", aliases: ["butter chicken", "murgh makhani", "chicken curry"], category: "eggs_protein", servingLabel: "1 bowl / katori", servingGrams: 200, diet: NON_VEG, nutrients: n(385, 24.0, 12.0, 27.0, 1.8, 1.6, 68, 0.2, 0.3, 8.0, 1.4) },
+  { id: "kadai_paneer", name: "Kadai / Shahi Paneer", aliases: ["kadai paneer", "shahi paneer", "paneer butter masala", "paneer"], category: "dairy_paneer", servingLabel: "1 bowl / katori", servingGrams: 180, diet: VEG_DAIRY_NO_JAIN, nutrients: n(310, 13.5, 11.0, 23.8, 2.4, 1.0, 320, 0.4, 0.5, 14.0, 1.6) },
+  { id: "paneer_tikka", name: "Paneer Tikka", aliases: ["paneer tikka", "tikka", "paneer"], category: "dairy_paneer", servingLabel: "6 pieces (150 g)", servingGrams: 150, diet: VEG_DAIRY_NO_JAIN, nutrients: n(295, 19.0, 7.5, 21.0, 1.6, 0.9, 410, 0.5, 0.7, 15.0, 2.0) },
+  { id: "butter_naan", name: "Butter Naan", aliases: ["naan", "butter naan", "garlic naan", "roti"], category: "roti_bread", servingLabel: "1 naan", servingGrams: 95, diet: VEG_DAIRY, nutrients: n(285, 7.5, 42.0, 9.6, 2.0, 1.5, 38, 0.1, 0.1, 0, 0.7) },
+  { id: "tandoori_roti", name: "Tandoori Roti", aliases: ["tandoori roti", "roti", "tandoori"], category: "roti_bread", servingLabel: "1 roti", servingGrams: 55, diet: ALL_DIETS, nutrients: n(132, 4.0, 24.5, 1.8, 3.0, 1.5, 18, 0, 0, 0, 0.8) },
+  { id: "aloo_paratha", name: "Aloo Paratha (with butter/ghee)", aliases: ["aloo paratha", "alu paratha", "paratha"], category: "roti_bread", servingLabel: "1 paratha", servingGrams: 130, diet: VEG_DAIRY_NO_JAIN, nutrients: n(295, 6.2, 41.0, 12.0, 3.8, 1.9, 28, 0.1, 0, 7.0, 0.9) },
+  { id: "paneer_paratha", name: "Paneer Paratha", aliases: ["paneer paratha", "paratha"], category: "roti_bread", servingLabel: "1 paratha", servingGrams: 140, diet: VEG_DAIRY_NO_JAIN, nutrients: n(330, 12.4, 34.0, 16.0, 3.2, 1.6, 175, 0.2, 0.3, 2.0, 1.4) },
+  { id: "boondi_raita", name: "Boondi Raita", aliases: ["raita", "boondi raita", "curd"], category: "dairy_paneer", servingLabel: "1 bowl / katori", servingGrams: 130, diet: VEG_DAIRY, nutrients: n(125, 4.8, 10.5, 7.0, 0.8, 0.4, 155, 0.1, 0.4, 1.0, 0.7) },
+  { id: "roasted_papad", name: "Roasted Papad", aliases: ["papad", "papadam", "appalam"], category: "nuts_snacks", servingLabel: "1 piece", servingGrams: 15, diet: ALL_DIETS, nutrients: n(48, 3.2, 7.8, 0.4, 1.8, 1.0, 16, 0, 0, 0, 0.3) },
+
+  // Indo-Chinese
+  { id: "veg_momos", name: "Steamed Veg Momos", aliases: ["momos", "momo", "dumplings", "veg momos"], category: "indo_chinese", servingLabel: "6 pieces (1 plate)", servingGrams: 180, diet: VEG_NO_JAIN, nutrients: n(250, 7.2, 40.0, 6.8, 3.4, 1.6, 36, 0, 0, 12.0, 0.8) },
+  { id: "chicken_momos", name: "Steamed Chicken Momos", aliases: ["chicken momos", "momos", "dumplings"], category: "indo_chinese", servingLabel: "6 pieces (1 plate)", servingGrams: 180, diet: NON_VEG, nutrients: n(295, 16.5, 34.0, 10.2, 1.8, 1.4, 24, 0.1, 0.2, 4.0, 1.1) },
+  { id: "hakka_noodles", name: "Veg Hakka Noodles", aliases: ["noodles", "chowmein", "hakka noodles", "chinese"], category: "indo_chinese", servingLabel: "1 plate", servingGrams: 220, diet: VEG_NO_JAIN, nutrients: n(340, 7.8, 52.0, 11.2, 3.6, 1.8, 30, 0, 0, 14.0, 0.9) },
+  { id: "veg_fried_rice", name: "Veg Fried Rice", aliases: ["fried rice", "chinese rice", "rice"], category: "indo_chinese", servingLabel: "1 plate", servingGrams: 220, diet: VEG_NO_JAIN, nutrients: n(330, 6.4, 51.0, 11.0, 3.2, 1.3, 28, 0, 0, 12.0, 0.9) },
+  { id: "veg_manchurian", name: "Veg Manchurian (gravy/dry)", aliases: ["manchurian", "gobi manchurian", "chinese"], category: "indo_chinese", servingLabel: "1 plate", servingGrams: 200, diet: VEG_NO_JAIN, nutrients: n(315, 6.8, 38.0, 15.0, 4.0, 1.5, 42, 0, 0, 18.0, 0.8) },
+  { id: "chilli_paneer", name: "Chilli Paneer", aliases: ["chilli paneer", "chili paneer", "paneer", "chinese"], category: "indo_chinese", servingLabel: "1 plate", servingGrams: 200, diet: VEG_DAIRY_NO_JAIN, nutrients: n(365, 16.0, 18.0, 25.5, 2.0, 0.8, 360, 0.4, 0.5, 28.0, 1.8) },
+
+  // Global Foods & Fast Food
+  { id: "pizza_margherita", name: "Margherita Pizza", aliases: ["pizza", "cheese pizza", "italian"], category: "global_fast", servingLabel: "1 regular slice", servingGrams: 110, diet: VEG_DAIRY, nutrients: n(275, 11.2, 33.0, 10.8, 2.0, 1.4, 195, 0.2, 0.3, 2.0, 1.2) },
+  { id: "veg_burger", name: "Veg Burger (Aloo Tikki)", aliases: ["burger", "veg burger", "aloo tikki burger"], category: "global_fast", servingLabel: "1 burger", servingGrams: 165, diet: VEG_NO_JAIN, nutrients: n(345, 7.6, 46.0, 14.5, 3.6, 1.7, 45, 0, 0, 5.0, 0.8) },
+  { id: "chicken_burger", name: "Chicken Burger", aliases: ["chicken burger", "burger"], category: "global_fast", servingLabel: "1 burger", servingGrams: 175, diet: NON_VEG, nutrients: n(410, 21.0, 39.0, 18.5, 2.2, 1.9, 68, 0.2, 0.4, 3.0, 1.4) },
+  { id: "french_fries", name: "French Fries (medium)", aliases: ["fries", "french fries", "finger chips"], category: "global_fast", servingLabel: "1 medium serving (110 g)", servingGrams: 110, diet: VEG_NO_JAIN, nutrients: n(330, 3.8, 41.0, 16.5, 3.8, 0.9, 18, 0, 0, 6.0, 0.5) },
+  { id: "pasta_red", name: "Red Sauce Pasta (Arrabbiata)", aliases: ["pasta", "penne", "spaghetti", "italian"], category: "global_fast", servingLabel: "1 bowl", servingGrams: 220, diet: VEG_NO_JAIN, nutrients: n(315, 9.5, 52.0, 7.8, 4.0, 1.8, 45, 0, 0, 16.0, 1.0) },
+  { id: "pasta_white", name: "White Sauce Pasta (Alfredo)", aliases: ["white sauce pasta", "pasta", "alfredo", "mac and cheese"], category: "global_fast", servingLabel: "1 bowl", servingGrams: 230, diet: VEG_DAIRY_NO_JAIN, nutrients: n(420, 12.5, 48.0, 19.5, 2.4, 1.4, 195, 0.3, 0.4, 4.0, 1.2) },
+  { id: "veg_sandwich", name: "Grilled Veg Sandwich", aliases: ["sandwich", "veg sandwich", "toast sandwich"], category: "global_fast", servingLabel: "1 sandwich (2 slices)", servingGrams: 150, diet: VEG_DAIRY_NO_JAIN, nutrients: n(265, 7.5, 35.0, 10.5, 3.2, 1.5, 95, 0.1, 0.1, 14.0, 0.8) },
+  { id: "oatmeal", name: "Cooked Oatmeal / Masala Oats", aliases: ["oats", "oatmeal", "masala oats", "porridge"], category: "breakfast", servingLabel: "1 bowl", servingGrams: 200, diet: ALL_DIETS, nutrients: n(165, 5.8, 28.0, 3.4, 4.4, 1.8, 24, 0, 0, 0, 1.2) },
+  { id: "bread_toast", name: "Whole Wheat Bread Toast", aliases: ["bread", "toast", "brown bread"], category: "breakfast", servingLabel: "2 slices", servingGrams: 60, diet: ALL_DIETS, nutrients: n(148, 5.6, 27.0, 1.8, 3.8, 1.6, 48, 0, 0, 0, 0.8) },
+  { id: "peanut_butter", name: "Peanut Butter", aliases: ["peanut butter", "pb"], category: "nuts_snacks", servingLabel: "1 tbsp (16 g)", servingGrams: 16, diet: ALL_DIETS, nutrients: n(94, 4.0, 3.1, 8.0, 1.0, 0.3, 8, 0, 0, 0, 0.4) },
+  { id: "cheese_slice", name: "Cheese Slice (Cheddar/Processed)", aliases: ["cheese", "cheddar", "cheese slice"], category: "dairy_paneer", servingLabel: "1 slice (20 g)", servingGrams: 20, diet: VEG_DAIRY, nutrients: n(68, 4.0, 0.8, 5.5, 0, 0.1, 140, 0.1, 0.2, 0, 0.6) },
+  { id: "sushi_veg", name: "Veg Sushi Roll (Cucumber/Avocado)", aliases: ["sushi", "maki", "japanese"], category: "global_fast", servingLabel: "6 pieces", servingGrams: 160, diet: ALL_DIETS, nutrients: n(215, 4.2, 41.0, 3.8, 3.4, 0.9, 26, 0, 0, 4.0, 0.6) },
+  { id: "falafel_hummus", name: "Falafel with Hummus", aliases: ["falafel", "hummus", "middle eastern"], category: "global_fast", servingLabel: "1 serving (3 falafel + 2 tbsp)", servingGrams: 130, diet: VEG_NO_JAIN, nutrients: n(280, 9.8, 28.0, 14.5, 6.2, 2.4, 52, 0, 0, 4.0, 1.2) },
+  { id: "ramen", name: "Ramen / Instant Noodles", aliases: ["ramen", "maggi", "instant noodles", "noodles"], category: "global_fast", servingLabel: "1 bowl (1 pack)", servingGrams: 240, diet: VEG_NO_JAIN, nutrients: n(310, 7.2, 44.0, 11.8, 2.0, 1.4, 24, 0, 0, 0, 0.6) },
+  { id: "shawarma", name: "Chicken Shawarma Roll", aliases: ["shawarma", "wrap", "arabian"], category: "global_fast", servingLabel: "1 roll", servingGrams: 220, diet: NON_VEG, nutrients: n(420, 24.0, 38.0, 19.0, 2.8, 2.0, 62, 0.1, 0.3, 6.0, 1.5) },
+  { id: "taco_veg", name: "Veg Taco / Burrito", aliases: ["taco", "burrito", "mexican"], category: "global_fast", servingLabel: "1 piece", servingGrams: 150, diet: VEG_NO_JAIN, nutrients: n(240, 6.8, 30.0, 10.2, 4.4, 1.6, 85, 0, 0, 8.0, 0.9) },
+  { id: "pancake", name: "Pancakes (plain)", aliases: ["pancake", "flapjack"], category: "breakfast", servingLabel: "2 medium pieces", servingGrams: 110, diet: EGG_DIETS, nutrients: n(250, 7.0, 38.0, 7.8, 1.2, 1.6, 120, 0.4, 0.3, 0, 0.6) },
+
+  // Sweets & Desserts
+  { id: "gulab_jamun", name: "Gulab Jamun", aliases: ["gulab jamun", "sweet", "mithai"], category: "sweets", servingLabel: "1 piece", servingGrams: 50, diet: VEG_DAIRY, nutrients: n(150, 2.2, 22.5, 5.8, 0.2, 0.2, 42, 0.1, 0.1, 0, 0.2) },
+  { id: "rasgulla", name: "Rasgulla", aliases: ["rasgulla", "rosogolla", "sweet", "mithai"], category: "sweets", servingLabel: "1 piece", servingGrams: 50, diet: VEG_DAIRY, nutrients: n(125, 2.6, 24.5, 1.8, 0, 0.1, 55, 0.1, 0.1, 0, 0.2) },
+  { id: "jalebi", name: "Jalebi", aliases: ["jalebi", "sweet", "mithai"], category: "sweets", servingLabel: "2 pieces (60 g)", servingGrams: 60, diet: ALL_DIETS, nutrients: n(210, 1.4, 34.0, 7.8, 0.4, 0.3, 8, 0, 0, 0, 0.1) },
+  { id: "besan_ladoo", name: "Besan Ladoo", aliases: ["ladoo", "laddu", "besan ladoo", "sweet", "mithai"], category: "sweets", servingLabel: "1 piece (40 g)", servingGrams: 40, diet: VEG_DAIRY, nutrients: n(185, 3.6, 21.0, 9.8, 1.4, 0.8, 16, 0, 0, 0, 0.4) },
+  { id: "kaju_katli", name: "Kaju Katli", aliases: ["kaju katli", "barfi", "sweet", "mithai"], category: "sweets", servingLabel: "1 piece (25 g)", servingGrams: 25, diet: VEG_DAIRY, nutrients: n(115, 2.2, 13.0, 6.2, 0.4, 0.6, 12, 0, 0, 0, 0.5) },
+  { id: "gajar_halwa", name: "Gajar ka Halwa", aliases: ["gajar halwa", "halwa", "sweet", "mithai"], category: "sweets", servingLabel: "1 bowl / katori (100 g)", servingGrams: 100, diet: VEG_DAIRY_NO_JAIN, nutrients: n(240, 3.8, 30.0, 11.8, 1.8, 0.6, 95, 0.2, 0.2, 3.0, 0.5) },
+  { id: "ice_cream", name: "Vanilla Ice Cream", aliases: ["ice cream", "dessert", "gelato"], category: "sweets", servingLabel: "1 scoop (75 g)", servingGrams: 75, diet: VEG_DAIRY, nutrients: n(155, 2.6, 17.5, 8.4, 0.4, 0.1, 96, 0.1, 0.3, 0.5, 0.5) },
+  { id: "dark_chocolate", name: "Dark Chocolate (70%)", aliases: ["chocolate", "dark chocolate"], category: "sweets", servingLabel: "2 squares (20 g)", servingGrams: 20, diet: ALL_DIETS, nutrients: n(118, 1.6, 9.2, 8.6, 2.2, 2.4, 15, 0, 0, 0, 0.7) },
+  { id: "chocolate_cake", name: "Chocolate Cake", aliases: ["cake", "pastry", "dessert"], category: "sweets", servingLabel: "1 slice (80 g)", servingGrams: 80, diet: EGG_DIETS, nutrients: n(295, 4.2, 41.0, 13.2, 1.8, 1.6, 52, 0.2, 0.2, 0, 0.6) },
+  { id: "biscuits", name: "Digestive / Marie Biscuits", aliases: ["biscuit", "cookie", "marie", "parle g"], category: "sweets", servingLabel: "2 biscuits (25 g)", servingGrams: 25, diet: ALL_DIETS, nutrients: n(112, 1.9, 17.5, 3.8, 1.2, 0.6, 12, 0, 0, 0, 0.2) },
+
+  // Beverages
+  { id: "masala_chai", name: "Masala Chai (with milk & sugar)", aliases: ["chai", "tea", "masala tea", "milk tea"], category: "beverages", servingLabel: "1 cup (150 ml)", servingGrams: 150, diet: VEG_DAIRY, nutrients: n(72, 2.0, 10.5, 2.4, 0, 0.1, 72, 0.2, 0.2, 0, 0.2) },
+  { id: "milk_coffee", name: "Milk Coffee / Filter Coffee", aliases: ["coffee", "filter coffee", "cappuccino", "latte"], category: "beverages", servingLabel: "1 cup (180 ml)", servingGrams: 180, diet: VEG_DAIRY, nutrients: n(88, 3.2, 11.0, 3.4, 0, 0.1, 110, 0.3, 0.3, 0, 0.3) },
+  { id: "sweet_lassi", name: "Sweet Lassi", aliases: ["lassi", "sweet lassi", "curd drink"], category: "beverages", servingLabel: "1 glass (250 ml)", servingGrams: 250, diet: VEG_DAIRY, nutrients: n(185, 5.8, 28.0, 5.4, 0, 0.2, 210, 0.2, 0.6, 1.0, 0.8) },
+  { id: "mango_shake", name: "Mango Milkshake", aliases: ["mango shake", "milkshake", "shake"], category: "beverages", servingLabel: "1 glass (250 ml)", servingGrams: 250, diet: VEG_DAIRY, nutrients: n(220, 6.2, 36.0, 5.8, 1.6, 0.3, 200, 0.4, 0.6, 28.0, 0.7) },
+  { id: "coconut_water", name: "Fresh Coconut Water (Nariyal Pani)", aliases: ["coconut water", "nariyal pani", "tender coconut"], category: "beverages", servingLabel: "1 glass (250 ml)", servingGrams: 250, diet: ALL_DIETS, nutrients: n(48, 1.8, 9.2, 0.5, 2.6, 0.7, 60, 0, 0, 6.0, 0.3) },
+  { id: "sugarcane_juice", name: "Sugarcane Juice (Ganne ka Ras)", aliases: ["sugarcane", "ganne ka ras", "juice"], category: "beverages", servingLabel: "1 glass (250 ml)", servingGrams: 250, diet: ALL_DIETS, nutrients: n(180, 0.5, 44.0, 0.2, 0, 1.1, 22, 0, 0, 2.0, 0.2) },
+  { id: "nimbu_pani", name: "Nimbu Pani (Fresh Lime Water)", aliases: ["nimbu pani", "lemonade", "shikanji"], category: "beverages", servingLabel: "1 glass (250 ml)", servingGrams: 250, diet: ALL_DIETS, nutrients: n(64, 0.2, 16.0, 0, 0.2, 0.2, 14, 0, 0, 18.0, 0.1) },
+  { id: "soft_drink", name: "Cola / Sweet Soft Drink", aliases: ["cola", "coke", "pepsi", "soda", "soft drink", "cold drink"], category: "beverages", servingLabel: "1 glass / can (250 ml)", servingGrams: 250, diet: ALL_DIETS, nutrients: n(105, 0, 27.0, 0, 0, 0, 5, 0, 0, 0, 0) },
+  { id: "whey_shake", name: "Whey Protein Shake (1 scoop)", aliases: ["protein shake", "whey", "protein powder"], category: "beverages", servingLabel: "1 scoop (30 g)", servingGrams: 30, diet: VEG_DAIRY, nutrients: n(120, 24.0, 3.0, 1.5, 0.5, 0.4, 130, 0.2, 1.0, 0, 0.8) },
+
+  // Additional Fruits
+  { id: "mango", name: "Mango (Aam)", aliases: ["mango", "aam", "fruit"], category: "fruit", servingLabel: "1 cup diced (165 g)", servingGrams: 165, diet: ALL_DIETS, nutrients: n(99, 1.4, 24.8, 0.6, 2.6, 0.3, 18, 0, 0, 60.0, 0.2) },
+  { id: "papaya", name: "Papaya (Papita)", aliases: ["papaya", "papita", "fruit"], category: "fruit", servingLabel: "1 bowl (150 g)", servingGrams: 150, diet: ALL_DIETS, nutrients: n(65, 0.7, 16.2, 0.4, 2.6, 0.4, 30, 0, 0, 91.0, 0.1) },
+  { id: "watermelon", name: "Watermelon (Tarbooz)", aliases: ["watermelon", "tarbooz", "fruit"], category: "fruit", servingLabel: "1 bowl (200 g)", servingGrams: 200, diet: ALL_DIETS, nutrients: n(60, 1.2, 15.0, 0.3, 0.8, 0.5, 14, 0, 0, 16.0, 0.2) },
+  { id: "pomegranate", name: "Pomegranate (Anar)", aliases: ["pomegranate", "anar", "fruit"], category: "fruit", servingLabel: "1 bowl (100 g)", servingGrams: 100, diet: ALL_DIETS, nutrients: n(83, 1.7, 18.7, 1.2, 4.0, 0.3, 10, 0, 0, 10.2, 0.4) },
+  { id: "grapes", name: "Grapes (Angoor)", aliases: ["grapes", "angoor", "fruit"], category: "fruit", servingLabel: "1 bowl (150 g)", servingGrams: 150, diet: ALL_DIETS, nutrients: n(104, 1.1, 27.0, 0.2, 1.4, 0.5, 15, 0, 0, 6.0, 0.1) },
+  { id: "chikoo", name: "Chikoo / Sapota", aliases: ["chikoo", "chiku", "sapota", "fruit"], category: "fruit", servingLabel: "1 medium piece (100 g)", servingGrams: 100, diet: ALL_DIETS, nutrients: n(83, 0.4, 20.0, 1.1, 5.3, 0.8, 21, 0, 0, 14.7, 0.1) },
+  { id: "pineapple", name: "Pineapple (Ananas)", aliases: ["pineapple", "ananas", "fruit"], category: "fruit", servingLabel: "1 bowl (150 g)", servingGrams: 150, diet: ALL_DIETS, nutrients: n(75, 0.8, 19.6, 0.2, 2.1, 0.4, 20, 0, 0, 72.0, 0.2) },
+  { id: "kiwi", name: "Kiwi", aliases: ["kiwi", "fruit"], category: "fruit", servingLabel: "1 medium piece (75 g)", servingGrams: 75, diet: ALL_DIETS, nutrients: n(46, 0.9, 11.0, 0.4, 2.3, 0.2, 26, 0, 0, 70.0, 0.1) },
 ];
 
 export const CATEGORY_LABEL: Record<FoodCategory, string> = {
@@ -274,6 +393,11 @@ export const CATEGORY_LABEL: Record<FoodCategory, string> = {
   sabzi_veg: "Sabzi & Veg",
   dairy_paneer: "Dairy & Paneer",
   eggs_protein: "Eggs & Protein",
+  street_chaat: "Street Food & Chaat",
+  indo_chinese: "Indo-Chinese",
+  global_fast: "Global & Fast Food",
+  sweets: "Sweets & Desserts",
+  beverages: "Beverages",
   fruit: "Fruits",
   breakfast: "Breakfast",
   nuts_snacks: "Nuts & Snacks",
@@ -317,13 +441,15 @@ export function sumNutrients(items: readonly { nutrients: Nutrients }[]): Nutrie
 
 export function searchFoods(query: string, diet?: Diet | null): FoodItem[] {
   const q = query.trim().toLowerCase();
+  const compact = q.replace(/[\s\-_/]+/g, "");
   const base = diet ? FOOD_DATABASE.filter((f) => f.diet.includes(diet)) : FOOD_DATABASE;
   if (!q) return base;
+  const matches = (value: string) => {
+    const low = value.toLowerCase();
+    return low.includes(q) || (compact.length >= 2 && low.replace(/[\s\-_/]+/g, "").includes(compact));
+  };
   return base.filter(
-    (f) =>
-      f.name.toLowerCase().includes(q) ||
-      f.aliases.some((a) => a.toLowerCase().includes(q)) ||
-      CATEGORY_LABEL[f.category].toLowerCase().includes(q),
+    (f) => matches(f.name) || f.aliases.some(matches) || matches(CATEGORY_LABEL[f.category]),
   );
 }
 

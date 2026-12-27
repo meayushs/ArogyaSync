@@ -7,6 +7,7 @@ import {
   insertCalorieLog,
   listCalorieLogs,
   loadRecentCalorieLogs,
+  lookupFoodNutrition,
   removeCalorieLog,
   updateCalorieLog,
 } from "./calories.server";
@@ -80,3 +81,11 @@ export const getCalorieExport = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => pageSchema.parse(d))
   .handler(({ context, data }) => calorieExportPage(context.userId, data?.cursor));
+
+export const searchGlobalFood = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => {
+    assertSafeKeys(d);
+    return z.object({ query: z.string().trim().min(2).max(120) }).strict().parse(d);
+  })
+  .handler(({ data }) => lookupFoodNutrition(data.query));
