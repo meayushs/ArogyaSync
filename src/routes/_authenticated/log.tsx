@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Mic, Pill, PenLine, ScanLine } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Mic, PenLine, ScanLine } from "lucide-react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
 import { HistoryLedger, type HistoryFilter } from "@/components/app/HistoryLedger";
 import { LabScanner } from "@/components/app/LabScanner";
@@ -94,7 +94,6 @@ function LogPage() {
           </ContentReveal>
       </section>
 
-      <div className="mt-5"><Link to="/daily-care" search={{tab:"reminders"}} className="inline-flex min-h-11 items-center gap-2 text-sm text-royal"><Pill {...ic}/>Open Smart Pill Reminders</Link></div>
       <div className="mt-8">
         <WatchCard />
       </div>
