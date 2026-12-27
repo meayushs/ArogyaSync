@@ -53,6 +53,15 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
   const measured = panels.reduce((sum, p) => sum + p.measured, 0);
   const inRange = panels.reduce((sum, p) => sum + p.inRange, 0);
   const recorded = panels.filter((p) => p.measured > 0).length;
+  const hasBloodEntries = panels.some(
+    (p) => p.group !== "vitals" && p.measured > 0,
+  );
+  const scoreRows = panels.flatMap((p) =>
+    p.rows.filter((r) => r.zone !== undefined && r.id !== "bmi"),
+  );
+  const scorePct = hasBloodEntries && scoreRows.length
+    ? (scoreRows.filter((r) => r.zone === "normal").length / scoreRows.length) * 100
+    : 0;
   return (
     <>
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4">
@@ -164,8 +173,8 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
               </dl>
             </div>
             <div className="grid gap-2.5 border-t pt-3 text-xs text-muted-foreground">
-              <TickedBar label="Health summary: values in range" value={measured ? (inRange / measured) * 100 : 0} tone="primary" className="h-3" />
-              <span>Ask AI about your results</span>
+              <TickedBar label="Health summary: values in range" value={scorePct} tone="primary" className="h-3" />
+              <span>{hasBloodEntries ? "Ask AI about your results" : "Add blood entries to calculate score"}</span>
             </div>
           </Link>
         </li>
