@@ -43,87 +43,78 @@ export function parseVoice(raw: string): VoiceValues {
   return voiceValuesSchema.parse(valid);
 }
 
-export interface SpeechResultLike {
+export interface SpeechResultItem {
   isFinal: boolean;
-  0?: { transcript?: string } | undefined;
+  0: { transcript: string };
 }
 
-const cleanSpeech = (text: string) => text.trim().replace(/\s+/g, " ");
-const normSpeech = (text: string) =>
-  cleanSpeech(text)
+function normSpeech(s: string) {
+  return s
     .toLowerCase()
-    .replace(/[.,!?;:।]+/g, "")
-    .replace(/\s+/g, " ");
+    .replace(/[.,!?;:।]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 /**
- * Appends one SpeechRecognition segment while eliminating duplicates commonly emitted
- * by Android Chrome, Safari iOS and desktop Chrome in continuous mode:
- * - exact repeats of the transcript or its trailing phrase
- * - cumulative prefixes where a newer chunk repeats everything spoken so far
- * - multi-word suffix/prefix overlaps between consecutive chunks
+ * Joins two transcript segments without repeating lines when mobile/desktop
+ * Web Speech API emits cumulative expansions or duplicate final chunks.
  */
-export function appendSpeechChunk(existing: string, incoming: string): string {
-  const prev = cleanSpeech(existing);
-  const next = cleanSpeech(incoming);
-  if (!next) return prev;
-  if (!prev) return next;
-
-  const prevNorm = normSpeech(prev);
-  const nextNorm = normSpeech(next);
-  if (!nextNorm) return prev;
-  if (prevNorm === nextNorm) return prev;
-  if (nextNorm.startsWith(`${prevNorm} `)) return next;
-  if (prevNorm.endsWith(` ${nextNorm}`)) return prev;
-
-  const prevWords = prev.split(" ");
-  const nextWords = next.split(" ");
-  const prevNormWords = prevWords.map((w) => normSpeech(w));
-  const nextNormWords = nextWords.map((w) => normSpeech(w));
-  const maxOverlap = Math.min(prevNormWords.length, nextNormWords.length);
-  for (let k = maxOverlap; k >= 2; k--) {
-    let matches = true;
-    for (let j = 0; j < k; j++) {
-      if (prevNormWords[prevNormWords.length - k + j] !== nextNormWords[j]) {
-        matches = false;
-        break;
-      }
-    }
-    if (matches) {
-      const tail = nextWords.slice(k).join(" ");
-      return tail ? `${prev} ${tail}` : prev;
+export function appendSpeechSegment(prev: string, next: string): string {
+  const a = prev.trim().replace(/\s+/g, " ");
+  const b = next.trim().replace(/\s+/g, " ");
+  if (!b) return a;
+  if (!a) return b;
+  const na = normSpeech(a);
+  const nb = normSpeech(b);
+  if (!nb) return a;
+  if (!na) return b;
+  // Ignore exact duplicate or a tail already present as whole words.
+  if (na === nb || na.endsWith(` ${nb}`)) return a;
+  // Replace when the browser sends a cumulative expansion starting with prev.
+  if (nb.startsWith(`${na} `)) return b;
+  // Merge word-boundary overlap (e.g. "what is my" + "is my sugar").
+  const aWords = a.split(" ");
+  const bWords = b.split(" ");
+  const maxOverlap = Math.min(aWords.length, bWords.length);
+  for (let k = maxOverlap; k >= 1; k--) {
+    const tail = normSpeech(aWords.slice(-k).join(" "));
+    const head = normSpeech(bWords.slice(0, k).join(" "));
+    if (tail && tail === head) {
+      return [...aWords, ...bWords.slice(k)].join(" ");
     }
   }
-  return `${prev} ${next}`;
+  return `${a} ${b}`;
 }
 
 /**
- * Rebuilds final and interim transcripts from index 0 of `results` on every event
- * instead of incrementally appending from `resultIndex`, so browser `resultIndex`
- * resets never repeat already-transcribed lines.
+ * Rebuilds final and interim transcripts from the full SpeechRecognitionResultList
+ * (index 0..length-1) instead of appending from e.resultIndex, preventing repeated
+ * lines when browsers re-index or replay finalized results.
  */
-export function mergeSpeechResults(results: ArrayLike<SpeechResultLike | undefined>): {
-  finalText: string;
-  interimText: string;
-} {
+export function mergeSpeechResults(
+  base: string,
+  results: ArrayLike<SpeechResultItem | undefined>,
+  maxLength = 1000,
+): { finalText: string; text: string; interim: string } {
   let finalText = "";
-  let interimText = "";
+  let interim = "";
   for (let i = 0; i < results.length; i++) {
     const result = results[i];
-    const chunk = result?.[0]?.transcript ?? "";
-    if (!result || !chunk.trim()) continue;
-    if (result.isFinal) finalText = appendSpeechChunk(finalText, chunk);
-    else interimText = appendSpeechChunk(interimText, chunk);
-  }
-  if (finalText && interimText) {
-    const fNorm = normSpeech(finalText);
-    const iNorm = normSpeech(interimText);
-    if (!iNorm || iNorm === fNorm || fNorm.endsWith(` ${iNorm}`)) {
-      interimText = "";
-    } else if (iNorm.startsWith(`${fNorm} `)) {
-      const finalWordCount = finalText.split(" ").length;
-      const interimWords = interimText.split(" ");
-      interimText = interimWords.length > finalWordCount ? interimWords.slice(finalWordCount).join(" ") : "";
+    const chunk = result?.[0]?.transcript?.trim() ?? "";
+    if (!result || !chunk) continue;
+    if (result.isFinal) {
+      finalText = appendSpeechSegment(finalText, chunk);
+    } else {
+      interim = appendSpeechSegment(interim, chunk);
     }
   }
-  return { finalText, interimText };
+  const combined = appendSpeechSegment(base, finalText).slice(0, maxLength);
+  const normCombined = normSpeech(combined);
+  const normInterim = normSpeech(interim);
+  const cleanInterim =
+    normInterim && (normCombined === normInterim || normCombined.endsWith(` ${normInterim}`))
+      ? ""
+      : interim;
+  return { finalText, text: combined, interim: cleanInterim };
 }

@@ -227,18 +227,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
             }}
           />
         </label>
-        <button
-          type="button"
-          aria-label="Ask by voice"
-          disabled={busy}
-          onClick={() => {
-            setVoiceDraft(text);
-            setVoiceOpen(true);
-          }}
-          className="tap relative grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:size-11"
-        >
-          <Mic {...ic} />
-        </button>
+        <button type="button" aria-label="Ask by voice" disabled={busy} onClick={()=>{setVoiceDraft(text);setVoiceOpen(true);}} className="tap relative grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary max-md:size-11"><Mic {...ic}/></button>
         <textarea
           id={id}
           rows={2}
@@ -264,23 +253,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
 
   return (
     <section aria-labelledby="notebook-title" className="surface overflow-clip md:overflow-hidden">
-      <RefinedModal
-        open={voiceOpen}
-        onOpenChange={setVoiceOpen}
-        icon={<Mic {...ic} />}
-        title="Ask by voice"
-        description="Speak in Hindi, Hinglish or English, then edit your question. It is not sent automatically."
-        action="Use this question"
-        onAction={() => {
-          setText(voiceDraft.slice(0, 500));
-          setVoiceOpen(false);
-        }}
-        wide
-      >
-        <div className="p-4 sm:p-5">
-          <SpeechInput text={voiceDraft} onText={setVoiceDraft} maxLength={500} samples={false} />
-        </div>
-      </RefinedModal>
+      <RefinedModal open={voiceOpen} onOpenChange={setVoiceOpen} icon={<Mic {...ic}/>} title="Ask by voice" description="Speak in Hindi, Hinglish or English, then edit your question. It is not sent automatically." action="Use this question" onAction={()=>{setText(voiceDraft.slice(0,500));setVoiceOpen(false);}} wide><div className="p-5 max-sm:p-4"><SpeechInput text={voiceDraft} onText={setVoiceDraft} samples={false} maxLength={500} scrim={false}/></div></RefinedModal>
       <header className="border-b px-5 py-5 sm:px-6">
         <SectionHeader
           id="notebook-title"
