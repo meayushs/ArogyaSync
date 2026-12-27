@@ -8,6 +8,8 @@ import { buildSnapshot, snapshotSummary } from "./health/snapshot";
 import type { Sex } from "./health/types";
 import { MongoError, withDb } from "./mongo.server";
 import { readCare } from "./care.server";
+import { readRecentCalorieLogs } from "./calories.server";
+import { calorieAiSummary } from "./health/calories";
 import { localDate, scheduledOn } from "./health/medications";
 import { readCheckups, readProfile, saveConsultation } from "./records.server";
 
@@ -139,12 +141,12 @@ interface SystemContext {
 async function systemFor({ userId, claims }: Caller, mode: Mode, chatDiets: readonly Diet[] = []): Promise<Result<SystemContext>> {
   let loaded;
   try {
-    loaded = await withDb((db) => Promise.all([readCheckups(db, userId, 400), readProfile(db, userId, claims), readCare(db, userId, localDate())]));
+    loaded = await withDb((db) => Promise.all([readCheckups(db, userId, 400), readProfile(db, userId, claims), readCare(db, userId, localDate()), readRecentCalorieLogs(db, userId, 150)]));
   } catch (error) {
     if (error instanceof MongoError) return fail("records", `MongoDB: ${error.reason}`);
     throw error;
   }
-  const [checkups, profile, care] = loaded;
+  const [checkups, profile, care, calorieLogs] = loaded;
   const activeDiets = resolveEffectiveDiets(profile.diet, chatDiets);
   const medicines = care.medications.filter(m=>scheduledOn(m,localDate())).map(m=>`${m.name} ${m.dosage}, ${m.times.join(", ")}, ${m.mealTiming}${m.sample ? " (sample, not a prescribed medicine)" : ""}`).join("; ");
   const careWeek = care.summary.reduce((a,d)=>({taken:a.taken+d.taken,total:a.total+d.total}),{taken:0,total:0});
@@ -158,9 +160,10 @@ async function systemFor({ userId, claims }: Caller, mode: Mode, chatDiets: read
     snapshot.avgFasting7d !== undefined ? `average fasting sugar ${snapshot.avgFasting7d} mg/dL` : null,
     snapshot.avgPost7d !== undefined ? `average post-meal sugar ${snapshot.avgPost7d} mg/dL` : null,
   ].filter(Boolean);
+  const nutritionSummary = calorieAiSummary(calorieLogs, localDate(), profile.sex, profile.diet);
   const record = `${profileContext(profile, profile.settings, chatDiets)}
 Pill schedule (patient-entered, not dosing advice): ${medicines || "No active medicines scheduled."}
-Recent adherence: ${careWeek.taken} of ${careWeek.total} scheduled doses taken in 7 days. Never recommend changing a medicine or dose.
+Recent adherence: ${careWeek.taken} of ${careWeek.total} scheduled doses taken in 7 days. Never recommend changing a medicine or dose.${nutritionSummary ? `\n${nutritionSummary}` : ""}
 Latest recorded values, by panel:
 ${summary || (mode === "chat" ? "Nothing has been recorded yet." : "Nothing has been recorded yet. Say so, and give general guidance only.")}${week.length ? `\nLast 7 days at home: ${week.join(", ")}.` : ""}`;
   return {

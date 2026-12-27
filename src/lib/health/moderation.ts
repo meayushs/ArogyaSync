@@ -2,8 +2,8 @@ import { z } from "zod";
 
 /** The upload safety check: what may be uploaded, and what each kind of scan accepts. Shared by the browser and the server. */
 
-export type ScanPurpose = "lab" | "prescription" | "kaya";
-export type DocumentType = "lab_report" | "prescription" | "medical_device_or_meds" | "irrelevant" | "unsafe";
+export type ScanPurpose = "lab" | "prescription" | "kaya" | "food";
+export type DocumentType = "lab_report" | "prescription" | "medical_device_or_meds" | "food_photo" | "irrelevant" | "unsafe";
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const PDF_TYPE = "application/pdf";
@@ -72,6 +72,7 @@ export const SEEN = [
   "device_reading",
   "health_app_screen",
   "nutrition_label",
+  "food_photo",
   "person_photo",
   "blank_or_unreadable",
   "irrelevant",
@@ -83,12 +84,14 @@ const ACCEPTS: Record<ScanPurpose, readonly Seen[]> = {
   lab: ["lab_report"],
   prescription: ["prescription", "doctor_note", "medicine_packaging"],
   kaya: ["lab_report", "prescription", "doctor_note", "medicine_packaging", "device_reading", "health_app_screen", "nutrition_label"],
+  food: ["food_photo", "nutrition_label"],
 };
 
 export function documentTypeOf(safe: boolean, seen: Seen): DocumentType {
   if (!safe || seen === "unsafe") return "unsafe";
   if (seen === "lab_report") return "lab_report";
   if (seen === "prescription" || seen === "doctor_note") return "prescription";
+  if (seen === "food_photo") return "food_photo";
   if (seen === "medicine_packaging" || seen === "device_reading" || seen === "health_app_screen" || seen === "nutrition_label") return "medical_device_or_meds";
   return "irrelevant";
 }
@@ -97,6 +100,7 @@ const REFUSAL: Record<ScanPurpose, string> = {
   lab: "Upload rejected: Please upload a clear, valid medical lab report. Inappropriate or unrelated images are not allowed.",
   prescription: "Upload rejected: Please upload a clear, valid prescription, doctor's note or medicine label. Inappropriate or unrelated images are not allowed.",
   kaya: "Attachment rejected: KayaSaiyam AI only looks at health images such as lab reports, prescriptions, medicine labels, device readings and nutrition labels. Inappropriate or unrelated images are not allowed.",
+  food: "Upload rejected: Please upload a clear photo of a meal, food item, or nutrition label. Inappropriate or unrelated images are not allowed.",
 };
 
 export interface Verdict {
@@ -127,6 +131,7 @@ export const DOCUMENT_LABEL: Record<DocumentType, string> = {
   lab_report: "lab report",
   prescription: "prescription or doctor's note",
   medical_device_or_meds: "medicine, device reading or label",
+  food_photo: "food or meal photo",
   irrelevant: "unrelated image",
   unsafe: "unsafe image",
 };

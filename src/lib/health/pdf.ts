@@ -1,4 +1,5 @@
 import type { Medication } from "./medications";
+import { CALORIE_DISCLAIMER, GAP_STATUS_LABEL, type NutrientGap, type Nutrients } from "./calories";
 import type { Entry, Profile } from "./types";
 import { isDoc, isVitals, sortDesc, withinDays } from "./snapshot";
 import { METRICS, ZONE_LABEL, glucoseZone, systolicZone } from "./zones";
@@ -18,7 +19,13 @@ const ZONE_RGB: Record<Zone, [number, number, number]> = {
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function buildDoctorPdf(entries: Entry[], profile: Profile, onProgress: (pct: number) => void, care?: { medications: Medication[]; taken: number; total: number }): Promise<Blob> {
+export async function buildDoctorPdf(
+  entries: Entry[],
+  profile: Profile,
+  onProgress: (pct: number) => void,
+  care?: { medications: Medication[]; taken: number; total: number },
+  nutrition?: { loggedDays: number; average: Nutrients; gaps: NutrientGap[] },
+): Promise<Blob> {
   onProgress(6);
   const { jsPDF } = await import("jspdf");
   onProgress(22);
@@ -188,6 +195,32 @@ export async function buildDoctorPdf(entries: Entry[], profile: Profile, onProgr
       const lines = doc.splitTextToSize(`${m.name}${m.sample ? " (sample)" : ""}: ${m.dosage}; ${m.times.join(", ")}; ${m.mealTiming}; ${m.durationDays} days. ${m.notes}`, W - 2*M) as string[];
       for (const line of lines) { ensure(7); doc.text(line,M,y); y+=5; } y+=3;
     }
+  }
+  if (nutrition) {
+    heading("Logged nutrition and diet gaps (7-day rolling avg)");
+    ensure(20 + nutrition.gaps.length * 5.2);
+    doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(...INK);
+    doc.text(
+      nutrition.loggedDays
+        ? `Across ${nutrition.loggedDays} logged day(s): ${Math.round(nutrition.average.calories)} kcal, Protein ${nutrition.average.protein} g, Carbs ${nutrition.average.carbs} g, Fat ${nutrition.average.fat} g, Fiber ${nutrition.average.fiber} g.`
+        : "No meal logs recorded in the last 7 days.",
+      M,
+      y,
+    );
+    y += 6;
+    if (nutrition.loggedDays > 0) {
+      for (const gap of nutrition.gaps) {
+        ensure(6);
+        const rgb: [number, number, number] =
+          gap.status === "adequate" ? ZONE_RGB.normal : gap.status === "low" ? ZONE_RGB.borderline : ZONE_RGB.danger;
+        doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...INK).text(gap.label, M + 2, y);
+        doc.setFont("courier", "normal").text(`${gap.intake} / ${gap.rda} ${gap.unit} (${gap.percent}%)`, M + 56, y);
+        doc.setFont("helvetica", "normal").setTextColor(...rgb).text(GAP_STATUS_LABEL[gap.status], M + 136, y);
+        y += 5;
+      }
+    }
+    doc.setFont("helvetica", "italic").setFontSize(8).setTextColor(...STONE).text(CALORIE_DISCLAIMER, M, y + 1);
+    y += 8;
   }
   footer();
   onProgress(96);

@@ -327,7 +327,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
 
   return (
     <section aria-labelledby="notebook-title" className="surface overflow-clip md:overflow-hidden">
-      <RefinedModal open={voiceOpen} onOpenChange={setVoiceOpen} icon={<Mic {...ic}/>} title="Ask by voice" description="Speak in Hindi, Hinglish or English, then edit your question. It is not sent automatically." action="Use this question" onAction={()=>{setText(voiceDraft.slice(0,500));setVoiceOpen(false);}} wide><div className="p-5"><SpeechInput text={voiceDraft} onText={setVoiceDraft} samples={false}/></div></RefinedModal>
+      <RefinedModal open={voiceOpen} onOpenChange={setVoiceOpen} icon={<Mic {...ic}/>} title="Ask by voice" description="Speak in Hindi, Hinglish or English, then edit your question. It is not sent automatically." action="Use this question" onAction={()=>{setText(voiceDraft.slice(0,500));setVoiceOpen(false);}} wide><div className="p-5 max-sm:p-4"><SpeechInput text={voiceDraft} onText={setVoiceDraft} samples={false} maxLength={500} scrim={false}/></div></RefinedModal>
       <header className="border-b px-5 py-5 sm:px-6">
         <SectionHeader
           id="notebook-title"

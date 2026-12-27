@@ -42,3 +42,79 @@ export function parseVoice(raw: string): VoiceValues {
   for (const [key,value] of Object.entries(values)) { const check=voiceValuesSchema.safeParse({[key]:value}); if(check.success) valid[key]=value; }
   return voiceValuesSchema.parse(valid);
 }
+
+export interface SpeechResultItem {
+  isFinal: boolean;
+  0: { transcript: string };
+}
+
+function normSpeech(s: string) {
+  return s
+    .toLowerCase()
+    .replace(/[.,!?;:।]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Joins two transcript segments without repeating lines when mobile/desktop
+ * Web Speech API emits cumulative expansions or duplicate final chunks.
+ */
+export function appendSpeechSegment(prev: string, next: string): string {
+  const a = prev.trim().replace(/\s+/g, " ");
+  const b = next.trim().replace(/\s+/g, " ");
+  if (!b) return a;
+  if (!a) return b;
+  const na = normSpeech(a);
+  const nb = normSpeech(b);
+  if (!nb) return a;
+  if (!na) return b;
+  // Ignore exact duplicate or a tail already present as whole words.
+  if (na === nb || na.endsWith(` ${nb}`)) return a;
+  // Replace when the browser sends a cumulative expansion starting with prev.
+  if (nb.startsWith(`${na} `)) return b;
+  // Merge word-boundary overlap (e.g. "what is my" + "is my sugar").
+  const aWords = a.split(" ");
+  const bWords = b.split(" ");
+  const maxOverlap = Math.min(aWords.length, bWords.length);
+  for (let k = maxOverlap; k >= 1; k--) {
+    const tail = normSpeech(aWords.slice(-k).join(" "));
+    const head = normSpeech(bWords.slice(0, k).join(" "));
+    if (tail && tail === head) {
+      return [...aWords, ...bWords.slice(k)].join(" ");
+    }
+  }
+  return `${a} ${b}`;
+}
+
+/**
+ * Rebuilds final and interim transcripts from the full SpeechRecognitionResultList
+ * (index 0..length-1) instead of appending from e.resultIndex, preventing repeated
+ * lines when browsers re-index or replay finalized results.
+ */
+export function mergeSpeechResults(
+  base: string,
+  results: ArrayLike<SpeechResultItem | undefined>,
+  maxLength = 1000,
+): { finalText: string; text: string; interim: string } {
+  let finalText = "";
+  let interim = "";
+  for (let i = 0; i < results.length; i++) {
+    const result = results[i];
+    const chunk = result?.[0]?.transcript?.trim() ?? "";
+    if (!result || !chunk) continue;
+    if (result.isFinal) {
+      finalText = appendSpeechSegment(finalText, chunk);
+    } else {
+      interim = appendSpeechSegment(interim, chunk);
+    }
+  }
+  const combined = appendSpeechSegment(base, finalText).slice(0, maxLength);
+  const normCombined = normSpeech(combined);
+  const normInterim = normSpeech(interim);
+  const cleanInterim =
+    normInterim && (normCombined === normInterim || normCombined.endsWith(` ${normInterim}`))
+      ? ""
+      : interim;
+  return { finalText, text: combined, interim: cleanInterim };
+}

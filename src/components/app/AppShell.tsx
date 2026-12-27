@@ -9,6 +9,7 @@ import {
   ScanLine,
   Settings,
   UserRound,
+  Utensils,
 } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ContentReveal } from "@/components/craft/ContentReveal";
@@ -25,6 +26,7 @@ import { ic } from "./styles";
 const TABS = [
   { to: "/", label: "Overview", short: "Overview", icon: LayoutGrid },
   { to: "/log", label: "Scan & Log", short: "Scan", icon: ScanLine },
+  { to: "/calories", label: "Calorie Counter", short: "Calories", icon: Utensils },
   { to: "/trends", label: "Vitals Trends", short: "Trends", icon: LineChart },
   { to: "/kaya", label: "KayaSaiyam AI", short: "Kaya AI", icon: NotebookPen },
 ] as const;
@@ -230,7 +232,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
       <header className="sticky top-0 z-40 bg-canvas-top/85 backdrop-blur-md">
-        <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
+        <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto] md:max-lg:gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
           <Link
             to="/"
             className="flex min-w-0 items-center gap-2.5 justify-self-start rounded-full outline-hidden max-md:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"
@@ -253,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     data-tab-to={tab.to}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring md:max-lg:px-2 md:max-lg:text-xs",
+                      "relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring md:max-lg:px-1.5 md:max-lg:text-[11px]",
                       active ? "text-nav-pill-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -332,7 +334,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Main"
         className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 rounded-full border bg-card/90 p-1 shadow-pop backdrop-blur-md md:hidden"
       >
-        <div className="relative grid grid-cols-4">
+        <div className="relative grid grid-cols-5">
           {current && <LiquidTabPill current={current} variant="mobile" />}
           {TABS.map((tab) => {
             const active = tab.to === current;
@@ -344,7 +346,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-label={tab.label}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex min-w-0 flex-col items-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "relative flex min-w-0 flex-col items-center gap-0.5 rounded-full px-0.5 py-1.5 text-[11px] max-[380px]:text-[10px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   active ? "text-nav-pill-foreground" : "text-muted-foreground",
                 )}
               >
