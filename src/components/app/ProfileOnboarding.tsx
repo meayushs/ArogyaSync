@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Camera, LoaderCircle, Plus, ShieldAlert, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, LoaderCircle, Plus, ShieldAlert, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { TactileRadio } from "@/components/craft/TactileRadio";
@@ -21,7 +21,11 @@ import {
 import { newId, useHealth } from "@/lib/health/store";
 import { METRICS } from "@/lib/health/zones";
 import {
+  BLOOD_GROUP_NOTE,
+  DIET_NOTE,
   ONBOARDING_STEPS,
+  SEX_NOTE,
+  isStepReadyToContinue,
   onboardingInitialFields,
   validateOnboardingFields,
 } from "@/lib/onboarding";
@@ -32,13 +36,22 @@ import { ZoneBadge } from "./ZoneBadge";
 import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
-const chip =
-  "inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:h-11 max-md:px-4";
-const chipOn = "border-primary bg-primary text-primary-foreground";
-const chipOff = "border-input bg-card text-foreground hover:bg-secondary";
+
+const tileBase =
+  "relative inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm outline-hidden transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring";
+const tileOff =
+  "border-border/85 bg-card font-medium text-foreground hover:border-primary/45 hover:bg-secondary/50";
+const tileOn =
+  "border-primary bg-primary/10 font-semibold text-foreground ring-1 ring-primary/30 dark:border-[#AED5F5] dark:bg-[#AED5F5]/15 dark:text-[#F0F3FA] dark:ring-[#AED5F5]/30";
 
 const digits = (text: string, max: number) => text.replace(/[^\d.]/g, "").slice(0, max);
 const numberOr = (text: string) => (text.trim() === "" ? null : Number(text));
+
+const SEX_OPTIONS: readonly { value: SexChoice; label: string }[] = [
+  { value: "female", label: "Female" },
+  { value: "male", label: "Male" },
+  { value: "other", label: "Other" },
+];
 
 /**
  * Guided single-page sequential profile setup shown ONLY once after brand-new account sign-up.
@@ -99,56 +112,27 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
         : typedWeight;
   const bmi = bmiOf(heightCm, weightKg);
 
-  const validateCurrentStep = (): boolean => {
-    setStepError(null);
-    if (step.id === "name" && name.trim().length < 2) {
-      setStepError("Enter your name (at least 2 characters).");
-      return false;
-    }
-    if (step.id === "age") {
-      const years = numberOr(age);
-      if (years !== null && (!Number.isInteger(years) || years < 1 || years > 120)) {
-        setStepError("Enter an age between 1 and 120.");
-        return false;
-      }
-    }
-    if (step.id === "body") {
-      if (heightCm !== null && (!Number.isFinite(heightCm) || heightCm < 50 || heightCm > 250)) {
-        setStepError(
-          imperial
-            ? "Enter a height between 1 ft 8 in and 8 ft 2 in."
-            : "Enter a height between 50 and 250 cm.",
-        );
-        return false;
-      }
-      if (weightKg !== null && (!Number.isFinite(weightKg) || weightKg < 2 || weightKg > 400)) {
-        setStepError(
-          imperial
-            ? "Enter a weight between 5 and 880 lbs."
-            : "Enter a weight between 2 and 400 kg.",
-        );
-        return false;
-      }
-    }
-    return true;
+  const currentDraft: ProfileFields = {
+    name: name.trim(),
+    age: numberOr(age),
+    sex: sex || null,
+    heightCm,
+    weightKg,
+    bloodGroup,
+    conditions,
+    medications,
+    allergies,
+    diet,
+    avatar: account.avatar,
   };
 
-  const finish = async () => {
+  // Single source of truth: Continue / Finish setup is strictly disabled until valid selection/value.
+  const canContinue = isStepReadyToContinue(step.id, currentDraft);
+
+  const finish = async (skipAvatar = false) => {
     if (saving || photoBusy) return;
-    const draft: ProfileFields = {
-      name: name.trim(),
-      age: numberOr(age),
-      sex: sex || null,
-      heightCm,
-      weightKg,
-      bloodGroup,
-      conditions,
-      medications,
-      allergies,
-      diet,
-      avatar: account.avatar,
-    };
-    const checked = validateOnboardingFields(draft);
+    const payload: ProfileFields = skipAvatar ? { ...currentDraft, avatar: account.avatar } : currentDraft;
+    const checked = validateOnboardingFields(payload);
     if (!checked.ok) {
       setStepError(checked.message);
       return;
@@ -175,10 +159,10 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
   };
 
   const goNext = (skip = false) => {
-    if (!skip && !validateCurrentStep()) return;
+    if (!skip && !canContinue) return;
     setStepError(null);
     if (isLast) {
-      void finish();
+      void finish(skip);
       return;
     }
     setDir(1);
@@ -254,43 +238,46 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
         <ThemeToggle />
       </div>
 
-      <main className="relative mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 py-6 sm:px-8">
+      <main className="relative mx-auto flex w-full max-w-[620px] flex-1 flex-col justify-center px-4 py-6 sm:px-6">
         <motion.section
           aria-label="Profile setup"
           initial={reduced ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reduced ? { duration: 0 } : { duration: 0.34, ease: EASE }}
-          className="auth-form min-w-0 rounded-2xl border p-6 sm:p-8"
+          className="auth-form flex min-h-[430px] min-w-0 flex-col rounded-2xl border p-7 sm:min-h-[470px] sm:p-10"
         >
           {/* Slim progress bar + quiet step counter */}
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <span className="font-brand font-medium text-muted-foreground">
-              Setting up your profile
-            </span>
-            <span className="num font-semibold text-foreground">
-              Step {stepIdx + 1} of {ONBOARDING_STEPS.length}
-            </span>
-          </div>
-          <div
-            role="progressbar"
-            aria-valuemin={1}
-            aria-valuemax={ONBOARDING_STEPS.length}
-            aria-valuenow={stepIdx + 1}
-            aria-label="Profile setup progress"
-            className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
-          >
+          <div>
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <span className="font-brand font-medium text-muted-foreground">
+                Setting up your profile
+              </span>
+              <span className="num font-semibold text-foreground">
+                Step {stepIdx + 1} of {ONBOARDING_STEPS.length}
+              </span>
+            </div>
             <div
-              className="h-full rounded-full bg-primary transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-              style={{ width: `${pct}%` }}
-            />
+              role="progressbar"
+              aria-valuemin={1}
+              aria-valuemax={ONBOARDING_STEPS.length}
+              aria-valuenow={stepIdx + 1}
+              aria-label="Profile setup progress"
+              className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
           </div>
 
-          {/* Single-step content with subtle directional glide */}
+          {/* Single-step content anchored above the steady footer */}
           <form
             noValidate
-            className="mt-6"
+            className="mt-7 flex flex-1 flex-col"
             onSubmit={(e) => {
               e.preventDefault();
+              if (!canContinue) return;
               goNext(false);
             }}
           >
@@ -301,16 +288,23 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                 animate={{ opacity: 1, x: 0 }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, x: -dir * 12 }}
                 transition={reduced ? { duration: 0 } : { duration: 0.26, ease: EASE }}
-                className="min-h-[12rem]"
+                className="flex flex-1 flex-col"
               >
-                <h1 className="font-brand text-2xl font-semibold leading-tight tracking-tight">
-                  {step.title}
-                </h1>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h1 className="font-brand text-2xl font-semibold leading-tight tracking-tight sm:text-[1.65rem]">
+                    {step.title}
+                  </h1>
+                  {!step.optional && (
+                    <span className="shrink-0 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                      Required
+                    </span>
+                  )}
+                </div>
+                <p className="mt-2.5 font-brand text-sm leading-relaxed text-muted-foreground">
                   {step.description}
                 </p>
 
-                <div className="mt-5">
+                <div className="mt-6">
                   {step.id === "name" && (
                     <input
                       id="ob-name"
@@ -331,7 +325,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                       aria-label="Age"
                       autoFocus
                       inputMode="numeric"
-                      className={cn(inputCls, "num h-12 max-w-44 text-base")}
+                      className={cn(inputCls, "num h-12 max-w-48 text-base")}
                       value={age}
                       onChange={(e) => setAge(e.target.value.replace(/\D/g, "").slice(0, 3))}
                       placeholder="e.g. 42"
@@ -339,17 +333,27 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                   )}
 
                   {step.id === "sex" && (
-                    <TactileRadio
-                      className="min-h-12 gap-2"
-                      label="Biological sex"
-                      value={sex}
-                      onChange={setSex}
-                      options={[
-                        { value: "female", label: "Female" },
-                        { value: "male", label: "Male" },
-                        { value: "other", label: "Other" },
-                      ]}
-                    />
+                    <div className="grid gap-3">
+                      <div role="radiogroup" aria-label="Biological sex" className="grid grid-cols-3 gap-2.5">
+                        {SEX_OPTIONS.map((opt) => {
+                          const on = sex === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              onClick={() => setSex(opt.value)}
+                              className={cn(tileBase, on ? tileOn : tileOff)}
+                            >
+                              <span>{opt.label}</span>
+                              {on && <Check size={14} strokeWidth={2.5} className="shrink-0 text-primary" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <ContextNote text={sex ? SEX_NOTE[sex] : null} />
+                    </div>
                   )}
 
                   {step.id === "body" && (
@@ -433,25 +437,40 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                   )}
 
                   {step.id === "bloodGroup" && (
-                    <div role="radiogroup" aria-label="Blood group" className="flex flex-wrap gap-2">
-                      {BLOOD_GROUPS.map((g) => (
-                        <button
-                          key={g}
-                          type="button"
-                          role="radio"
-                          aria-checked={bloodGroup === g}
-                          onClick={() => setBloodGroup(bloodGroup === g ? null : g)}
-                          className={cn(chip, "num min-w-14 justify-center", bloodGroup === g ? chipOn : chipOff)}
-                        >
-                          {g}
-                        </button>
-                      ))}
+                    <div className="grid gap-3">
+                      {/* Clean symmetrical 4x2 grid on both desktop and mobile (375px), zero orphan tiles */}
+                      <div role="radiogroup" aria-label="Blood group" className="grid grid-cols-4 gap-2.5">
+                        {BLOOD_GROUPS.map((g) => {
+                          const on = bloodGroup === g;
+                          return (
+                            <button
+                              key={g}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              onClick={() => setBloodGroup(on ? null : g)}
+                              className={cn(tileBase, "num", on ? tileOn : tileOff)}
+                            >
+                              <span>{g}</span>
+                              {on && (
+                                <Check
+                                  size={13}
+                                  strokeWidth={2.75}
+                                  className="shrink-0 text-primary max-[399px]:hidden"
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <ContextNote text={bloodGroup ? BLOOD_GROUP_NOTE[bloodGroup] ?? null : null} />
                     </div>
                   )}
 
                   {step.id === "conditions" && (
                     <div className="grid gap-3">
-                      <div className="flex flex-wrap gap-2">
+                      {/* Symmetrical 2x4 grid (8 common conditions), zero orphans */}
+                      <div className="grid grid-cols-2 gap-2.5">
                         {COMMON_CONDITIONS.map((c) => {
                           const on = conditions.includes(c);
                           return (
@@ -462,9 +481,10 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                               onClick={() =>
                                 setConditions(on ? conditions.filter((x) => x !== c) : [...conditions, c])
                               }
-                              className={cn(chip, on ? chipOn : chipOff)}
+                              className={cn(tileBase, "justify-between px-3 text-left text-[13px]", on ? tileOn : tileOff)}
                             >
-                              {c}
+                              <span className="truncate">{c}</span>
+                              {on && <Check size={14} strokeWidth={2.5} className="shrink-0 text-primary" />}
                             </button>
                           );
                         })}
@@ -511,19 +531,27 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                   )}
 
                   {step.id === "diet" && (
-                    <div role="radiogroup" aria-label="Dietary preference" className="flex flex-wrap gap-2">
-                      {DIETS.map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          role="radio"
-                          aria-checked={diet === d}
-                          onClick={() => setDiet(diet === d ? null : d)}
-                          className={cn(chip, diet === d ? chipOn : chipOff)}
-                        >
-                          {DIET_LABEL[d]}
-                        </button>
-                      ))}
+                    <div className="grid gap-3">
+                      {/* Full-width stacked choice cards — zero dangling orphan item for 5 options */}
+                      <div role="radiogroup" aria-label="Dietary preference" className="grid grid-cols-1 gap-2">
+                        {DIETS.map((d) => {
+                          const on = diet === d;
+                          return (
+                            <button
+                              key={d}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              onClick={() => setDiet(d)}
+                              className={cn(tileBase, "justify-between px-4 text-left", on ? tileOn : tileOff)}
+                            >
+                              <span>{DIET_LABEL[d]}</span>
+                              {on && <Check size={15} strokeWidth={2.5} className="shrink-0 text-primary" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <ContextNote text={diet ? DIET_NOTE[diet] : null} />
                     </div>
                   )}
 
@@ -604,8 +632,8 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
               </motion.div>
             </AnimatePresence>
 
-            {/* Footer navigation */}
-            <div className="mt-6 flex items-center justify-between gap-3 border-t pt-4">
+            {/* Footer navigation anchored steadily at the bottom */}
+            <div className="mt-auto flex items-center justify-between gap-3 border-t pt-5">
               <div>
                 {!isFirst ? (
                   <button
@@ -622,19 +650,19 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                 )}
               </div>
               <div className="flex items-center gap-2">
-                {step.optional && !isLast && (
+                {step.optional && (
                   <button
                     type="button"
-                    disabled={saving}
+                    disabled={saving || photoBusy !== null}
                     onClick={() => goNext(true)}
-                    className="inline-flex h-11 items-center rounded-full px-3 text-sm font-medium text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex h-11 items-center rounded-full px-3 text-sm font-medium text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45"
                   >
-                    Skip
+                    {isLast ? "Skip & finish" : "Skip"}
                   </button>
                 )}
                 <button
                   type="submit"
-                  disabled={saving || photoBusy !== null}
+                  disabled={!canContinue || saving || photoBusy !== null}
                   className={cn(btnPrimary, "h-11 px-5")}
                 >
                   {saving && <LoaderCircle {...ic} className="animate-spin motion-reduce:animate-none" />}
@@ -651,6 +679,28 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
         Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports
         conversations with your doctor and does not diagnose.
       </p>
+    </div>
+  );
+}
+
+/** Reserved fixed-height slot so dynamic 1-line contextual notes fade in with zero layout shift. */
+function ContextNote({ text }: { text: string | null }) {
+  return (
+    <div className="min-h-[2.75rem] flex items-start">
+      <AnimatePresence mode="wait" initial={false}>
+        {text && (
+          <motion.p
+            key={text}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -2 }}
+            transition={{ duration: 0.18, ease: EASE }}
+            className="w-full rounded-xl border border-primary/20 bg-secondary/70 px-3.5 py-2 text-xs leading-relaxed text-foreground dark:bg-secondary/50"
+          >
+            {text}
+          </motion.p>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE, profileFieldsSchema, type ProfileFields } from "./health/profile";
+import { EMPTY_PROFILE, profileFieldsSchema, type Diet, type ProfileFields, type SexChoice } from "./health/profile";
 
 const STORAGE_KEY = "arogyasync.onboarding.pending";
 
@@ -100,82 +100,171 @@ export interface OnboardingStepDef {
   fields: readonly (keyof ProfileFields)[];
   title: string;
   description: string;
+  /** Core clinical parameters are mandatory (no Skip button). */
   optional: boolean;
 }
 
-/** Covers 100% of Health Profile parameters in one calm sequential flow. */
+/** Covers 100% of Health Profile parameters in one calm sequential flow with concise 2-sentence guidance. */
 export const ONBOARDING_STEPS: readonly OnboardingStepDef[] = [
   {
     id: "name",
     fields: ["name"],
     title: "What should we call you?",
-    description: "Used to personalize your health dashboard and doctor-ready PDF summaries.",
+    description:
+      "Your name personalizes your ArogyaSync dashboard and appears cleanly on exported doctor-ready PDF summaries. You can update it anytime later from Health Profile.",
     optional: false,
   },
   {
     id: "age",
     fields: ["age"],
     title: "How old are you?",
-    description: "Helps calibrate clinical reference ranges and daily nutrition targets.",
-    optional: true,
+    description:
+      "Age helps calibrate age-appropriate reference ranges across your blood work and vital signs. It also helps our Calorie Counter estimate accurate daily nutrition targets.",
+    optional: false,
   },
   {
     id: "sex",
     fields: ["sex"],
     title: "Biological sex",
-    description: "Markers like hemoglobin and HDL use sex-specific reference ranges.",
-    optional: true,
+    description:
+      "Several lab markers—including hemoglobin, RBC count, PCV, and HDL cholesterol—have distinct reference ranges by biological sex. This ensures your values are banded accurately.",
+    optional: false,
   },
   {
     id: "body",
     fields: ["heightCm", "weightKg"],
     title: "Height and weight",
-    description: "Used to calculate your BMI and keep Core Vitals accurate.",
-    optional: true,
+    description:
+      "ArogyaSync uses your height and weight to calculate your BMI and establish a realistic starting baseline in Core Vitals. Switching between metric and imperial updates your inputs instantly.",
+    optional: false,
+  },
+  {
+    id: "diet",
+    fields: ["diet"],
+    title: "Dietary preference",
+    description:
+      "KayaSaiyam AI checks this setting on every single request so it never recommends forbidden ingredients. Indian Lacto-Vegetarian strictly excludes eggs, meat, poultry, fish, and seafood.",
+    optional: false,
   },
   {
     id: "bloodGroup",
     fields: ["bloodGroup"],
     title: "Blood group",
-    description: "Keeps your essential medical profile complete and easy to reference.",
+    description:
+      "Keeping your blood group on file makes your essential medical basics easy to find during consultations or emergencies. Skip this for now if you aren't sure—you can add it anytime.",
     optional: true,
   },
   {
     id: "conditions",
     fields: ["conditions"],
     title: "Existing conditions",
-    description: "Helps KayaSaiyam AI keep every suggestion safe for your health history.",
+    description:
+      "Knowing conditions like diabetes, hypertension, or thyroid concerns helps KayaSaiyam AI keep every food and lifestyle suggestion safe for you. Select any that apply or add your own below.",
     optional: true,
   },
   {
     id: "medications",
     fields: ["medications"],
     title: "Current medications",
-    description: "Gives context when reading reports; we never suggest changing your dose.",
+    description:
+      "Listing your regular medicines gives helpful context when interpreting lab trends and preparing doctor PDFs. KayaSaiyam AI never recommends starting, stopping, or changing any dose.",
     optional: true,
   },
   {
     id: "allergies",
     fields: ["allergies"],
     title: "Allergies",
-    description: "Strictly excluded from every food and meal suggestion from KayaSaiyam AI.",
-    optional: true,
-  },
-  {
-    id: "diet",
-    fields: ["diet"],
-    title: "Dietary preference",
-    description: "Ensures KayaSaiyam AI strictly follows your diet with no forbidden ingredients.",
+    description:
+      "Any food or medicine allergies you list are strictly excluded from KayaSaiyam AI meal swaps and diet advice. Add each allergen individually, or skip if you have none.",
     optional: true,
   },
   {
     id: "avatar",
     fields: ["avatar"],
     title: "Profile photo",
-    description: "Adds a familiar avatar to your header and account menu.",
+    description:
+      "Adding a photo personalizes your avatar across the header bar and account menu. Every uploaded photo runs through our private safety check before it is saved.",
     optional: true,
   },
 ];
+
+/** Concise, medically accurate 1-line contextual notes revealed on selection. */
+export const BLOOD_GROUP_NOTE: Record<string, string> = {
+  "O-": "Universal red blood cell donor; can receive only O- red cells in emergencies.",
+  "O+": "Most common blood group; compatible red cell donor for all Rh-positive types.",
+  "A+": "Can receive A+, A-, O+, or O- red cells; helpful context for transfusion readiness.",
+  "A-": "Rare Rh-negative type; can donate red cells to A and AB recipients.",
+  "B+": "Common across India; can receive B+, B-, O+, or O- red cells.",
+  "B-": "Rare Rh-negative type; can donate red cells to B and AB recipients.",
+  "AB+": "Universal red blood cell recipient and universal plasma donor.",
+  "AB-": "Rarest blood group; universal plasma donor, compatible with Rh-negative red cells.",
+};
+
+export const SEX_NOTE: Record<SexChoice, string> = {
+  female: "Uses female-specific reference ranges for hemoglobin, RBC, PCV, and HDL cholesterol.",
+  male: "Uses male-specific reference ranges for hemoglobin, RBC, PCV, and HDL cholesterol.",
+  other: "Shows both male and female reference ranges beside sex-specific markers for clarity.",
+};
+
+export const DIET_NOTE: Record<Diet, string> = {
+  vegetarian: "Indian Lacto-Vegetarian: strictly excludes eggs, meat, poultry, fish, and seafood.",
+  eggetarian: "Includes eggs alongside vegetarian foods; strictly excludes meat, poultry, and fish.",
+  vegan: "Strictly plant-based: excludes eggs, meat, fish, dairy (paneer, curd, ghee), and honey.",
+  non_vegetarian: "Includes all foods unless restricted by your allergies or medical conditions.",
+  jain: "Strict vegetarian with no eggs, meat, fish, onion, garlic, or root vegetables.",
+};
+
+export interface OnboardingDraft {
+  name: string;
+  age: number | null;
+  sex: SexChoice | null;
+  heightCm: number | null;
+  weightKg: number | null;
+  bloodGroup: string | null;
+  conditions: string[];
+  medications: string[];
+  allergies: string[];
+  diet: Diet | null;
+  avatar: string | null;
+}
+
+/**
+ * Single source of truth for enabling `Continue →` / `Finish setup` and blocking empty Enter submits.
+ * Even optional steps keep `Continue →` disabled until the user selects/adds a value (users can use `Skip`).
+ */
+export function isStepReadyToContinue(stepId: OnboardingStepId, draft: OnboardingDraft): boolean {
+  switch (stepId) {
+    case "name":
+      return draft.name.trim().length >= 2;
+    case "age":
+      return draft.age !== null && Number.isInteger(draft.age) && draft.age >= 1 && draft.age <= 120;
+    case "sex":
+      return draft.sex !== null;
+    case "body":
+      return (
+        draft.heightCm !== null &&
+        Number.isFinite(draft.heightCm) &&
+        draft.heightCm >= 50 &&
+        draft.heightCm <= 250 &&
+        draft.weightKg !== null &&
+        Number.isFinite(draft.weightKg) &&
+        draft.weightKg >= 2 &&
+        draft.weightKg <= 400
+      );
+    case "diet":
+      return draft.diet !== null;
+    case "bloodGroup":
+      return draft.bloodGroup !== null;
+    case "conditions":
+      return draft.conditions.length > 0;
+    case "medications":
+      return draft.medications.length > 0;
+    case "allergies":
+      return draft.allergies.length > 0;
+    case "avatar":
+      return draft.avatar !== null;
+  }
+}
 
 /** Initializes onboarding draft from the saved/sign-up profile without losing any field. */
 export function onboardingInitialFields(account: ProfileFields, fallbackName = ""): ProfileFields {

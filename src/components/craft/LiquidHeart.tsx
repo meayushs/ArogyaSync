@@ -24,6 +24,7 @@ export function LiquidHeart({
   level,
   size = 60,
   naked = false,
+  neutral = false,
 }: {
   zone: Zone;
   /** Fill fraction from 0 to 1. */
@@ -31,10 +32,12 @@ export function LiquidHeart({
   size?: number;
   /** Omit the circular white badge frame when nested inside another pill/mini-card. */
   naked?: boolean;
+  /** Calm empty/no-data outline with zero colored fill. */
+  neutral?: boolean;
 }) {
   const clipId = useId();
-  const color = ZONE_COLOR[zone];
-  const clamped = Math.min(1, Math.max(0, level));
+  const color = neutral ? "var(--muted-foreground)" : ZONE_COLOR[zone];
+  const clamped = neutral ? 0 : Math.min(1, Math.max(0, level));
   // Heart spans y ≈ 11..89 (78 units tall) inside the 100x100 viewBox.
   const y = 89 - clamped * 78;
   const svgSize = naked ? size : Math.round(size * 0.58);
@@ -57,30 +60,35 @@ export function LiquidHeart({
         <rect
           width="100"
           height="100"
-          style={{ fill: ZONE_TINT[zone], transition: "fill 500ms ease" }}
+          style={{
+            fill: neutral ? "var(--secondary)" : ZONE_TINT[zone],
+            transition: "fill 500ms ease",
+          }}
         />
-        <motion.g initial={false} animate={{ y }} transition={springSoft}>
-          <path
-            className="wave-back"
-            d={wave100(3.5)}
-            style={{ fill: color, opacity: 0.42, transition: "fill 500ms ease" }}
-          />
-          <g transform="translate(0 2.5)">
+        {!neutral && (
+          <motion.g initial={false} animate={{ y }} transition={springSoft}>
             <path
-              className="wave-front"
-              d={wave100(2.6)}
-              style={{ fill: color, opacity: 0.92, transition: "fill 500ms ease" }}
+              className="wave-back"
+              d={wave100(3.5)}
+              style={{ fill: color, opacity: 0.42, transition: "fill 500ms ease" }}
             />
-          </g>
-        </motion.g>
+            <g transform="translate(0 2.5)">
+              <path
+                className="wave-front"
+                d={wave100(2.6)}
+                style={{ fill: color, opacity: 0.92, transition: "fill 500ms ease" }}
+              />
+            </g>
+          </motion.g>
+        )}
       </g>
-      {/* Crisp zone-tinted outer outline for unmistakable silhouette contrast */}
+      {/* Crisp outer outline for unmistakable silhouette contrast */}
       <path
         d={HEART}
         transform={PLACE_100}
         fill="none"
         stroke={color}
-        strokeOpacity={0.65}
+        strokeOpacity={neutral ? 0.5 : 0.65}
         strokeWidth={1.85}
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -93,7 +101,7 @@ export function LiquidHeart({
     return (
       <span
         role="img"
-        aria-label={`Health score balance: ${ZONE_LABEL[zone]}`}
+        aria-label={neutral ? "Health score balance: No data yet" : `Health score balance: ${ZONE_LABEL[zone]}`}
         className="inline-flex shrink-0 items-center justify-center"
         style={{ width: size, height: size }}
       >

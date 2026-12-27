@@ -15,7 +15,7 @@ import { btnPrimary, btnQuiet, ic } from "@/components/app/styles";
 import { LiquidHeart } from "@/components/craft/LiquidHeart";
 import { fmtStamp } from "@/lib/health/format";
 import { questionDraft } from "@/lib/health/kaya";
-import { panelSummaries } from "@/lib/health/snapshot";
+import { computeHealthScore, panelSummaries } from "@/lib/health/snapshot";
 import { useGlucose, useHealth } from "@/lib/health/store";
 import type { MetricGroup, Zone } from "@/lib/health/types";
 import { GROUPS } from "@/lib/health/zones";
@@ -104,8 +104,7 @@ function Overview() {
   const measured = panels.reduce((n, p) => n + p.measured, 0);
   const inRange = panels.reduce((n, p) => n + p.inRange, 0);
   const attention = panels.filter((p) => p.zone && p.zone !== "normal");
-  const share = measured ? inRange / measured : 0;
-  const zone: Zone = share >= 0.8 ? "normal" : share >= 0.5 ? "borderline" : "danger";
+  const health = computeHealthScore(panels, snapshot);
   const recorded = panels.filter((p) => p.measured > 0).length;
   const latest = entries[0]?.at;
   const active = search.panel ?? "vitals";
@@ -144,39 +143,41 @@ function Overview() {
             <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
               {failed
                 ? "Your records could not be loaded. Check your connection and reload the page."
-                : measured
-                  ? "Your health overview is up to date"
-                  : "Start your record with a reading or a lab report."}
+                : health.bmiOnly
+                  ? health.context
+                  : measured
+                    ? "Your health overview is up to date"
+                    : "Start your record with a reading or a lab report."}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 lg:shrink-0">
             <div
               className="inline-flex min-h-[52px] min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-2 shadow-pop ring-1 ring-primary/10 backdrop-blur-sm dark:bg-secondary/80 dark:ring-primary/20"
-              title={
-                measured
-                  ? `${Math.round(share * 100)}% of your recorded values are within normal range`
-                  : "Your balance appears here once a value is recorded"
-              }
+              title={health.context}
             >
               <LiquidHeart
                 naked
+                neutral={health.score === null}
                 size={30}
-                zone={measured ? zone : "normal"}
-                level={measured ? share : 0}
+                zone={health.zone ?? "normal"}
+                level={health.score !== null ? health.score / 100 : 0}
               />
               <div className="leading-none">
                 <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
-                  Health score
+                  {health.bmiOnly ? "BMI baseline" : "Health score"}
                 </div>
                 <div className="num mt-0.5 text-xl font-semibold leading-none text-foreground">
-                  {measured ? `${Math.round(share * 100)}%` : "–"}
+                  {health.score !== null ? `${health.score}%` : "N/A"}
                 </div>
               </div>
-              {measured > 0 ? (
-                <ZoneBadge zone={zone} />
+              {health.zone !== null ? (
+                <ZoneBadge zone={health.zone} />
               ) : (
-                <span className="text-xs text-muted-foreground">No values</span>
+                <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-2.5 text-xs font-medium text-muted-foreground">
+                  <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/60" />
+                  {health.label}
+                </span>
               )}
             </div>
             <Link to="/log" className={`${btnPrimary} h-11 shrink-0`}>
