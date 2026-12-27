@@ -1,5 +1,5 @@
 import { beforeEach,describe,expect,it,vi } from 'vitest';
-import { parseVoice,normalizeVoice,voiceValuesSchema } from '@/lib/health/voice';
+import { parseVoice,normalizeVoice,voiceValuesSchema,appendSpeechChunk,mergeSpeechResults } from '@/lib/health/voice';
 import { medicationSchema,medicationIcs,adherence,dateShift,quietAt,scheduledOn,doseBlock,type Medication } from '@/lib/health/medications';
 import { putMedication,dropMedication,logDose,careExportPage,readCare } from '@/lib/care.server';
 const state=vi.hoisted(()=>({docs:new Map<string,Record<string,unknown>>()}));
@@ -25,6 +25,23 @@ describe('Hindi and Hinglish voice review',()=>{
  it('does not save arbitrary numbers without vital labels',()=>expect(parseVoice('I walked 120 steps at 80 minutes')).toEqual({}));
  it('retains decimal readings',()=>expect(parseVoice('BMI 23.5 sugar 104.2 after meal')).toEqual({bmi:23.5,glucose:104.2,glucoseType:'post'}));
  it('normalises 120 written in Devanagari',()=>expect(normalizeVoice('१२०')).toBe('120'));
+ it('deduplicates repeated, cumulative and overlapping speech results across mobile and desktop',()=>{
+  const r=(isFinal:boolean,transcript:string)=>({isFinal,0:{transcript}});
+  // Desktop/mobile resultIndex reset re-emitting finalized segments
+  expect(mergeSpeechResults([r(true,'mera BP 120'),r(true,'by 80')])).toEqual({finalText:'mera BP 120 by 80',interimText:''});
+  // Android Chrome duplicate identical finals
+  expect(mergeSpeechResults([r(true,'what is my cholesterol'),r(true,'what is my cholesterol')])).toEqual({finalText:'what is my cholesterol',interimText:''});
+  // Android Chrome cumulative prefix finals
+  expect(mergeSpeechResults([r(true,'mera'),r(true,'mera BP'),r(true,'mera BP 120 hai')])).toEqual({finalText:'mera BP 120 hai',interimText:''});
+  // Multi-word overlap across chunks and Hindi Devanagari cumulative prefix
+  expect(appendSpeechChunk('hello how are you','how are you today')).toBe('hello how are you today');
+  expect(mergeSpeechResults([r(true,'मेरा ब्लड प्रेशर 120 है।'),r(true,'मेरा ब्लड प्रेशर 120 है और शुगर 100 है')])).toEqual({finalText:'मेरा ब्लड प्रेशर 120 है और शुगर 100 है',interimText:''});
+  // Strips already-finalized prefix from live interim preview
+  expect(mergeSpeechResults([r(true,'mera BP 120'),r(false,'mera BP 120 by 80')])).toEqual({finalText:'mera BP 120',interimText:'by 80'});
+  expect(mergeSpeechResults([r(true,'mera BP 120'),r(false,'mera BP 120')])).toEqual({finalText:'mera BP 120',interimText:''});
+  // Preserves distinct consecutive sentences and intentional single-word numbers
+  expect(mergeSpeechResults([r(true,'BP 120 by 120.'),r(true,'Sugar 95')])).toEqual({finalText:'BP 120 by 120. Sugar 95',interimText:''});
+ });
 });
 describe('private medication CRUD and dose logging',()=>{
  it('creates, edits, pauses and deletes only owned schedules',async()=>{expect(await putMedication('a',m)).toEqual({ok:true});await putMedication('a',{...m,name:'Updated',paused:true});expect(state.docs.get('medications:'+m.id)?.['paused']).toBe(true);expect(await dropMedication('b',m.id)).toEqual({ok:false,reason:'not_found'});expect(await dropMedication('a',m.id)).toEqual({ok:true});});
