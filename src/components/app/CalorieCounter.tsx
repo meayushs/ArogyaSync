@@ -320,7 +320,7 @@ function EditableItemsForm({
           Add blank item
         </button>
         <input
-          className={cn(inputCls, "h-10 min-w-0 flex-1 max-sm:w-full max-sm:flex-none sm:max-w-xs max-md:h-11")}
+          className={cn(inputCls, "h-10 min-w-0 flex-1 sm:max-w-xs max-md:h-11")}
           placeholder="Optional note (e.g. less oil, homemade)"
           maxLength={240}
           value={note}
@@ -404,31 +404,6 @@ export function CalorieCounter() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
-  const searchBoxRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!dropdownOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDropdownOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [dropdownOpen]);
-
-  useEffect(() => {
-    return () => {
-      if (photoPreview) URL.revokeObjectURL(photoPreview);
-    };
-  }, [photoPreview]);
 
   // Edit modal state
   const [editing, setEditing] = useState<CalorieLog | null>(null);
@@ -718,7 +693,7 @@ export function CalorieCounter() {
           <div className="grid gap-4 rounded-2xl border bg-secondary/25 p-4 sm:p-5">
             <div className="grid gap-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
               {/* Searchable Food Autocomplete */}
-              <div ref={searchBoxRef} className="relative grid gap-1.5">
+              <div className="relative grid gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label htmlFor="food-search" className="text-xs font-medium text-muted-foreground">
                     Search any food (vada pav, samosa, chaat, dal, roti, pizza…)
@@ -844,7 +819,7 @@ export function CalorieCounter() {
                         setAmount(1);
                       }}
                       className={cn(
-                        "rounded-full px-2.5 py-0.5 font-medium transition-colors max-md:min-h-9 max-md:px-3",
+                        "rounded-full px-2.5 py-0.5 font-medium transition-colors",
                         amountMode === "servings" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
                       )}
                     >
@@ -857,7 +832,7 @@ export function CalorieCounter() {
                         setAmount(pickedFood?.servingGrams ?? 100);
                       }}
                       className={cn(
-                        "rounded-full px-2.5 py-0.5 font-medium transition-colors max-md:min-h-9 max-md:px-3",
+                        "rounded-full px-2.5 py-0.5 font-medium transition-colors",
                         amountMode === "grams" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
                       )}
                     >
@@ -1042,7 +1017,7 @@ export function CalorieCounter() {
                 type="button"
                 onClick={() => setSummaryWindow("daily")}
                 className={cn(
-                  "rounded-full px-3 py-1 font-medium transition-colors max-md:min-h-11",
+                  "rounded-full px-3 py-1 font-medium transition-colors max-md:min-h-9",
                   summaryWindow === "daily" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
                 )}
               >
@@ -1052,7 +1027,7 @@ export function CalorieCounter() {
                 type="button"
                 onClick={() => setSummaryWindow("week")}
                 className={cn(
-                  "rounded-full px-3 py-1 font-medium transition-colors max-md:min-h-11",
+                  "rounded-full px-3 py-1 font-medium transition-colors max-md:min-h-9",
                   summaryWindow === "week" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
                 )}
               >
@@ -1082,7 +1057,7 @@ export function CalorieCounter() {
           {/* Meal-wise Breakdown */}
           <div className="grid gap-3 rounded-2xl border bg-card p-4 sm:p-5">
             <span className="text-sm font-semibold">Meal-wise breakdown ({selectedDate})</span>
-            <dl className="grid grid-cols-2 gap-3 max-[360px]:grid-cols-1">
+            <dl className="grid grid-cols-2 gap-3">
               {MEAL_TYPES.map((meal) => {
                 const entry = daySummary.byMeal[meal];
                 return (
@@ -1149,7 +1124,7 @@ export function CalorieCounter() {
                 type="button"
                 onClick={() => setHistoryMealFilter(filter)}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors max-md:min-h-11",
+                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors max-md:min-h-10",
                   historyMealFilter === filter
                     ? "border-primary bg-primary text-primary-foreground"
                     : "bg-card text-muted-foreground hover:text-foreground",
