@@ -1,13 +1,12 @@
 import { RecordCoverage } from "@/components/app/RecordCoverage";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronRight, ArrowRight, Brain, Languages, Pill } from "lucide-react";
+import { ArrowRight, Brain } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageSkeleton } from "@/components/app/AppShell";
 import { ExportPdfButton, ExportPdfCheckboxes } from "@/components/app/ExportPdfButton";
 import { PanelCards, PanelTable } from "@/components/app/MetricPanels";
 import { SectionHeader } from "@/components/app/SectionHeader";
-import { useCare } from "@/lib/health/care-store";
 import { WatchPill } from "@/components/app/WatchCard";
 import { useWatch } from "@/hooks/use-watch";
 import { ZoneBadge } from "@/components/app/ZoneBadge";
@@ -60,8 +59,6 @@ export const Route = createFileRoute("/_authenticated/")({
 
 function Overview() {
   const { ready, failed, entries, snapshot, profile, loadSample } = useHealth();
-  const care = useCare();
-  const daily = care.data?.summary.at(-1);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { sync } = useWatch();
@@ -359,26 +356,6 @@ function Overview() {
             ))}
           </dl>
         </article>
-      </section>
-
-      <section aria-labelledby="roadmap-title">
-        <SectionHeader
-          id="roadmap-title"
-          title="Daily care tools"
-          subtitle="Voice logging and quiet tablet schedules, ready to use"
-        />
-        <ul className="mt-5 grid gap-4 sm:grid-cols-2">
-          <li><Link to="/log" search={{mode:"voice"}} className="surface group flex h-full items-start gap-4 p-5 outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-royal text-royal"><Languages size={18} strokeWidth={1.5}/></span>
-            <div className="min-w-0 flex-1"><h3 className="font-medium">Hindi and Hinglish voice</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Speak in Hindi, Hinglish, or English. Review every reading before saving.</p></div>
-            <ChevronRight size={18} className="mt-1 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1"/>
-          </Link></li>
-          <li><Link to="/pills" className="surface group flex h-full items-start gap-4 p-5 outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-royal text-royal"><Pill size={18} strokeWidth={1.5}/></span>
-            <div className="min-w-0 flex-1"><h3 className="font-medium">Smart pill reminders</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{care.loading ? "Reading your pill schedule…" : care.failed ? "Open your schedule to retry" : daily?.total ? `${daily.taken} of ${daily.total} doses taken today` : "Scan a prescription or add a tablet"}</p></div>
-            <ChevronRight size={18} className="mt-1 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1"/>
-          </Link></li>
-        </ul>
       </section>
       <RecordCoverage />
     </div>

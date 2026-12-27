@@ -14,6 +14,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedCaloriesRouteImport } from './routes/_authenticated/calories'
+import { Route as AuthenticatedDailyCareRouteImport } from './routes/_authenticated/daily-care'
 import { Route as AuthenticatedKayaRouteImport } from './routes/_authenticated/kaya'
 import { Route as AuthenticatedLogRouteImport } from './routes/_authenticated/log'
 import { Route as AuthenticatedPillsRouteImport } from './routes/_authenticated/pills'
@@ -49,6 +50,11 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
 const AuthenticatedCaloriesRoute = AuthenticatedCaloriesRouteImport.update({
   id: '/calories',
   path: '/calories',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDailyCareRoute = AuthenticatedDailyCareRouteImport.update({
+  id: '/daily-care',
+  path: '/daily-care',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedKayaRoute = AuthenticatedKayaRouteImport.update({
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/calories': typeof AuthenticatedCaloriesRoute
+  '/daily-care': typeof AuthenticatedDailyCareRoute
   '/kaya': typeof AuthenticatedKayaRoute
   '/log': typeof AuthenticatedLogRoute
   '/pills': typeof AuthenticatedPillsRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/calories': typeof AuthenticatedCaloriesRoute
+  '/daily-care': typeof AuthenticatedDailyCareRoute
   '/kaya': typeof AuthenticatedKayaRoute
   '/log': typeof AuthenticatedLogRoute
   '/pills': typeof AuthenticatedPillsRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/calories': typeof AuthenticatedCaloriesRoute
+  '/_authenticated/daily-care': typeof AuthenticatedDailyCareRoute
   '/_authenticated/kaya': typeof AuthenticatedKayaRoute
   '/_authenticated/log': typeof AuthenticatedLogRoute
   '/_authenticated/pills': typeof AuthenticatedPillsRoute
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/calories'
+    | '/daily-care'
     | '/kaya'
     | '/log'
     | '/pills'
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/calories'
+    | '/daily-care'
     | '/kaya'
     | '/log'
     | '/pills'
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/_authenticated/calories'
+    | '/_authenticated/daily-care'
     | '/_authenticated/kaya'
     | '/_authenticated/log'
     | '/_authenticated/pills'
@@ -275,6 +287,13 @@ declare module '@tanstack/react-router' {
       path: '/calories'
       fullPath: '/calories'
       preLoaderRoute: typeof AuthenticatedCaloriesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/daily-care': {
+      id: '/_authenticated/daily-care'
+      path: '/daily-care'
+      fullPath: '/daily-care'
+      preLoaderRoute: typeof AuthenticatedDailyCareRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/kaya': {
@@ -366,6 +385,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedCaloriesRoute: typeof AuthenticatedCaloriesRoute
+  AuthenticatedDailyCareRoute: typeof AuthenticatedDailyCareRoute
   AuthenticatedKayaRoute: typeof AuthenticatedKayaRoute
   AuthenticatedLogRoute: typeof AuthenticatedLogRoute
   AuthenticatedPillsRoute: typeof AuthenticatedPillsRoute
@@ -377,6 +397,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCaloriesRoute: AuthenticatedCaloriesRoute,
+  AuthenticatedDailyCareRoute: AuthenticatedDailyCareRoute,
   AuthenticatedKayaRoute: AuthenticatedKayaRoute,
   AuthenticatedLogRoute: AuthenticatedLogRoute,
   AuthenticatedPillsRoute: AuthenticatedPillsRoute,

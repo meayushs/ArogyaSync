@@ -94,7 +94,7 @@ function LogPage() {
           </ContentReveal>
       </section>
 
-      <div className="mt-5"><Link to="/pills" className="inline-flex min-h-11 items-center gap-2 text-sm text-royal"><Pill {...ic}/>Open Pill Reminders</Link></div>
+      <div className="mt-5"><Link to="/daily-care" search={{tab:"reminders"}} className="inline-flex min-h-11 items-center gap-2 text-sm text-royal"><Pill {...ic}/>Open Smart Pill Reminders</Link></div>
       <div className="mt-8">
         <WatchCard />
       </div>
