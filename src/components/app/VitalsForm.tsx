@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { TactileRadio } from "@/components/craft/TactileRadio";
 import { TactileSlider } from "@/components/craft/TactileSlider";
+import { sanitizeSpo2Input } from "@/lib/health/edit";
 import { newId, useHealth } from "@/lib/health/store";
 import type { GlucoseType, VitalsEntry } from "@/lib/health/types";
 import { METRICS, glucoseZone, heartRateZone, systolicZone } from "@/lib/health/zones";
@@ -120,7 +121,16 @@ export function VitalsForm() {
         </legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field id="hr" label="Heart rate" unit="bpm" value={heartRate} onChange={setHeartRate} placeholder="72" min={30} max={220} />
-          <Field id="spo2" label="SpO2" unit="%" value={spo2} onChange={setSpo2} placeholder="98" min={50} max={100} />
+          <Field
+            id="spo2"
+            label="SpO2"
+            unit="%"
+            value={spo2}
+            onChange={(next) => setSpo2(sanitizeSpo2Input(next, spo2))}
+            placeholder="98"
+            min={50}
+            max={100}
+          />
           <Field id="bmi" label="BMI" unit="" value={bmi} onChange={setBmi} placeholder="23.5" min={10} max={70} step={0.1} />
         </div>
       </fieldset>
@@ -157,7 +167,9 @@ function Field({ id, label, unit, value, onChange, placeholder, min, max, step =
           id={id}
           inputMode="decimal"
           value={value}
-          onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, "").slice(0, 5))}
+          onChange={(e) =>
+            onChange(id === "spo2" ? e.target.value : e.target.value.replace(/[^\d.]/g, "").slice(0, 5))
+          }
           placeholder={placeholder}
           className={`${inputCls} num h-12 pr-14 text-lg`}
         />

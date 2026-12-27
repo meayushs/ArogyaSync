@@ -103,7 +103,7 @@ function Overview() {
   const measured = panels.reduce((n, p) => n + p.measured, 0);
   const inRange = panels.reduce((n, p) => n + p.inRange, 0);
   const attention = panels.filter((p) => p.zone && p.zone !== "normal");
-  const health = computeHealthScore(panels, snapshot);
+  const health = computeHealthScore(panels, snapshot, entries);
   const recorded = panels.filter((p) => p.measured > 0).length;
   const latest = entries[0]?.at;
   const active = search.panel ?? "vitals";
@@ -142,7 +142,7 @@ function Overview() {
             <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
               {failed
                 ? "Your records could not be loaded. Check your connection and reload the page."
-                : health.bmiOnly
+                : !health.hasBloodReport && measured > 0
                   ? health.context
                   : measured
                     ? "Your health overview is up to date"
@@ -152,7 +152,7 @@ function Overview() {
 
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 lg:shrink-0">
             <div
-              className="inline-flex min-h-[52px] min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-2 shadow-pop ring-1 ring-primary/10 backdrop-blur-sm dark:bg-secondary/80 dark:ring-primary/20"
+              className="inline-flex min-h-[52px] min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-2 shadow-pop ring-1 ring-primary/10 backdrop-blur-sm max-sm:gap-2.5 max-sm:px-3 dark:bg-secondary/80 dark:ring-primary/20"
               title={health.context}
             >
               <LiquidHeart
@@ -164,7 +164,7 @@ function Overview() {
               />
               <div className="leading-none">
                 <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
-                  {health.bmiOnly ? "BMI baseline" : "Health score"}
+                  Health score
                 </div>
                 <div className="num mt-0.5 text-xl font-semibold leading-none text-foreground">
                   {health.score !== null ? `${health.score}%` : "N/A"}
