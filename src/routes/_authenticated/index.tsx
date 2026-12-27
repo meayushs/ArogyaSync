@@ -311,11 +311,6 @@ function Overview() {
           title="Your checkup, panel by panel"
           subtitle="Seven panels with their latest values and a health summary"
           className="mb-5"
-          actions={
-            <Link to="/log" className={btnQuiet}>
-              Add a record
-            </Link>
-          }
         />
         <PanelCards panels={panels} active={active} />
       </section>
