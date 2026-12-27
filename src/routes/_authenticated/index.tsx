@@ -114,7 +114,7 @@ function Overview() {
     <div className="space-y-8">
       <section
         aria-label="Your record at a glance"
-        className="relative isolate overflow-hidden rounded-[28px] border bg-card p-5 shadow-card sm:p-8"
+        className="relative isolate overflow-hidden rounded-[28px] border bg-card p-5 shadow-card sm:p-7"
       >
         <div
           aria-hidden
@@ -129,79 +129,101 @@ function Overview() {
           className="pointer-events-none absolute -bottom-32 left-1/3 size-72 rounded-full bg-glow-b blur-3xl"
         />
 
-        <div className="relative flex items-center justify-between gap-4 text-xs">
-          <span className="font-medium tracking-wide">
-            ArogyaSync<span className="max-[399px]:hidden"> · your health record</span>
-          </span>
-        </div>
+        {/* Compact header row: title + report/watch pill on left, health score + primary CTA on right */}
+        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <span className="font-medium tracking-wide text-muted-foreground">
+                ArogyaSync<span className="max-[399px]:hidden"> · your health record</span>
+              </span>
+              <WatchPill />
+            </div>
+            <h1 className="heading mt-2 text-[clamp(2rem,4.5vw,3rem)] font-semibold leading-[1.06] tracking-[-0.04em]">
+              Full-body health
+            </h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+              {failed
+                ? "Your records could not be loaded. Check your connection and reload the page."
+                : measured
+                  ? "Your health overview is up to date"
+                  : "Start your record with a reading or a lab report."}
+            </p>
+          </div>
 
-        <div className="relative pb-4 pt-6 sm:pb-6 sm:pt-8">
-          <h1 className="heading text-center text-[clamp(2.5rem,8vw,7rem)] font-medium leading-[1.05] tracking-[-0.055em]">
-            Full-body health
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-center text-[15px] leading-relaxed text-muted-foreground">
-            {failed
-              ? "Your records could not be loaded. Check your connection and reload the page."
-              : measured
-                ? "Your health overview is up to date"
-                : "Start your record with a reading or a lab report."}
-          </p>
-          <div className="mt-5 flex justify-center">
-            <Link to="/log" className={btnPrimary}>
-              Add a record
-              <ArrowRight {...ic} />
-            </Link>
-          </div>
-          <div className="mt-4 flex justify-center">
-            <WatchPill />
-          </div>
-          <div className="mt-6 flex items-center justify-center gap-3">
-            <LiquidHeart
-              zone={measured ? zone : "normal"}
-              level={measured ? 0.2 + share * 0.66 : 0.12}
-            />
-            <div className="flex h-11 min-w-0 items-center gap-2.5 rounded-full border bg-card pl-4 pr-2 shadow-card">
-              <span className="num text-lg font-semibold leading-none">
+          <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
+            <div
+              className="flex h-11 min-w-0 items-center gap-2.5 rounded-full border border-border/80 bg-card/85 pl-1.5 pr-2.5 shadow-card backdrop-blur-sm dark:bg-card/80"
+              title={
+                measured
+                  ? `${Math.round(share * 100)}% of your recorded values are within normal range`
+                  : "Your balance appears here once a value is recorded"
+              }
+            >
+              <div className="scale-[0.72] -mx-1">
+                <LiquidHeart
+                  zone={measured ? zone : "normal"}
+                  level={measured ? 0.2 + share * 0.66 : 0.12}
+                />
+              </div>
+              <span className="num text-base font-semibold leading-none">
                 {measured ? `${Math.round(share * 100)}%` : "–"}
               </span>
               {measured > 0 ? (
                 <ZoneBadge zone={zone} />
               ) : (
-                <span className="pr-2 text-xs text-muted-foreground">No values yet</span>
+                <span className="pr-1 text-xs text-muted-foreground">No values yet</span>
               )}
             </div>
+            <Link to="/log" className={btnPrimary}>
+              Add a record
+              <ArrowRight {...ic} />
+            </Link>
           </div>
-          <p className="mx-auto mt-3 max-w-xs text-center text-xs leading-relaxed text-muted-foreground">
-            {measured
-              ? "of your recorded values are within normal range"
-              : "Your balance appears here once a value is recorded"}
-          </p>
-
-          <dl className="mt-8 grid grid-cols-1 gap-3 sm:mt-7 sm:grid-cols-3 sm:gap-4">
-            <div className="rounded-2xl border bg-card p-4 shadow-pop">
-              <dt className="text-xs text-muted-foreground">Values recorded</dt>
-              <dd className="num mt-2 text-3xl leading-none">{measured}</dd>
-              <dd className="mt-2 text-xs text-muted-foreground">
-                across {recorded} of {panels.length} panels
-              </dd>
-            </div>
-            <div className={`rounded-2xl border p-4 shadow-pop${measured > inRange ? " border-l-4 border-l-zone-borderline bg-zone-borderline-tint" : " bg-card"}`}>
-              <dt className="text-xs text-muted-foreground">Outside range</dt>
-              <dd className={`num mt-2 text-3xl leading-none${measured > inRange ? " text-zone-borderline" : ""}`}>{measured - inRange}</dd>
-              <dd className="mt-2 text-xs text-muted-foreground">
-                {attention.length
-                  ? `in ${attention.length} ${attention.length === 1 ? "panel" : "panels"}`
-                  : "nothing to review"}
-              </dd>
-            </div>
-            <div className="rounded-2xl border bg-card p-4 shadow-pop">
-              <dt className="text-xs text-muted-foreground">Last updated</dt>
-              <dd className="num mt-2 text-3xl leading-none">{latest ? fmtStamp(latest) : "None yet"}</dd>
-            </div>
-          </dl>
         </div>
 
-        <div className="relative mx-auto mt-3 flex max-w-lg flex-wrap items-center justify-center gap-3 sm:mt-6">
+        {/* Unified 3-metric stat row: crisp cohesive surfaces, restrained WCAG AA amber pill only */}
+        <dl className="relative mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-3.5">
+          <div className="rounded-2xl border border-border/80 bg-card/85 px-4 py-3.5 backdrop-blur-sm transition-colors hover:border-primary/25 dark:bg-card/80">
+            <dt className="text-xs font-medium text-muted-foreground">Values recorded</dt>
+            <dd className="num mt-1.5 text-2xl font-semibold leading-none sm:text-[1.75rem]">
+              {measured}
+            </dd>
+            <dd className="mt-1.5 text-xs text-muted-foreground">
+              across {recorded} of {panels.length} panels
+            </dd>
+          </div>
+          <div className="rounded-2xl border border-border/80 bg-card/85 px-4 py-3.5 backdrop-blur-sm transition-colors hover:border-primary/25 dark:bg-card/80">
+            <dt className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+              <span>Outside range</span>
+              {measured > inRange && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-zone-borderline/12 px-2 py-0.5 text-[10.5px] font-medium text-zone-borderline dark:bg-zone-borderline/20">
+                  <span aria-hidden className="size-1.5 rounded-full bg-zone-borderline" />
+                  Review
+                </span>
+              )}
+            </dt>
+            <dd className="num mt-1.5 text-2xl font-semibold leading-none sm:text-[1.75rem]">
+              {measured - inRange}
+            </dd>
+            <dd className="mt-1.5 text-xs text-muted-foreground">
+              {attention.length
+                ? `in ${attention.length} ${attention.length === 1 ? "panel" : "panels"}`
+                : "nothing to review"}
+            </dd>
+          </div>
+          <div className="rounded-2xl border border-border/80 bg-card/85 px-4 py-3.5 backdrop-blur-sm transition-colors hover:border-primary/25 dark:bg-card/80">
+            <dt className="text-xs font-medium text-muted-foreground">Last updated</dt>
+            <dd className="num mt-1.5 truncate text-xl font-semibold leading-tight sm:text-2xl">
+              {latest ? fmtStamp(latest) : "None yet"}
+            </dd>
+            <dd className="mt-1.5 text-xs text-muted-foreground">
+              {measured ? `${inRange} of ${measured} in normal range` : "Ready for your first log"}
+            </dd>
+          </div>
+        </dl>
+
+        {/* Streamlined Quick-Ask handoff bar + inline actions */}
+        <div className="relative mt-4 flex flex-col gap-3 lg:flex-row lg:items-end">
           <form
             aria-label="Ask KayaSaiyam AI about these values"
             onSubmit={(e) => {
@@ -209,7 +231,7 @@ function Overview() {
               const prompt = questionDraft(question);
               if (prompt) void navigate({ to: "/kaya", search: { prompt } });
             }}
-            className="flex w-full min-w-0 items-center gap-2 rounded-2xl border border-input bg-secondary/60 p-2 pl-3 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-input bg-card/90 py-1 pl-4 pr-1.5 backdrop-blur-sm transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/80"
           >
             <Brain {...ic} aria-hidden className="shrink-0 text-muted-foreground" />
             <input
@@ -219,34 +241,39 @@ function Overview() {
               value={question}
               maxLength={500}
               onChange={(e) => setQuestion(e.target.value)}
-              className="h-11 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground/70 md:text-sm"
+              className="h-10 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground/70 md:text-sm"
             />
-            <button type="submit" aria-label="Send question to KayaSaiyam AI" disabled={!questionDraft(question)} className="grid size-11 shrink-0 place-items-center rounded-xl text-primary outline-hidden transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
+            <button
+              type="submit"
+              aria-label="Send question to KayaSaiyam AI"
+              disabled={!questionDraft(question)}
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+            >
               <ArrowRight {...ic} />
             </button>
           </form>
-          {measured > 0 && (
-            <div className="w-full sm:w-68">
-              <ExportPdfButton label="Export report for doctor" />
-            </div>
-          )}
-          {measured > 0 ? (
-            <Link to="/trends" className={`${btnQuiet} h-11 border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-500 dark:bg-secondary dark:hover:bg-accent`}>
-              View trends
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className={`${btnQuiet} h-11`}
-              onClick={() =>
-                void loadSample().then((ok) => {
-                  if (!ok) toast.error("The sample records could not be added. Try again.");
-                })
-              }
-            >
-              Load sample records
-            </button>
-          )}
+          <div className="flex flex-wrap items-end gap-2.5 lg:shrink-0">
+            {measured > 0 ? (
+              <>
+                <ExportPdfButton label="Export report for doctor" />
+                <Link to="/trends" className={`${btnQuiet} h-11 shrink-0`}>
+                  View trends
+                </Link>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={`${btnQuiet} h-11 shrink-0`}
+                onClick={() =>
+                  void loadSample().then((ok) => {
+                    if (!ok) toast.error("The sample records could not be added. Try again.");
+                  })
+                }
+              >
+                Load sample records
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
