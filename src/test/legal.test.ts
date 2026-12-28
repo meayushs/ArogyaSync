@@ -5,6 +5,7 @@ import {
   EMPTY_LEGAL_CONSENT,
   INDIAN_LEGAL_REFERENCES,
   LEGAL_ADDRESS,
+  LEGAL_CONSENT_VERSION,
   LEGAL_DATE,
   LEGAL_EMAIL,
   LEGAL_GRIEVANCE_OFFICER,
@@ -17,7 +18,10 @@ import {
   isLegalDocVisited,
   markLegalAccepted,
   markLegalVisited,
+  parseLegalOrigin,
   readLegalConsent,
+  resolveLegalBackTarget,
+  shouldShowLegalConsentGate,
 } from "@/lib/legal";
 
 function memoryStorage() {
@@ -113,5 +117,33 @@ describe("visited-first legal consent gating", () => {
       JSON.stringify({ ...acceptedPrivacy, version: "Version 0.9" }),
     );
     expect(readLegalConsent(store)).toEqual(EMPTY_LEGAL_CONSENT);
+  });
+});
+
+describe("first-login legal consent gate and direct Back navigation", () => {
+  it("bypasses returning users with legal_consent_version 1.0 and gates legacy accounts once", () => {
+    expect(LEGAL_CONSENT_VERSION).toBe("1.0");
+    // Returning user who already accepted v1.0 bypasses completely.
+    expect(shouldShowLegalConsentGate({ legal_consent_version: "1.0" })).toBe(false);
+    // Legacy user without metadata or outdated version hits the one-time gate.
+    expect(shouldShowLegalConsentGate(undefined)).toBe(true);
+    expect(shouldShowLegalConsentGate(null)).toBe(true);
+    expect(shouldShowLegalConsentGate({})).toBe(true);
+    expect(shouldShowLegalConsentGate({ legal_consent_version: "0.9" })).toBe(true);
+  });
+
+  it("maps origin destinations cleanly for 1-click Back navigation", () => {
+    expect(parseLegalOrigin("signup")).toBe("signup");
+    expect(parseLegalOrigin("signin")).toBe("signin");
+    expect(parseLegalOrigin("auth")).toBe("auth");
+    expect(parseLegalOrigin("overview")).toBe("overview");
+    expect(parseLegalOrigin("evil")).toBeUndefined();
+
+    expect(resolveLegalBackTarget("signup", false)).toEqual({ to: "/auth", search: { mode: "signup" } });
+    expect(resolveLegalBackTarget("signin", false)).toEqual({ to: "/auth", search: {} });
+    expect(resolveLegalBackTarget("auth", false)).toEqual({ to: "/auth", search: {} });
+    expect(resolveLegalBackTarget("overview", true)).toEqual({ to: "/", search: {} });
+    expect(resolveLegalBackTarget(undefined, true)).toEqual({ to: "/", search: {} });
+    expect(resolveLegalBackTarget(undefined, false)).toEqual({ to: "/auth", search: {} });
   });
 });

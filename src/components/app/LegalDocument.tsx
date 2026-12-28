@@ -1,6 +1,6 @@
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, FileText, Mail, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -20,24 +20,41 @@ import {
   markLegalAccepted,
   markLegalVisited,
   readLegalConsent,
+  resolveLegalBackTarget,
   type LegalDoc,
+  type LegalOrigin,
 } from "@/lib/legal";
+import { signedInUser } from "@/lib/session-user";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "./BrandLogo";
 import { btnPrimary, ic } from "./styles";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-const sectionHeading = "font-brand text-xl font-semibold leading-snug tracking-tight text-foreground sm:text-[1.35rem]";
-const subHeading = "mt-6 font-brand text-[15px] font-semibold leading-snug text-foreground sm:text-base";
-const bodyText = "mt-2.5 text-[14.5px] leading-[1.7] text-muted-foreground sm:text-[15px]";
-const listCls = "mt-3 space-y-2.5 pl-5 text-[14.5px] leading-[1.68] text-muted-foreground marker:text-primary/70 sm:text-[15px] list-disc";
+const sectionHeading =
+  "font-brand text-xl font-semibold leading-snug tracking-tight text-foreground sm:text-[1.35rem]";
+const subHeading =
+  "mt-6 font-brand text-[15px] font-semibold leading-snug text-foreground sm:text-base";
+const bodyText =
+  "mt-2.5 text-[14.5px] leading-[1.7] text-muted-foreground sm:text-[15px]";
+const listCls =
+  "mt-3 list-disc space-y-2.5 pl-5 text-[14.5px] leading-[1.68] text-muted-foreground marker:text-foreground/35 sm:text-[15px]";
+const editorialCard =
+  "rounded-2xl border border-slate-200/80 bg-card/90 p-5 text-sm leading-relaxed text-foreground dark:border-slate-700/80 dark:bg-card/70";
 const emailLink =
-  "font-medium text-primary underline underline-offset-4 transition-opacity hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-xs";
+  "rounded-xs font-medium text-primary underline underline-offset-4 transition-opacity hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
-function Section({ number, title, children }: { number: string; title: string; children: ReactNode }) {
+function Section({
+  number,
+  title,
+  children,
+}: {
+  number: string;
+  title: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="border-t border-border/75 pt-7 first:border-t-0 first:pt-0 sm:pt-8">
+    <section className="border-t border-slate-200/70 pt-7 first:border-t-0 first:pt-0 dark:border-slate-800 sm:pt-8">
       <h2 className={sectionHeading}>
         <span className="num mr-2 text-primary">{number}.</span>
         {title}
@@ -48,11 +65,19 @@ function Section({ number, title, children }: { number: string; title: string; c
 }
 
 /**
- * Shared public layout for /privacy and /terms.
- * Reuses the exact `.auth-canvas` + `.auth-wave` background, `<BrandLogo />`, `<ThemeToggle />`,
- * elevated card surface, `Lexend` typography, and bottom disclaimer footer from Login / Sign Up.
+ * Persistent shared layout for /privacy and /terms.
+ * Stays mounted across Privacy ↔ Terms transitions so the background, header,
+ * `← Back` link, and sliding pill switcher never reset or flicker.
  */
-export function LegalDocument({ doc }: { doc: LegalDoc }) {
+export function LegalShell({
+  doc,
+  from,
+  children,
+}: {
+  doc: LegalDoc;
+  from: LegalOrigin | undefined;
+  children: ReactNode;
+}) {
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -116,11 +141,23 @@ export function LegalDocument({ doc }: { doc: LegalDoc }) {
     return () => observer.disconnect();
   }, [doc]);
 
-  const handleBack = () => {
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      window.history.back();
+  // Direct single-click return to origin destination (never multi-step history.back loops).
+  const goToOrigin = async () => {
+    if (
+      (from === "signup" || from === "signin" || from === "auth") &&
+      typeof window !== "undefined" &&
+      window.opener &&
+      !window.opener.closed
+    ) {
+      window.close();
+      return;
+    }
+    const user = from ? null : await signedInUser().catch(() => null);
+    const target = resolveLegalBackTarget(from, Boolean(user));
+    if (target.to === "/") {
+      void navigate({ to: "/", replace: true });
     } else {
-      void navigate({ to: "/auth" });
+      void navigate({ to: "/auth", search: target.search, replace: true });
     }
   };
 
@@ -131,32 +168,36 @@ export function LegalDocument({ doc }: { doc: LegalDoc }) {
     toast.success(
       doc === "privacy" ? "Privacy Policy accepted" : "Terms of Service accepted",
     );
-    // If opened in a new tab from the Login / Sign Up page, close cleanly so the opener tab resumes with live sync.
     if (typeof window !== "undefined" && window.opener && !window.opener.closed) {
       window.close();
       return;
     }
-    // Otherwise return smoothly to the auth screen (or previous route).
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      window.history.back();
-    } else {
-      void navigate({ to: "/auth" });
-    }
+    void goToOrigin();
   };
 
+  // Switch between Privacy ↔ Terms with replace:true so browser history never stacks.
   const switchDoc = (next: LegalDoc) => {
     if (next === doc) return;
     setProgress(0);
     setReachedBottom(isLegalDocAccepted(next, readLegalConsent()));
-    void navigate({ to: next === "privacy" ? "/privacy" : "/terms" });
-    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+    void navigate({
+      to: next === "privacy" ? "/privacy" : "/terms",
+      search: from ? { from } : {},
+      replace: true,
+    });
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+    }
   };
 
   const isPrivacy = doc === "privacy";
 
   return (
     <div className="auth-canvas relative isolate flex min-h-dvh w-full flex-col overflow-x-clip">
-      <div aria-hidden="true" className="auth-wave pointer-events-none fixed inset-0 -z-10 overflow-hidden" />
+      <div
+        aria-hidden="true"
+        className="auth-wave pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      />
 
       {/* Subtle GPU-composited top reading-progress bar */}
       <div
@@ -180,23 +221,21 @@ export function LegalDocument({ doc }: { doc: LegalDoc }) {
       </header>
 
       <main className="relative mx-auto w-full max-w-[780px] flex-1 px-4 pb-12 pt-2 sm:px-6 sm:pb-16">
-        <motion.article
-          key={doc}
-          initial={reduced ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduced ? { duration: 0 } : { duration: 0.34, ease: EASE }}
-          className="auth-form min-w-0 rounded-2xl border p-6 sm:p-10"
-        >
-          {/* Back button + Tier 1 document switcher */}
+        <article className="auth-form min-w-0 rounded-2xl border p-6 sm:p-10">
+          {/* Persistent top bar: clean minimal `← Back` link + sliding pill switcher */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <button
               type="button"
-              onClick={handleBack}
-              className="inline-flex h-10 w-fit items-center gap-1.5 rounded-full border border-border bg-card/70 px-3.5 text-sm font-medium text-foreground outline-hidden transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11"
+              onClick={() => void goToOrigin()}
+              className="group inline-flex min-h-10 w-fit items-center gap-1.5 rounded-sm bg-transparent px-0.5 text-sm font-medium text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11"
             >
-              <ArrowLeft {...ic} />
-              Back
+              <ArrowLeft
+                {...ic}
+                className="transition-transform duration-150 group-hover:-translate-x-0.5 motion-reduce:transition-none"
+              />
+              <span>Back</span>
             </button>
+
             <SquashToggle
               tone="theme"
               role="tablist"
@@ -221,49 +260,59 @@ export function LegalDocument({ doc }: { doc: LegalDoc }) {
             />
           </div>
 
-          {/* Document Header */}
-          <header className="mt-7">
-            <p className="font-brand text-xs font-medium uppercase tracking-[0.1em] text-primary">
-              ArogyaSync Legal &amp; Compliance
-            </p>
-            <h1 className="mt-2 font-brand text-[clamp(1.75rem,4vw,2.35rem)] font-semibold leading-[1.12] tracking-tight text-foreground">
-              {isPrivacy ? "Privacy Policy & Health Consent Notice" : "Terms of Service & Medical Disclaimer"}
-            </h1>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-              {isPrivacy
-                ? "How ArogyaSync collects, safeguards, retains, and honours your statutory rights over personal and health information under applicable Indian law, including the Digital Personal Data Protection Act, 2023 (DPDP Act)."
-                : "The terms governing your access to ArogyaSync, acceptable use responsibilities, intellectual property, and our non-medical-device and emergency disclaimers."}
-            </p>
+          {/* Only the inner document body transitions cleanly (zero outer remount/flicker) */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={doc}
+              initial={reduced ? { opacity: 1 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={reduced ? { duration: 0 } : { duration: 0.24, ease: EASE }}
+              style={{ willChange: "transform, opacity" }}
+            >
+              <header className="mt-7">
+                <p className="font-brand text-xs font-medium uppercase tracking-[0.1em] text-muted-foreground">
+                  ArogyaSync Legal &amp; Compliance
+                </p>
+                <h1 className="mt-2 font-brand text-[clamp(1.75rem,4vw,2.35rem)] font-semibold leading-[1.12] tracking-tight text-foreground">
+                  {isPrivacy
+                    ? "Privacy Policy & Health Consent Notice"
+                    : "Terms of Service & Medical Disclaimer"}
+                </h1>
+                <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+                  {isPrivacy
+                    ? "How ArogyaSync collects, safeguards, retains, and honours your statutory rights over personal and health information under applicable Indian law, including the Digital Personal Data Protection Act, 2023 (DPDP Act)."
+                    : "The terms governing your access to ArogyaSync, acceptable use responsibilities, intellectual property, and our non-medical-device and emergency disclaimers."}
+                </p>
 
-            {/* Metadata strip */}
-            <dl className="mt-5 grid grid-cols-1 gap-2 rounded-2xl border border-border/80 bg-secondary/45 p-4 text-xs sm:grid-cols-3 sm:gap-4">
-              <div>
-                <dt className="text-muted-foreground">Document Version</dt>
-                <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_VERSION}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Last Updated</dt>
-                <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_DATE}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Governing Jurisdiction</dt>
-                <dd className="mt-0.5 font-semibold text-foreground">{LEGAL_JURISDICTION}</dd>
-              </div>
-            </dl>
-          </header>
+                {/* Clean hairline metadata strip */}
+                <dl className="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-card/85 p-4 text-xs dark:border-slate-700/80 dark:bg-card/70 sm:grid-cols-3 sm:gap-4">
+                  <div>
+                    <dt className="text-muted-foreground">Document Version</dt>
+                    <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_VERSION}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Last Updated</dt>
+                    <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_DATE}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Governing Jurisdiction</dt>
+                    <dd className="mt-0.5 font-semibold text-foreground">{LEGAL_JURISDICTION}</dd>
+                  </div>
+                </dl>
+              </header>
 
-          {/* Document Body */}
-          <div className="mt-8 space-y-8">
-            {isPrivacy ? <PrivacyBody /> : <TermsBody />}
-          </div>
+              <div className="mt-8 space-y-8">{children}</div>
+            </motion.div>
+          </AnimatePresence>
 
           {/* Scroll-end sentinel observed by IntersectionObserver */}
           <div ref={sentinelRef} aria-hidden="true" className="h-1 w-full" />
 
-          {/* Scroll-down-to-accept acknowledgment bar */}
+          {/* Clean editorial acknowledgment bar */}
           <footer
             aria-label="Document acknowledgment"
-            className="mt-9 rounded-2xl border border-border bg-secondary/40 p-4 transition-colors sm:p-5"
+            className="mt-9 rounded-2xl border border-slate-200/80 bg-card/90 p-4 transition-colors dark:border-slate-700/80 dark:bg-card/70 sm:p-5"
           >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 flex-1">
@@ -306,12 +355,9 @@ export function LegalDocument({ doc }: { doc: LegalDoc }) {
                       : "I have read and agree to the ArogyaSync Terms of Service & Medical Disclaimer."}
                   </div>
                 </div>
-                <p
-                  aria-live="polite"
-                  className="mt-2 pl-[30px] text-xs text-muted-foreground"
-                >
+                <p aria-live="polite" className="mt-2 pl-[30px] text-xs text-muted-foreground">
                   {alreadyAccepted
-                    ? "Accepted — you can return to sign in or create your account anytime."
+                    ? "Accepted — you can return to your account anytime."
                     : reachedBottom
                       ? "Check the box above and continue to record your acceptance."
                       : "Scroll to the bottom to review and accept."}
@@ -330,7 +376,7 @@ export function LegalDocument({ doc }: { doc: LegalDoc }) {
               </button>
             </div>
           </footer>
-        </motion.article>
+        </article>
       </main>
 
       <p className="mx-auto w-full max-w-7xl px-5 pb-5 pt-2 text-xs leading-relaxed text-auth-soft sm:px-10 lg:px-16">
@@ -341,7 +387,7 @@ export function LegalDocument({ doc }: { doc: LegalDoc }) {
   );
 }
 
-function PrivacyBody() {
+export function PrivacyContent() {
   return (
     <>
       <Section number="1" title="Privacy Policy">
@@ -439,31 +485,38 @@ function PrivacyBody() {
           Officer / Data Protection contact to address privacy inquiries, rights requests, and
           complaints:
         </p>
-        <div className="mt-3 rounded-2xl border border-border/80 bg-secondary/40 p-4 text-sm leading-relaxed text-foreground">
+        <div className={cn(editorialCard, "mt-3 space-y-1.5")}>
           <div>
             <span className="text-muted-foreground">Grievance Officer: </span>
-            <span className="font-medium">{LEGAL_GRIEVANCE_OFFICER}</span>
+            <span className="font-medium text-foreground">{LEGAL_GRIEVANCE_OFFICER}</span>
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-1.5">
+          <div className="flex flex-wrap items-center gap-x-1.5">
             <span className="text-muted-foreground">Email:</span>
-            <a href={`mailto:${LEGAL_EMAIL}`} className={cn(emailLink, "inline-flex items-center gap-1")}>
+            <a
+              href={`mailto:${LEGAL_EMAIL}`}
+              className={cn(emailLink, "inline-flex items-center gap-1")}
+            >
               <Mail size={14} strokeWidth={1.75} />
               {LEGAL_EMAIL}
             </a>
           </div>
-          <div className="mt-1">
+          <div>
             <span className="text-muted-foreground">Address: </span>
-            <span className="font-medium">{LEGAL_ADDRESS}</span>
+            <span className="font-medium text-foreground">{LEGAL_ADDRESS}</span>
           </div>
         </div>
       </Section>
 
       <Section number="2" title="Health Information Consent Notice">
-        <div className="mt-4 rounded-2xl border-l-4 border-primary bg-secondary/50 px-4 py-3.5 text-sm leading-relaxed text-foreground">
-          <strong className="font-semibold">Notice Pursuant to Section 5 of the DPDP Act, 2023:</strong>{" "}
-          Before collecting or processing your personal health data on ArogyaSync, we require your
-          free, specific, informed, unconditional, and unambiguous consent provided through a clear
-          affirmative action.
+        <div className={cn(editorialCard, "mt-4")}>
+          <p className="font-brand text-[13.5px] font-semibold text-foreground">
+            Notice Pursuant to Section 5 of the DPDP Act, 2023
+          </p>
+          <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted-foreground">
+            Before collecting or processing your personal health data on ArogyaSync, we require your
+            free, specific, informed, unconditional, and unambiguous consent provided through a
+            clear affirmative action.
+          </p>
         </div>
         <p className={bodyText}>
           By creating an account, ticking the consent checkbox during onboarding, or actively
@@ -519,36 +572,40 @@ function PrivacyBody() {
         </p>
 
         {/* Desktop table */}
-        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-border/80 md:block">
+        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-card/85 dark:border-slate-700/80 dark:bg-card/70 md:block">
           <table className="w-full text-left text-sm">
-            <thead className="bg-secondary/65 text-xs font-semibold uppercase tracking-[0.04em] text-foreground">
+            <thead className="border-b border-slate-200/70 bg-secondary/35 text-xs font-semibold uppercase tracking-[0.04em] text-foreground dark:border-slate-800">
               <tr>
                 <th className="px-4 py-3">Cookie Category</th>
                 <th className="px-4 py-3">Purpose</th>
-                <th className="px-4 py-3 whitespace-nowrap">Duration</th>
-                <th className="px-4 py-3 whitespace-nowrap">Consent Status</th>
+                <th className="whitespace-nowrap px-4 py-3">Duration</th>
+                <th className="whitespace-nowrap px-4 py-3">Consent Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/70">
+            <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
               {COOKIE_POLICY_ROWS.map((row) => (
                 <tr key={row.category} className="align-top">
                   <td className="px-4 py-3.5 font-medium text-foreground">{row.category}</td>
                   <td className="px-4 py-3.5 text-muted-foreground">{row.purpose}</td>
-                  <td className="px-4 py-3.5 whitespace-nowrap text-muted-foreground">{row.duration}</td>
-                  <td className="px-4 py-3.5 whitespace-nowrap font-medium text-foreground">{row.consentStatus}</td>
+                  <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
+                    {row.duration}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5 font-medium text-foreground">
+                    {row.consentStatus}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
 
-        {/* Mobile stacked cards (zero horizontal overflow at 375px) */}
+        {/* Mobile stacked cards */}
         <div className="mt-4 grid gap-3 md:hidden">
           {COOKIE_POLICY_ROWS.map((row) => (
-            <div key={row.category} className="rounded-2xl border border-border/80 bg-secondary/35 p-4 text-sm">
+            <div key={row.category} className={cn(editorialCard, "p-4")}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-foreground">{row.category}</span>
-                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-medium text-foreground">
                   {row.consentStatus}
                 </span>
               </div>
@@ -580,23 +637,25 @@ function PrivacyBody() {
         </p>
 
         {/* Desktop table */}
-        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-border/80 md:block">
+        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-card/85 dark:border-slate-700/80 dark:bg-card/70 md:block">
           <table className="w-full text-left text-sm">
-            <thead className="bg-secondary/65 text-xs font-semibold uppercase tracking-[0.04em] text-foreground">
+            <thead className="border-b border-slate-200/70 bg-secondary/35 text-xs font-semibold uppercase tracking-[0.04em] text-foreground dark:border-slate-800">
               <tr>
                 <th className="px-4 py-3">User Right</th>
                 <th className="px-4 py-3">Description &amp; Scope</th>
                 <th className="px-4 py-3">How to Exercise</th>
-                <th className="px-4 py-3 whitespace-nowrap">Target Timeline</th>
+                <th className="whitespace-nowrap px-4 py-3">Target Timeline</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/70">
+            <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
               {DATA_RIGHTS_ROWS.map((row) => (
                 <tr key={row.right} className="align-top">
                   <td className="px-4 py-3.5 font-medium text-foreground">{row.right}</td>
                   <td className="px-4 py-3.5 text-muted-foreground">{row.description}</td>
                   <td className="px-4 py-3.5 text-muted-foreground">{row.howToExercise}</td>
-                  <td className="px-4 py-3.5 whitespace-nowrap font-medium text-foreground">{row.timeline}</td>
+                  <td className="whitespace-nowrap px-4 py-3.5 font-medium text-foreground">
+                    {row.timeline}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -606,10 +665,10 @@ function PrivacyBody() {
         {/* Mobile stacked cards */}
         <div className="mt-4 grid gap-3 md:hidden">
           {DATA_RIGHTS_ROWS.map((row) => (
-            <div key={row.right} className="rounded-2xl border border-border/80 bg-secondary/35 p-4 text-sm">
+            <div key={row.right} className={cn(editorialCard, "p-4")}>
               <div className="font-semibold text-foreground">{row.right}</div>
               <p className="mt-1.5 leading-relaxed text-muted-foreground">{row.description}</p>
-              <div className="mt-2.5 grid gap-1 border-t border-border/60 pt-2.5 text-xs">
+              <div className="mt-2.5 grid gap-1 border-t border-slate-200/70 pt-2.5 text-xs dark:border-slate-800">
                 <p className="text-muted-foreground">
                   <span className="font-medium text-foreground">How to exercise: </span>
                   {row.howToExercise}
@@ -638,7 +697,7 @@ function PrivacyBody() {
           statutory and regulatory frameworks governing digital personal data, sensitive health
           information, and cybersecurity:
         </p>
-        <ol className="mt-3 list-decimal space-y-3 pl-5 text-[14.5px] leading-[1.68] text-muted-foreground marker:font-semibold marker:text-primary sm:text-[15px]">
+        <ol className="mt-3 list-decimal space-y-3 pl-5 text-[14.5px] leading-[1.68] text-muted-foreground marker:font-semibold marker:text-foreground/60 sm:text-[15px]">
           {INDIAN_LEGAL_REFERENCES.map((ref) => (
             <li key={ref.title}>
               <strong className="font-semibold text-foreground">{ref.title}:</strong> {ref.body}
@@ -650,7 +709,7 @@ function PrivacyBody() {
   );
 }
 
-function TermsBody() {
+export function TermsContent() {
   return (
     <>
       <Section number="1" title="Terms & Conditions">
@@ -715,13 +774,13 @@ function TermsBody() {
       </Section>
 
       <Section number="2" title="Medical & Emergency Disclaimer">
-        <div className="mt-4 rounded-2xl border border-zone-borderline/35 bg-zone-borderline-tint/55 p-5">
+        <div className={cn(editorialCard, "mt-4")}>
           <p className="font-brand text-[15px] font-semibold leading-snug text-foreground">
             ArogyaSync is strictly a personal health information tracking and organisation tool. It
             is NOT a medical device, healthcare provider, hospital, telemedicine clinic, or
             emergency response service.
           </p>
-          <ul className="mt-3.5 list-disc space-y-2.5 pl-5 text-[14.5px] leading-[1.68] text-foreground/85 marker:text-zone-borderline">
+          <ul className="mt-3.5 list-disc space-y-2.5 pl-5 text-[14.5px] leading-[1.68] text-muted-foreground marker:text-foreground/35">
             <li>
               <strong className="font-semibold text-foreground">No Medical Advice:</strong> Nothing
               presented on ArogyaSync—including charts, trend summaries, reminders, reference ranges,
@@ -736,8 +795,13 @@ function TermsBody() {
               based on information logged or displayed on ArogyaSync.
             </li>
             <li>
-              <strong className="font-semibold text-foreground">Emergency Notice:</strong> If you
-              believe you are experiencing a medical emergency, do NOT rely on ArogyaSync.
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <strong className="font-semibold text-foreground">Emergency Notice:</strong>
+                <span className="num inline-flex items-center rounded-full bg-zone-borderline-tint px-2 py-0.5 text-[11px] font-semibold text-zone-borderline">
+                  Emergency: 112 / 108
+                </span>
+              </span>{" "}
+              If you believe you are experiencing a medical emergency, do NOT rely on ArogyaSync.
               Immediately call your local emergency medical services (in India, dial{" "}
               <strong className="num font-semibold text-foreground">112</strong> or{" "}
               <strong className="num font-semibold text-foreground">108</strong> for ambulance
@@ -757,7 +821,7 @@ function TermsBody() {
         <p className={bodyText}>
           For questions about these Terms of Service or to exercise your privacy rights, please
           review our{" "}
-          <Link to="/privacy" className={emailLink}>
+          <Link to="/privacy" replace className={emailLink}>
             Privacy Policy &amp; Health Consent Notice
           </Link>{" "}
           or contact{" "}

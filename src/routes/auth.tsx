@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { LoaderCircle, MailCheck } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuthField, AuthLayout } from "@/components/app/AuthLayout";
 import { LegalConsentCheckboxes } from "@/components/app/LegalConsentCheckboxes";
@@ -14,10 +14,12 @@ import {
   type FieldErrors,
 } from "@/lib/auth-rules";
 import { ContentReveal } from "@/components/craft/ContentReveal";
-import { LEGAL_VERSION, canSubmitAuthWithConsent } from "@/lib/legal";
+import { LEGAL_CONSENT_VERSION, canSubmitAuthWithConsent } from "@/lib/legal";
 import { forgetSignedInUser } from "@/lib/session-user";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>): { mode?: "signup" } =>
+    search["mode"] === "signup" ? { mode: "signup" } : {},
   head: () => ({
     meta: [
       { title: "Sign in — ArogyaSync" },
@@ -42,7 +44,8 @@ type Mode = "signin" | "signup" | "forgot";
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<Mode>("signin");
+  const initialSearch = Route.useSearch();
+  const [mode, setMode] = useState<Mode>(() => (initialSearch.mode === "signup" ? "signup" : "signin"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [privacyChecked, setPrivacyChecked] = useState(false);
@@ -109,7 +112,8 @@ function AuthPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy || resending) return;
-    if (mode !== "forgot" && !canSubmitAuthWithConsent(privacyChecked, termsChecked)) {
+    // Sign Up strictly requires visited-first consent; returning Sign In users bypass (legacy accounts see the one-time gate after login).
+    if (mode === "signup" && !canSubmitAuthWithConsent(privacyChecked, termsChecked)) {
       setFormError("Review and agree to both the Privacy Policy and Terms of Service to continue.");
       return;
     }
@@ -141,7 +145,7 @@ function AuthPage() {
             // Persist onboarding gate and affirmative DPDP consent directly on the Supabase account.
             data: {
               onboarding_completed: false,
-              legal_version: LEGAL_VERSION,
+              legal_consent_version: LEGAL_CONSENT_VERSION,
               legal_accepted_at: new Date().toISOString(),
             },
           },
@@ -256,8 +260,9 @@ function AuthPage() {
                 />
               )}
 
-              {mode !== "forgot" && (
+              {mode === "signup" && (
                 <LegalConsentCheckboxes
+                  origin="signup"
                   privacyChecked={privacyChecked}
                   termsChecked={termsChecked}
                   onPrivacyChange={setPrivacyChecked}
@@ -271,7 +276,7 @@ function AuthPage() {
 
               <button
                 type="submit"
-                disabled={busy || (mode !== "forgot" && !canSubmitAuthWithConsent(privacyChecked, termsChecked))}
+                disabled={busy || (mode === "signup" && !canSubmitAuthWithConsent(privacyChecked, termsChecked))}
                 className={`${btnPrimary} h-12 w-full`}
               >
                 {busy && <LoaderCircle aria-hidden="true" size={16} className="animate-spin motion-reduce:animate-none" />}
@@ -283,6 +288,40 @@ function AuthPage() {
                       ? "Create account"
                       : "Send reset link"}
               </button>
+
+              {mode === "signin" && (
+                <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-0.5 text-center text-xs text-muted-foreground">
+                  <a
+                    href="/privacy?from=signin"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group inline-flex items-center gap-0.5 rounded-xs underline underline-offset-4 outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Privacy Policy
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      size={12}
+                      strokeWidth={1.75}
+                      className="transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                    />
+                  </a>
+                  <span aria-hidden="true">·</span>
+                  <a
+                    href="/terms?from=signin"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group inline-flex items-center gap-0.5 rounded-xs underline underline-offset-4 outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Terms of Service
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      size={12}
+                      strokeWidth={1.75}
+                      className="transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                    />
+                  </a>
+                </p>
+              )}
             </form>
 
             <div className="mt-5 border-t pt-4 text-sm">

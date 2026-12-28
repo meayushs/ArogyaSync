@@ -1,6 +1,8 @@
 export type LegalDoc = "privacy" | "terms";
+export type LegalOrigin = "signup" | "signin" | "auth" | "overview";
 
 export const LEGAL_VERSION = "Version 1.0";
+export const LEGAL_CONSENT_VERSION = "1.0";
 export const LEGAL_DATE = "December 28, 2026";
 export const LEGAL_JURISDICTION = "Republic of India";
 export const LEGAL_EMAIL = "support.arogyasync@gmail.com";
@@ -116,6 +118,37 @@ export function canToggleLegalCheckbox(doc: LegalDoc, state: LegalConsentState):
 
 export function canSubmitAuthWithConsent(privacyChecked: boolean, termsChecked: boolean): boolean {
   return privacyChecked && termsChecked;
+}
+
+/**
+ * One-time account-backed legal consent gate for existing/legacy accounts:
+ * Returns true when `user_metadata.legal_consent_version !== "1.0"`.
+ * Returning users who already accepted v1.0 bypass it permanently across devices.
+ */
+export function shouldShowLegalConsentGate(
+  meta: { legal_consent_version?: unknown } | undefined | null,
+): boolean {
+  return meta?.legal_consent_version !== LEGAL_CONSENT_VERSION;
+}
+
+export function parseLegalOrigin(raw: unknown): LegalOrigin | undefined {
+  if (raw === "signup" || raw === "signin" || raw === "auth" || raw === "overview") return raw;
+  return undefined;
+}
+
+export type LegalBackTarget =
+  | { to: "/auth"; search: { mode?: "signup" } }
+  | { to: "/"; search: Record<string, never> };
+
+/** Resolves a single-click direct destination for `← Back` (never history-looping). */
+export function resolveLegalBackTarget(
+  from: LegalOrigin | undefined,
+  isSignedIn: boolean,
+): LegalBackTarget {
+  if (from === "signup") return { to: "/auth", search: { mode: "signup" } };
+  if (from === "signin" || from === "auth") return { to: "/auth", search: {} };
+  if (from === "overview") return { to: "/", search: {} };
+  return isSignedIn ? { to: "/", search: {} } : { to: "/auth", search: {} };
 }
 
 export interface CookieRow {

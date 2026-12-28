@@ -6,6 +6,8 @@ export interface SignedInUser {
   name: string;
   /** Account-backed onboarding flag from Supabase user_metadata (false locks to onboarding; true/undefined bypasses). */
   onboardingCompleted?: boolean;
+  /** Account-backed legal consent version accepted by the user (must equal "1.0"). */
+  legalConsentVersion?: string;
 }
 
 async function ask(): Promise<SignedInUser | null> {
@@ -13,11 +15,13 @@ async function ask(): Promise<SignedInUser | null> {
   if (!data.user) return null;
   const name: unknown = data.user.user_metadata["full_name"];
   const rawOnboarding: unknown = data.user.user_metadata["onboarding_completed"];
+  const rawLegalVersion: unknown = data.user.user_metadata["legal_consent_version"];
   return {
     id: data.user.id,
     email: data.user.email ?? "",
     name: typeof name === "string" ? name : "",
     ...(typeof rawOnboarding === "boolean" ? { onboardingCompleted: rawOnboarding } : {}),
+    ...(typeof rawLegalVersion === "string" ? { legalConsentVersion: rawLegalVersion } : {}),
   };
 }
 

@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LegalDocument } from "@/components/app/LegalDocument";
+import { TermsContent } from "@/components/app/LegalDocument";
 
-// Public route (outside /_authenticated) so visitors and Google OAuth reviewers can read it without signing in.
-export const Route = createFileRoute("/terms")({
+// Public route /terms (outside /_authenticated) — accessible without signing in.
+export const Route = createFileRoute("/_legal/terms")({
   head: () => ({
     meta: [
       { title: "Terms of Service & Medical Disclaimer — ArogyaSync" },
@@ -20,5 +20,5 @@ export const Route = createFileRoute("/terms")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: () => <LegalDocument doc="terms" />,
+  component: TermsContent,
 });

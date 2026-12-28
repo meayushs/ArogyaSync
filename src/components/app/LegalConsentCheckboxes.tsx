@@ -12,6 +12,7 @@ import {
   readLegalConsent,
   type LegalConsentState,
   type LegalDoc,
+  type LegalOrigin,
 } from "@/lib/legal";
 import { cn } from "@/lib/utils";
 
@@ -35,11 +36,13 @@ const META: Record<LegalDoc, { href: string; label: string; prompt: string }> = 
  * - Clicking a locked checkbox runs a calm micro-shake and highlights its `↗` link instead of ticking.
  */
 export function LegalConsentCheckboxes({
+  origin = "signup",
   privacyChecked,
   termsChecked,
   onPrivacyChange,
   onTermsChange,
 }: {
+  origin?: LegalOrigin;
   privacyChecked: boolean;
   termsChecked: boolean;
   onPrivacyChange: (checked: boolean) => void;
@@ -146,7 +149,7 @@ export function LegalConsentCheckboxes({
                 I have read and agree to the{" "}
               </span>
               <a
-                href={meta.href}
+                href={`${meta.href}?from=${origin}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => handleOpenLink(doc)}

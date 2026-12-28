@@ -3,9 +3,11 @@ import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { CareDueNotice } from "@/components/app/CareDueNotice";
 import { AppShell } from "@/components/app/AppShell";
+import { LegalConsentGate } from "@/components/app/LegalConsentGate";
 import { ProfileOnboarding } from "@/components/app/ProfileOnboarding";
 import { HealthProvider, useHealth } from "@/lib/health/store";
 import { CareProvider } from "@/lib/health/care-store";
+import { shouldShowLegalConsentGate } from "@/lib/legal";
 import { shouldShowOnboarding } from "@/lib/onboarding";
 import { signedInUser } from "@/lib/session-user";
 
@@ -26,18 +28,35 @@ function SignedInLayout() {
   const { user } = Route.useRouteContext();
   return (
     <HealthProvider key={user.id} userId={user.id} email={user.email} fallbackName={user.name}>
-      <AuthenticatedGate onboardingCompleted={user.onboardingCompleted} />
+      <AuthenticatedGate
+        onboardingCompleted={user.onboardingCompleted}
+        legalConsentVersion={user.legalConsentVersion}
+      />
     </HealthProvider>
   );
 }
 
-function AuthenticatedGate({ onboardingCompleted }: { onboardingCompleted: boolean | undefined }) {
+function AuthenticatedGate({
+  onboardingCompleted,
+  legalConsentVersion,
+}: {
+  onboardingCompleted: boolean | undefined;
+  legalConsentVersion: string | undefined;
+}) {
   const { ready } = useHealth();
+  // One-time legal acceptance gate for legacy accounts without legal_consent_version === "1.0".
+  const [needsLegal, setNeedsLegal] = useState(() =>
+    shouldShowLegalConsentGate({ legal_consent_version: legalConsentVersion }),
+  );
   // Account-backed gate from Supabase user_metadata: false locks to onboarding across devices;
   // true or undefined (existing/legacy accounts) bypasses directly to Overview.
   const [needsOnboarding, setNeedsOnboarding] = useState(() =>
     shouldShowOnboarding({ onboarding_completed: onboardingCompleted }),
   );
+
+  if (needsLegal) {
+    return <LegalConsentGate onAccepted={() => setNeedsLegal(false)} />;
+  }
 
   if (needsOnboarding) {
     if (!ready) {

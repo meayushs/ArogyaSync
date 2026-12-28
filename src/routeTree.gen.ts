@@ -10,10 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as LegalRouteRouteImport } from './routes/_legal/route'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedCaloriesRouteImport } from './routes/_authenticated/calories'
 import { Route as AuthenticatedDailyCareRouteImport } from './routes/_authenticated/daily-care'
@@ -23,6 +22,8 @@ import { Route as AuthenticatedPillsRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTrendsRouteImport } from './routes/_authenticated/trends'
+import { Route as LegalPrivacyRouteImport } from './routes/_legal/privacy'
+import { Route as LegalTermsRouteImport } from './routes/_legal/terms'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiInternalBackupRouteImport } from './routes/api/internal/backup'
 import { Route as ApiInternalMetricsRouteImport } from './routes/api/internal/metrics'
@@ -34,24 +35,18 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LegalRouteRoute = LegalRouteRouteImport.update({
+  id: '/_legal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PrivacyRoute = PrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TermsRoute = TermsRouteImport.update({
-  id: '/terms',
-  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
@@ -99,6 +94,16 @@ const AuthenticatedTrendsRoute = AuthenticatedTrendsRouteImport.update({
   path: '/trends',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const LegalPrivacyRoute = LegalPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => LegalRouteRoute,
+} as any)
+const LegalTermsRoute = LegalTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => LegalRouteRoute,
+} as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
@@ -135,9 +140,7 @@ const ApiAuthGoogleHealthCallbackRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/auth': typeof AuthRoute
-  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/terms': typeof TermsRoute
   '/calories': typeof AuthenticatedCaloriesRoute
   '/daily-care': typeof AuthenticatedDailyCareRoute
   '/kaya': typeof AuthenticatedKayaRoute
@@ -146,6 +149,8 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/trends': typeof AuthenticatedTrendsRoute
+  '/privacy': typeof LegalPrivacyRoute
+  '/terms': typeof LegalTermsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
   '/api/internal/metrics': typeof ApiInternalMetricsRoute
@@ -154,10 +159,9 @@ export interface FileRoutesByFullPath {
   '/api/auth/google-health/': typeof ApiAuthGoogleHealthIndexRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof AuthenticatedIndexRoute
   '/auth': typeof AuthRoute
-  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/terms': typeof TermsRoute
   '/calories': typeof AuthenticatedCaloriesRoute
   '/daily-care': typeof AuthenticatedDailyCareRoute
   '/kaya': typeof AuthenticatedKayaRoute
@@ -166,8 +170,9 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/trends': typeof AuthenticatedTrendsRoute
+  '/privacy': typeof LegalPrivacyRoute
+  '/terms': typeof LegalTermsRoute
   '/api/health': typeof ApiHealthRoute
-  '/': typeof AuthenticatedIndexRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
   '/api/internal/metrics': typeof ApiInternalMetricsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
@@ -177,10 +182,9 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/_legal': typeof LegalRouteRouteWithChildren
   '/auth': typeof AuthRoute
-  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/terms': typeof TermsRoute
   '/_authenticated/calories': typeof AuthenticatedCaloriesRoute
   '/_authenticated/daily-care': typeof AuthenticatedDailyCareRoute
   '/_authenticated/kaya': typeof AuthenticatedKayaRoute
@@ -189,6 +193,8 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/trends': typeof AuthenticatedTrendsRoute
+  '/_legal/privacy': typeof LegalPrivacyRoute
+  '/_legal/terms': typeof LegalTermsRoute
   '/api/health': typeof ApiHealthRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
@@ -202,9 +208,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
-    | '/privacy'
     | '/reset-password'
-    | '/terms'
     | '/calories'
     | '/daily-care'
     | '/kaya'
@@ -213,6 +217,8 @@ export interface FileRouteTypes {
     | '/profile'
     | '/settings'
     | '/trends'
+    | '/privacy'
+    | '/terms'
     | '/api/health'
     | '/api/internal/backup'
     | '/api/internal/metrics'
@@ -221,10 +227,9 @@ export interface FileRouteTypes {
     | '/api/auth/google-health/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/auth'
-    | '/privacy'
     | '/reset-password'
-    | '/terms'
     | '/calories'
     | '/daily-care'
     | '/kaya'
@@ -233,8 +238,9 @@ export interface FileRouteTypes {
     | '/profile'
     | '/settings'
     | '/trends'
+    | '/privacy'
+    | '/terms'
     | '/api/health'
-    | '/'
     | '/api/internal/backup'
     | '/api/internal/metrics'
     | '/api/public/health'
@@ -243,10 +249,9 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_authenticated'
+    | '/_legal'
     | '/auth'
-    | '/privacy'
     | '/reset-password'
-    | '/terms'
     | '/_authenticated/calories'
     | '/_authenticated/daily-care'
     | '/_authenticated/kaya'
@@ -255,6 +260,8 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/_authenticated/settings'
     | '/_authenticated/trends'
+    | '/_legal/privacy'
+    | '/_legal/terms'
     | '/api/health'
     | '/_authenticated/'
     | '/api/internal/backup'
@@ -266,10 +273,9 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  LegalRouteRoute: typeof LegalRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
-  PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  TermsRoute: typeof TermsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiInternalBackupRoute: typeof ApiInternalBackupRoute
   ApiInternalMetricsRoute: typeof ApiInternalMetricsRoute
@@ -287,6 +293,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_legal': {
+      id: '/_legal'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof LegalRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -294,25 +307,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/privacy': {
-      id: '/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terms': {
-      id: '/terms'
-      path: '/terms'
-      fullPath: '/terms'
-      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/': {
@@ -377,6 +376,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/trends'
       preLoaderRoute: typeof AuthenticatedTrendsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_legal/privacy': {
+      id: '/_legal/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof LegalPrivacyRouteImport
+      parentRoute: typeof LegalRouteRoute
+    }
+    '/_legal/terms': {
+      id: '/_legal/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof LegalTermsRouteImport
+      parentRoute: typeof LegalRouteRoute
     }
     '/api/health': {
       id: '/api/health'
@@ -450,12 +463,25 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface LegalRouteRouteChildren {
+  LegalPrivacyRoute: typeof LegalPrivacyRoute
+  LegalTermsRoute: typeof LegalTermsRoute
+}
+
+const LegalRouteRouteChildren: LegalRouteRouteChildren = {
+  LegalPrivacyRoute: LegalPrivacyRoute,
+  LegalTermsRoute: LegalTermsRoute,
+}
+
+const LegalRouteRouteWithChildren = LegalRouteRoute._addFileChildren(
+  LegalRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  LegalRouteRoute: LegalRouteRouteWithChildren,
   AuthRoute: AuthRoute,
-  PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  TermsRoute: TermsRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiInternalBackupRoute: ApiInternalBackupRoute,
   ApiInternalMetricsRoute: ApiInternalMetricsRoute,

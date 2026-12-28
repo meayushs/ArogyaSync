@@ -59,8 +59,8 @@ export function SiteFooter() {
             <div>
               <div className={heading}>Support</div>
               <ul className="mt-4 grid gap-2.5 max-md:mt-2 max-md:gap-0">
-                <li><Link to="/privacy" className={item}>Privacy</Link></li>
-                <li><Link to="/terms" className={item}>Terms</Link></li>
+                <li><Link to="/privacy" search={{ from: "overview" }} className={item}>Privacy</Link></li>
+                <li><Link to="/terms" search={{ from: "overview" }} className={item}>Terms</Link></li>
                 <li><a href={CONTACT} className={item}>Contact</a></li>
               </ul>
             </div>
