@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { LoaderCircle, MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuthField, AuthLayout } from "@/components/app/AuthLayout";
+import { LegalConsentCheckboxes } from "@/components/app/LegalConsentCheckboxes";
 import { btnPrimary } from "@/components/app/styles";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -13,6 +14,7 @@ import {
   type FieldErrors,
 } from "@/lib/auth-rules";
 import { ContentReveal } from "@/components/craft/ContentReveal";
+import { LEGAL_VERSION, canSubmitAuthWithConsent } from "@/lib/legal";
 import { forgetSignedInUser } from "@/lib/session-user";
 
 export const Route = createFileRoute("/auth")({
@@ -43,6 +45,8 @@ function AuthPage() {
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [privacyChecked, setPrivacyChecked] = useState(false);
+  const [termsChecked, setTermsChecked] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -105,6 +109,10 @@ function AuthPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy || resending) return;
+    if (mode !== "forgot" && !canSubmitAuthWithConsent(privacyChecked, termsChecked)) {
+      setFormError("Review and agree to both the Privacy Policy and Terms of Service to continue.");
+      return;
+    }
     setFormError(null);
     const found: FieldErrors =
       mode === "signup"
@@ -130,8 +138,12 @@ function AuthPage() {
           password,
           options: {
             emailRedirectTo: window.location.origin,
-            // Persist onboarding gate directly on the Supabase account for cross-device enforcement.
-            data: { onboarding_completed: false },
+            // Persist onboarding gate and affirmative DPDP consent directly on the Supabase account.
+            data: {
+              onboarding_completed: false,
+              legal_version: LEGAL_VERSION,
+              legal_accepted_at: new Date().toISOString(),
+            },
           },
         });
         if (error) return setFormError(authMessage(error.message));
@@ -244,11 +256,24 @@ function AuthPage() {
                 />
               )}
 
+              {mode !== "forgot" && (
+                <LegalConsentCheckboxes
+                  privacyChecked={privacyChecked}
+                  termsChecked={termsChecked}
+                  onPrivacyChange={setPrivacyChecked}
+                  onTermsChange={setTermsChecked}
+                />
+              )}
+
               <p role="alert" className="min-h-5 text-sm text-zone-danger">
                 {formError}
               </p>
 
-              <button type="submit" disabled={busy} className={`${btnPrimary} h-12 w-full`}>
+              <button
+                type="submit"
+                disabled={busy || (mode !== "forgot" && !canSubmitAuthWithConsent(privacyChecked, termsChecked))}
+                className={`${btnPrimary} h-12 w-full`}
+              >
                 {busy && <LoaderCircle aria-hidden="true" size={16} className="animate-spin motion-reduce:animate-none" />}
                 {busy
                   ? "One moment"

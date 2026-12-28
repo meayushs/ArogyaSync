@@ -6,8 +6,6 @@ import { FloralDoodle } from "./FloralDoodle";
 const heading = "text-sm font-semibold";
 const item =
   "inline-flex items-center rounded-full text-sm text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11";
-// Pages that do not exist yet are shown as plain text so nothing leads to a missing page.
-const pending = "inline-flex items-center text-sm text-muted-foreground/60 max-md:min-h-11";
 
 const CONTACT = "mailto:contact@arogyasync.app";
 // "#" marks a profile that has no address yet: the icon shows but does not move the page.
@@ -61,11 +59,8 @@ export function SiteFooter() {
             <div>
               <div className={heading}>Support</div>
               <ul className="mt-4 grid gap-2.5 max-md:mt-2 max-md:gap-0">
-                {["Privacy", "Terms"].map((label) => (
-                  <li key={label}>
-                    <span aria-disabled="true" className={pending}>{label}</span>
-                  </li>
-                ))}
+                <li><Link to="/privacy" className={item}>Privacy</Link></li>
+                <li><Link to="/terms" className={item}>Terms</Link></li>
                 <li><a href={CONTACT} className={item}>Contact</a></li>
               </ul>
             </div>
