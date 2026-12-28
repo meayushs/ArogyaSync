@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { IconMorph } from "@/components/craft/IconMorph";
 import { TactileRadio } from "@/components/craft/TactileRadio";
-import { VOICE_SAMPLES, mergeSpeechResults, type SpeechResultItem } from "@/lib/health/voice";
+import { VOICE_SAMPLES_BY_LANGUAGE, mergeSpeechResults, type SpeechResultItem, type VoiceLanguage } from "@/lib/health/voice";
 import { btnQuiet, inputCls } from "./styles";
 
 type Recognition = {
@@ -35,7 +35,7 @@ export function SpeechInput({
   maxLength?: number;
   scrim?: boolean;
 }) {
-  const [language, setLanguage] = useState("hinglish");
+  const [language, setLanguage] = useState<VoiceLanguage>("hinglish");
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
@@ -161,9 +161,9 @@ export function SpeechInput({
           setLanguage(v);
         }}
         options={[
-          { value: "hinglish", label: "Hinglish" },
-          { value: "hindi", label: "हिन्दी" },
-          { value: "english", label: "English" },
+          { value: "hinglish" as const, label: "Hinglish" },
+          { value: "hindi" as const, label: "हिन्दी" },
+          { value: "english" as const, label: "English" },
         ]}
       />
       <div className="flex items-center gap-4 max-sm:flex-col max-sm:items-stretch max-sm:gap-2.5">
@@ -213,7 +213,7 @@ export function SpeechInput({
       {samples && (
         <div className="grid gap-2">
           <p className="text-xs text-muted-foreground">Try a sample phrase · nothing is saved yet</p>
-          {VOICE_SAMPLES.map((s) => (
+          {VOICE_SAMPLES_BY_LANGUAGE[language].map((s) => (
             <button
               key={s}
               type="button"

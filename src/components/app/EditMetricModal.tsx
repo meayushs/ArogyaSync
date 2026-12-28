@@ -2,7 +2,7 @@ import { PencilLine } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { RefinedModal } from "@/components/craft/RefinedModal";
-import { checkEdits, editableValues, type ValueEdit } from "@/lib/health/edit";
+import { checkEdits, editableValues, sanitizeSpo2Input, type ValueEdit } from "@/lib/health/edit";
 import { entryTitle } from "@/lib/health/format";
 import { useHealth } from "@/lib/health/store";
 import type { Entry } from "@/lib/health/types";
@@ -73,7 +73,11 @@ export function EditMetricModal({ entry, onClose }: { entry: Entry | null; onClo
               inputMode="decimal"
               value={draft[id(v)] ?? String(v.value)}
               onChange={(e) => {
-                const value = e.target.value.replace(/[^\d.]/g, "").slice(0, 8);
+                const prev = draft[id(v)] ?? String(v.value);
+                const value =
+                  v.key === "spo2"
+                    ? sanitizeSpo2Input(e.target.value, prev)
+                    : e.target.value.replace(/[^\d.]/g, "").slice(0, 8);
                 setDraft((d) => ({ ...d, [id(v)]: value }));
                 setError(null);
               }}

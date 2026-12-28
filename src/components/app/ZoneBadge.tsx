@@ -1,5 +1,5 @@
 import type { Zone } from "@/lib/health/types";
-import { ZONE_COLOR, ZONE_LABEL } from "@/lib/health/zones";
+import { ZONE_COLOR, zoneBadgeLabel } from "@/lib/health/zones";
 import { cn } from "@/lib/utils";
 
 const tone: Record<Zone, string> = {
@@ -8,11 +8,11 @@ const tone: Record<Zone, string> = {
   danger: "bg-zone-danger-tint text-zone-danger",
 };
 
-export function ZoneBadge({ zone, className }: { zone: Zone; className?: string }) {
+export function ZoneBadge({ zone, metric, className }: { zone: Zone; metric?: string | undefined; className?: string }) {
   return (
     <span className={cn("inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium", tone[zone], className)}>
       <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: ZONE_COLOR[zone] }} />
-      {zone === "danger" ? "High" : ZONE_LABEL[zone]}
+      {zoneBadgeLabel(zone, metric)}
     </span>
   );
 }

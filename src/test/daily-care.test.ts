@@ -1,5 +1,5 @@
 import { beforeEach,describe,expect,it,vi } from 'vitest';
-import { parseVoice,normalizeVoice,voiceValuesSchema,appendSpeechSegment,mergeSpeechResults } from '@/lib/health/voice';
+import { VOICE_SAMPLES_BY_LANGUAGE,parseVoice,normalizeVoice,voiceValuesSchema,appendSpeechSegment,mergeSpeechResults } from '@/lib/health/voice';
 import { medicationSchema,medicationIcs,adherence,dateShift,quietAt,scheduledOn,doseBlock,type Medication } from '@/lib/health/medications';
 import { putMedication,dropMedication,logDose,careExportPage,readCare } from '@/lib/care.server';
 const state=vi.hoisted(()=>({docs:new Map<string,Record<string,unknown>>()}));
@@ -20,6 +20,16 @@ describe('Hindi and Hinglish voice review',()=>{
  it('reads Hindi and Devanagari numerals',()=>expect(parseVoice('खाली पेट शुगर १०४ और बीपी १२४ बाय ८२, पल्स ७४')).toEqual({glucose:104,glucoseType:'fasting',systolic:124,diastolic:82,heartRate:74}));
  it('reads spoken Hindi numbers',()=>expect(parseVoice('बीपी एक सौ बीस बाय अस्सी और पल्स चौहत्तर')).toEqual({systolic:120,diastolic:80,heartRate:74}));
  it('reads English numbers and fractions',()=>expect(parseVoice('blood pressure one hundred twenty over eighty pulse seventy four')).toEqual({systolic:120,diastolic:80,heartRate:74}));
+ it('parses every localized sample phrase for Hinglish, Hindi, and English',()=>{
+  const expected=[
+   {glucose:104,glucoseType:'fasting',systolic:124,diastolic:82},
+   {spo2:98,heartRate:74},
+   {glucose:156,glucoseType:'post',systolic:120,diastolic:80},
+  ];
+  for (const lang of ['hinglish','hindi','english'] as const) {
+   expect(VOICE_SAMPLES_BY_LANGUAGE[lang].map(parseVoice)).toEqual(expected);
+  }
+ });
  it('does not invent missing glucose timing',()=>expect(parseVoice('sugar 104')).toEqual({glucose:104}));
  it('rejects implausible readings and extraneous JSON fields',()=>{expect(parseVoice('BP 900 by 800 and SpO2 200')).toEqual({});expect(voiceValuesSchema.safeParse({glucose:104,userId:'someone'}).success).toBe(false);});
  it('does not save arbitrary numbers without vital labels',()=>expect(parseVoice('I walked 120 steps at 80 minutes')).toEqual({}));

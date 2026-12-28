@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { TactileRadio } from "@/components/craft/TactileRadio";
 import { TactileSlider } from "@/components/craft/TactileSlider";
+import { sanitizeSpo2Input } from "@/lib/health/edit";
 import { newId, useHealth } from "@/lib/health/store";
 import type { GlucoseType, VitalsEntry } from "@/lib/health/types";
 import { METRICS, glucoseZone, heartRateZone, systolicZone } from "@/lib/health/zones";
@@ -112,15 +113,24 @@ export function VitalsForm() {
       <fieldset className="grid gap-3">
         <legend className="mb-3 flex w-full flex-wrap items-center justify-between gap-3">
           <span className="text-sm font-medium">Heart, oxygen and body mass</span>
-          <span className="flex h-6 items-center gap-2">
-            {h !== undefined && h >= 30 && h <= 220 && heartRateZone(h) !== "normal" && <ZoneBadge zone={heartRateZone(h)} />}
-            {o !== undefined && o >= 50 && o <= 100 && METRICS.spo2.zone(o) !== "normal" && <ZoneBadge zone={METRICS.spo2.zone(o)} />}
+          <span className="flex h-6 items-center gap-2 max-sm:h-auto max-sm:min-h-6 max-sm:flex-wrap">
+            {h !== undefined && h >= 30 && h <= 220 && heartRateZone(h) !== "normal" && <ZoneBadge zone={heartRateZone(h)} metric="heartRate" />}
+            {o !== undefined && o >= 50 && o <= 100 && METRICS.spo2.zone(o) !== "normal" && <ZoneBadge zone={METRICS.spo2.zone(o)} metric="spo2" />}
             {b !== undefined && b >= 10 && b <= 70 && METRICS.bmi.zone(b) !== "normal" && <ZoneBadge zone={METRICS.bmi.zone(b)} />}
           </span>
         </legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field id="hr" label="Heart rate" unit="bpm" value={heartRate} onChange={setHeartRate} placeholder="72" min={30} max={220} />
-          <Field id="spo2" label="SpO2" unit="%" value={spo2} onChange={setSpo2} placeholder="98" min={50} max={100} />
+          <Field
+            id="spo2"
+            label="SpO2"
+            unit="%"
+            value={spo2}
+            onChange={(next) => setSpo2(sanitizeSpo2Input(next, spo2))}
+            placeholder="98"
+            min={50}
+            max={100}
+          />
           <Field id="bmi" label="BMI" unit="" value={bmi} onChange={setBmi} placeholder="23.5" min={10} max={70} step={0.1} />
         </div>
       </fieldset>
@@ -157,7 +167,9 @@ function Field({ id, label, unit, value, onChange, placeholder, min, max, step =
           id={id}
           inputMode="decimal"
           value={value}
-          onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, "").slice(0, 5))}
+          onChange={(e) =>
+            onChange(id === "spo2" ? e.target.value : e.target.value.replace(/[^\d.]/g, "").slice(0, 5))
+          }
           placeholder={placeholder}
           className={`${inputCls} num h-12 pr-14 text-lg`}
         />

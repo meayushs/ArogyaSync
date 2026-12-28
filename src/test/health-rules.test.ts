@@ -3,6 +3,7 @@ import { reviewStatus } from "@/components/app/LabScanner";
 import { validateVitals } from "@/components/app/VitalsForm";
 import { RESEND_WAIT_SECONDS, authMessage, countdownText, signUpErrors } from "@/lib/auth-rules";
 import { buildDietaryCorrectionPrompt, checkDietaryCompliance, detectChatDiets, resolveEffectiveDiets } from "@/lib/health/diet";
+import { sanitizeSpo2Input } from "@/lib/health/edit";
 import { DEFAULT_SETTINGS, DIET_LABEL, DIET_RULE, EMPTY_PROFILE, UNSET_DIET_RULE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
 import { isIndianHomeFood, questionDraft, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, extractQualitativeAndTitres, parseCrpReading, parseLabText } from "@/lib/health/lab-parser";
@@ -14,7 +15,7 @@ import { buildSeed } from "@/lib/health/seed";
 import { isStepReadyToContinue, ONBOARDING_STEPS } from "@/lib/onboarding";
 import { bmiBaselineScore, buildSnapshot, computeHealthScore, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
 import { addStepTotals, addWatchPoints, checkupFromWatchDay, civilFilter, dayStamp, localDay, rollUpBody, sampleWatchWeek, sleepText, watchDayWrite, watchDays, watchWindow, wearerClock, type WatchFold } from "@/lib/health/watch";
-import { METRICS, crpZone, glucoseZone, normalizeCrpToMgL, systolicZone } from "@/lib/health/zones";
+import { METRICS, crpZone, glucoseZone, normalizeCrpToMgL, systolicZone, zoneBadgeLabel } from "@/lib/health/zones";
 describe("Overview AI question handoff", () => {
   it("preserves a typed question as an editable draft", () => {
     expect(questionDraft("  What do my values mean?  ")).toBe("What do my values mean?");
@@ -1024,53 +1025,110 @@ describe("Vitals Trends ranges and filters", () => {
     expect(checkDietaryCompliance(safeInsight, ["vegetarian"]).ok).toBe(true);
   });
 
-  it("computes N/A when empty, graded BMI baseline after sign-up, and proportional multi-vital scores", () => {
+  it("withholds overall health score until a blood report is entered (never BMI-only)", () => {
     // 1. Empty profile -> N/A (never 0% High).
     const emptySnap = buildSnapshot([], now, "female");
     const emptyPanels = panelSummaries(emptySnap, "female");
-    expect(computeHealthScore(emptyPanels, emptySnap)).toMatchObject({
+    expect(computeHealthScore(emptyPanels, emptySnap, [])).toMatchObject({
       score: null,
       zone: null,
+      hasBloodReport: false,
       bmiOnly: false,
       label: "No data yet",
     });
 
-    // 2. BMI-only profiles (normal, borderline, severe) -> valid graded score, never 0%.
-    const bmiOnlyScore = (bmi: number) => {
-      const snap = buildSnapshot(
-        [{ id: "bmi-1", kind: "vitals", at: new Date(now).toISOString(), bmi }],
-        now,
-        "male",
-      );
-      return computeHealthScore(panelSummaries(snap, "male"), snap);
-    };
+    // 2. BMI-only profiles after onboarding -> N/A, never a BMI-based percentage.
+    for (const bmi of [22, 26.5, 33]) {
+      const entries: Entry[] = [{ id: "bmi-1", kind: "vitals", at: new Date(now).toISOString(), bmi }];
+      const snap = buildSnapshot(entries, now, "male");
+      expect(computeHealthScore(panelSummaries(snap, "male"), snap, entries)).toMatchObject({
+        score: null,
+        zone: null,
+        hasBloodReport: false,
+        bmiOnly: true,
+        label: "Add report",
+      });
+    }
     expect(bmiBaselineScore(22).zone).toBe("normal");
-    expect(bmiOnlyScore(22)).toMatchObject({ zone: "normal", bmiOnly: true, label: "Normal" });
-    expect(bmiOnlyScore(22).score).toBeGreaterThanOrEqual(88);
 
-    const borderline = bmiOnlyScore(26.5);
-    expect(borderline).toMatchObject({ zone: "borderline", bmiOnly: true, label: "Borderline" });
-    expect(borderline.score).toBeGreaterThanOrEqual(65);
-    expect(borderline.score).toBeLessThanOrEqual(78);
+    // 3. Home vitals without a blood report -> still withheld until a blood report is entered.
+    const vitalsOnly: Entry[] = [
+      { id: "v-1", kind: "vitals", at: new Date(now).toISOString(), systolic: 118, diastolic: 76, spo2: 98, bmi: 26.5 },
+    ];
+    const vitalsSnap = buildSnapshot(vitalsOnly, now, "male");
+    expect(computeHealthScore(panelSummaries(vitalsSnap, "male"), vitalsSnap, vitalsOnly)).toMatchObject({
+      score: null,
+      zone: null,
+      hasBloodReport: false,
+      bmiOnly: false,
+      label: "Add report",
+    });
 
-    const severe = bmiOnlyScore(33);
-    expect(severe).toMatchObject({ zone: "danger", bmiOnly: true, label: "High" });
-    expect(severe.score).toBeGreaterThanOrEqual(40);
-    expect(severe.score).toBeLessThanOrEqual(55);
-
-    // 3. Multi-vital weighted score (Normal 100, Borderline 68 -> avg 84 Normal).
-    const mixedSnap = buildSnapshot(
-      [
-        { id: "m-1", kind: "vitals", at: new Date(now).toISOString(), systolic: 118, diastolic: 76, bmi: 26.5 },
-      ],
-      now,
-      "male",
-    );
-    expect(computeHealthScore(panelSummaries(mixedSnap, "male"), mixedSnap)).toMatchObject({
-      score: 84,
+    // 4. Once a blood report is entered -> proportional weighted score (Normal 100, Borderline 68 -> avg 84 Normal).
+    const withReport: Entry[] = [
+      { id: "m-1", kind: "vitals", at: new Date(now).toISOString(), systolic: 118, diastolic: 76, bmi: 26.5 },
+      {
+        id: "lab-1",
+        kind: "lab",
+        at: new Date(now).toISOString(),
+        title: "Full body blood test",
+        source: "Lab",
+        metrics: [{ key: "hemoglobin", value: 14.5 }, { key: "hba1c", value: 5.4 }],
+      },
+    ];
+    const mixedSnap = buildSnapshot(withReport, now, "male");
+    expect(computeHealthScore(panelSummaries(mixedSnap, "male"), mixedSnap, withReport)).toMatchObject({
+      score: 92,
       zone: "normal",
+      hasBloodReport: true,
       bmiOnly: false,
     });
+
+    // Fallback without entries arg checks whether any non-vitals lab panel is measured.
+    expect(computeHealthScore(panelSummaries(vitalsSnap, "male"), vitalsSnap)).toMatchObject({
+      score: null,
+      zone: null,
+      hasBloodReport: false,
+      label: "Add report",
+    });
+    expect(computeHealthScore(panelSummaries(mixedSnap, "male"), mixedSnap)).toMatchObject({
+      score: 92,
+      zone: "normal",
+      hasBloodReport: true,
+    });
+  });
+
+  it("prevents typing SpO2 values beyond 100", () => {
+    expect(sanitizeSpo2Input("", "9")).toBe("");
+    expect(sanitizeSpo2Input("9", "")).toBe("9");
+    expect(sanitizeSpo2Input("98", "9")).toBe("98");
+    expect(sanitizeSpo2Input("98.", "98")).toBe("98.");
+    expect(sanitizeSpo2Input("98.5", "98.")).toBe("98.5");
+    expect(sanitizeSpo2Input("98..5", "98.")).toBe("98.5");
+    expect(sanitizeSpo2Input("100", "10")).toBe("100");
+    // Single keystroke past 100 is ignored so the value never exceeds 100.
+    expect(sanitizeSpo2Input("1000", "100")).toBe("100");
+    expect(sanitizeSpo2Input("100.", "100")).toBe("100");
+    expect(sanitizeSpo2Input("100.5", "100")).toBe("100");
+    expect(sanitizeSpo2Input("105", "10")).toBe("10");
+    expect(sanitizeSpo2Input("999", "99")).toBe("99");
+    // Pasting a number above 100 clamps to 100.
+    expect(sanitizeSpo2Input("150", "")).toBe("100");
+    expect(sanitizeSpo2Input("abc", "")).toBe("");
+  });
+
+  it("shows Borderline risk and High risk for SpO2 and heart rate only", () => {
+    expect(zoneBadgeLabel("normal", "spo2")).toBe("Normal");
+    expect(zoneBadgeLabel("borderline", "spo2")).toBe("Borderline risk");
+    expect(zoneBadgeLabel("danger", "spo2")).toBe("High risk");
+    expect(zoneBadgeLabel("borderline", "heartRate")).toBe("Borderline risk");
+    expect(zoneBadgeLabel("danger", "heartRate")).toBe("High risk");
+    expect(zoneBadgeLabel("borderline", "heart_rate")).toBe("Borderline risk");
+    expect(zoneBadgeLabel("danger", "heart_rate")).toBe("High risk");
+    // Other metrics keep their existing badge text.
+    expect(zoneBadgeLabel("borderline", "bmi")).toBe("Borderline");
+    expect(zoneBadgeLabel("danger", "bmi")).toBe("High");
+    expect(zoneBadgeLabel("danger")).toBe("High");
   });
 
   it("enforces strict Continue validation and mandatory vs skippable onboarding steps", () => {

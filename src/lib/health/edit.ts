@@ -71,3 +71,23 @@ export function withEdits(entry: Entry, edits: ValueEdit[]): Entry {
   for (const e of edits) checkup.panels[e.panel][e.key] = e.value;
   return entryFromCheckup(checkup) ?? entry;
 }
+
+/** Sanitizes live SpO2 text input so values above 100 cannot be entered on mobile or desktop. */
+export function sanitizeSpo2Input(raw: string, previous = ""): string {
+  const stripped = raw.replace(/[^\d.]/g, "");
+  const dot = stripped.indexOf(".");
+  const normalized = dot === -1 ? stripped : `${stripped.slice(0, dot + 1)}${stripped.slice(dot + 1).replace(/\./g, "")}`;
+  if (normalized === "") return "";
+  const sliced = normalized.slice(0, 5);
+  if (sliced === ".") return ".";
+  const numeric = Number(sliced);
+  if (!Number.isFinite(numeric)) return previous;
+  if (numeric > 100) {
+    // On a single keystroke that would push past 100, ignore it instead of jumping unexpectedly.
+    if (raw.length <= previous.length + 1) return previous;
+    return "100";
+  }
+  // 100 is already the maximum, so disallow a trailing decimal point that suggests values above 100.
+  if (numeric === 100 && sliced.includes(".")) return "100";
+  return sliced;
+}

@@ -296,6 +296,19 @@ export const ZONE_LABEL: Record<Zone, string> = {
   danger: "Danger zone",
 };
 
+const RISK_LABEL_METRICS = new Set(["spo2", "heartRate", "heart_rate"]);
+
+export function isRiskLabelMetric(metric?: string): boolean {
+  return metric !== undefined && RISK_LABEL_METRICS.has(metric);
+}
+
+/** Display text for a zone badge; SpO2 and heart rate show "Borderline risk" / "High risk". */
+export function zoneBadgeLabel(zone: Zone, metric?: string): string {
+  if (zone === "normal") return "Normal";
+  if (isRiskLabelMetric(metric)) return zone === "danger" ? "High risk" : "Borderline risk";
+  return zone === "danger" ? "High" : ZONE_LABEL[zone];
+}
+
 export const ZONE_COLOR: Record<Zone, string> = {
   normal: "var(--chart-1)",
   borderline: "var(--chart-2)",

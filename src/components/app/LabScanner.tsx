@@ -8,6 +8,7 @@ import { RefinedModal } from "@/components/craft/RefinedModal";
 import { Stepper } from "@/components/craft/Stepper";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { sanitizeSpo2Input } from "@/lib/health/edit";
 import { SAMPLE_LAB_TEXT, parseLabText, type ParsedLab } from "@/lib/health/lab-parser";
 import { FAILURE_TEXT } from "@/lib/health/kaya";
 import { UPLOAD_ACCEPT, fileProblem } from "@/lib/health/moderation";
@@ -445,7 +446,10 @@ export function LabScanner() {
                         placeholder="–"
                         aria-invalid={problem || undefined}
                         onChange={(e) => {
-                          const value = e.target.value.replace(/[^\d.]/g, "").slice(0, 8);
+                          const value =
+                            r.key === "spo2"
+                              ? sanitizeSpo2Input(e.target.value, r.value)
+                              : e.target.value.replace(/[^\d.]/g, "").slice(0, 8);
                           setRows((list) => list.map((x) => (x.id === r.id ? { ...x, value } : x)));
                         }}
                         className={cn(
@@ -464,7 +468,7 @@ export function LabScanner() {
                         ) : status === "plain" ? (
                           <span className="text-xs text-muted-foreground">No band</span>
                         ) : status ? (
-                          <ZoneBadge zone={status} className="h-5 px-2 text-[11px]" />
+                          <ZoneBadge zone={status} metric={r.key} className="h-5 px-2 text-[11px]" />
                         ) : (
                           <span className={cn("text-xs", showProblems ? "text-zone-danger" : "text-muted-foreground")}>Enter a value</span>
                         )}
