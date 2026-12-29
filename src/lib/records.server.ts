@@ -1,19 +1,22 @@
-import type { Db } from "mongodb";
-import { PAGE_SIZE, cursorFilter, type RecordCursor } from "./production";
+import { PAGE_SIZE, type RecordCursor } from "./production";
 import { logEvent } from "./production.server";
 import { PANEL_NAMES, checkupSchema, type Checkup, type PanelName } from "./health/rows";
 import { profileFromStored, settingsFromStored, type ProfileFields, type Settings } from "./health/profile";
-import { MongoError, withDb, type MongoFailure } from "./mongo.server";
+import { DbError, pgErrorCode, withPg, type DbFailure, type PgClient } from "./db.server";
 
-// Collections: users { userId, email, createdAt, the health profile fields, settings }, checkups, ai_consultations.
-// Every query is filtered by the signed-in user's id, which comes from their verified token.
+// Tables: profiles, checkups, ai_consultations (Supabase Postgres with strict RLS auth.uid() = user_id).
 
-interface CheckupDoc extends Omit<Checkup, "id" | "recordedAt"> {
-  _id: string;
-  userId: string;
-  recordedAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
+interface CheckupRow {
+  id: string;
+  user_id?: string;
+  recorded_at: string;
+  source: Checkup["source"];
+  panels: Checkup["panels"];
+  raw_file_name: string | null;
+  kind: Checkup["kind"];
+  title: string | null;
+  origin: Checkup["origin"] | null;
+  note: string | null;
 }
 
 export interface UserProfile extends ProfileFields {
@@ -23,22 +26,22 @@ export interface UserProfile extends ProfileFields {
   settings: Settings;
 }
 
-export type RecordsFailure = MongoFailure | "not_found" | "already_saved";
+export type RecordsFailure = DbFailure | "not_found" | "already_saved";
 export type RecordsResult<T> = ({ ok: true } & T) | { ok: false; reason: RecordsFailure };
 
-const checkups = (db: Db) => db.collection<CheckupDoc>("checkups");
+const CHECKUP_SELECT = "id, recorded_at, source, panels, raw_file_name, kind, title, origin, note";
 
-function present(doc: CheckupDoc): Checkup {
+function present(row: CheckupRow): Checkup {
   return {
-    id: doc._id,
-    recordedAt: doc.recordedAt.toISOString(),
-    source: doc.source,
-    panels: doc.panels,
-    rawFileName: doc.rawFileName ?? null,
-    kind: doc.kind,
-    title: doc.title ?? null,
-    origin: doc.origin ?? null,
-    note: doc.note ?? null,
+    id: row.id,
+    recordedAt: row.recorded_at,
+    source: row.source,
+    panels: row.panels,
+    rawFileName: row.raw_file_name ?? null,
+    kind: row.kind,
+    title: row.title ?? null,
+    origin: row.origin ?? null,
+    note: row.note ?? null,
   };
 }
 
@@ -49,15 +52,21 @@ export async function attempt<T extends object>(
   try {
     return await run();
   } catch (error) {
-    if (error instanceof MongoError) return { ok: false, reason: error.reason };
+    if (error instanceof DbError) return { ok: false, reason: error.reason };
     throw error;
   }
 }
 
-// Wide enough for years of daily watch records, so "All" on Vitals Trends is never cut short.
-export async function readCheckups(db: Db, userId: string, limit = 5000) {
-  const docs = await checkups(db).find({ userId }, { projection: { userId: 0, createdAt: 0, updatedAt: 0 } }).sort({ recordedAt: -1 }).limit(limit).toArray();
-  return docs.map(present);
+export async function readCheckups(db: PgClient, userId: string, limit = 5000): Promise<Checkup[]> {
+  const { data, error } = await db
+    .from("checkups")
+    .select(CHECKUP_SELECT)
+    .eq("user_id", userId)
+    .order("recorded_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit);
+  if (error) throw new DbError("unavailable");
+  return ((data ?? []) as CheckupRow[]).map(present);
 }
 
 interface Claims {
@@ -65,8 +74,33 @@ interface Claims {
   user_metadata?: unknown;
 }
 
+function profileFieldsFromRow(row: Record<string, unknown>, fallbackName: string): UserProfile {
+  const stored: Record<string, unknown> = {
+    name: row["full_name"] ?? row["name"] ?? fallbackName,
+    age: row["age"],
+    sex: row["sex"],
+    heightCm: row["height_cm"],
+    weightKg: row["weight_kg"],
+    bloodGroup: row["blood_group"],
+    conditions: row["conditions"],
+    medications: row["medications"],
+    allergies: row["allergies"],
+    diet: row["diet"],
+    avatar: row["avatar"],
+  };
+  const fields = profileFromStored(stored);
+  return {
+    ...fields,
+    name: fields.name || fallbackName,
+    userId: String(row["id"] ?? ""),
+    email: typeof row["email"] === "string" ? row["email"] : "",
+    createdAt: typeof row["created_at"] === "string" ? row["created_at"] : null,
+    settings: settingsFromStored(row["settings"]),
+  };
+}
+
 /** Reads the user's profile, creating it from their sign-up details on first use. */
-export async function readProfile(db: Db, userId: string, claims: Claims): Promise<UserProfile> {
+export async function readProfile(db: PgClient, userId: string, claims: Claims): Promise<UserProfile> {
   const meta =
     typeof claims.user_metadata === "object" && claims.user_metadata !== null
       ? (claims.user_metadata as Record<string, unknown>)
@@ -75,84 +109,142 @@ export async function readProfile(db: Db, userId: string, claims: Claims): Promi
   const age = Number(meta["age"]);
   const sex = meta["sex"];
   const email = typeof claims.email === "string" ? claims.email : "";
-  const doc = await db.collection("users").findOneAndUpdate(
-    { userId },
-    {
-      $set: { email },
-      $setOnInsert: {
-        userId,
-        name,
-        ...(Number.isInteger(age) && age > 0 && age < 130 ? { age } : {}),
-        ...(sex === "female" || sex === "male" || sex === "other" ? { sex } : {}),
-        createdAt: new Date(),
-      },
-    },
-    { upsert: true, returnDocument: "after" },
-  );
-  const stored: Record<string, unknown> = doc ?? {};
-  const fields = profileFromStored(stored);
-  return {
-    ...fields,
-    name: fields.name || name,
-    userId,
-    email,
-    createdAt: stored["createdAt"] instanceof Date ? stored["createdAt"].toISOString() : null,
-    settings: settingsFromStored(stored["settings"]),
-  };
+
+  const { data: existing, error: readErr } = await db
+    .from("profiles")
+    .select("*")
+    .eq("id", userId)
+    .maybeSingle();
+  if (readErr) throw new DbError("unavailable");
+
+  if (!existing) {
+    const insertRow = {
+      id: userId,
+      full_name: name,
+      email,
+      ...(Number.isInteger(age) && age > 0 && age < 130 ? { age } : {}),
+      ...(sex === "female" || sex === "male" || sex === "other" ? { sex } : {}),
+    };
+    const { data: created, error: insErr } = await db
+      .from("profiles")
+      .upsert(insertRow, { onConflict: "id" })
+      .select("*")
+      .single();
+    if (insErr) throw new DbError("unavailable");
+    return { ...profileFieldsFromRow(created as Record<string, unknown>, name), userId, email };
+  }
+
+  const row = existing as Record<string, unknown>;
+  if (email && row["email"] !== email) {
+    await db.from("profiles").update({ email, updated_at: new Date().toISOString() }).eq("id", userId);
+    row["email"] = email;
+  }
+  return { ...profileFieldsFromRow(row, name), userId, email: email || String(row["email"] ?? "") };
 }
 
-export const loadProfile = (userId: string, claims: Claims) =>
+export const loadProfile = (db: PgClient, userId: string, claims: Claims) =>
+  attempt(() => withPg(async () => ({ ok: true as const, profile: await readProfile(db, userId, claims) })));
+
+export const listCheckups = (db: PgClient, userId: string, cursor?: RecordCursor | null) =>
   attempt(() =>
-    withDb(async (db) => ({ ok: true as const, profile: await readProfile(db, userId, claims) })),
-  );
-
-export const listCheckups = (userId: string, cursor?: RecordCursor | null) =>
-  attempt(() => withDb(async db => {
-    const docs = await checkups(db).find(cursorFilter(userId, cursor), { projection: { userId: 0, createdAt: 0, updatedAt: 0 } }).sort({ recordedAt: -1, _id: -1 }).limit(PAGE_SIZE + 1).toArray();
-    const page = docs.slice(0, PAGE_SIZE);
-    const last = page.at(-1);
-    return { ok: true as const, checkups: page.map(present), nextCursor: docs.length > PAGE_SIZE && last ? { at: last.recordedAt.toISOString(), id: last._id } : null };
-  }));
-
-export const listConsultations = (userId: string, cursor?: RecordCursor | null) =>
-  attempt(() => withDb(async db => {
-    // Legacy ObjectIds are converted to strings in the DTO, then back for cursor comparison.
-    const { ObjectId } = await import("mongodb");
-    const filter = { userId, ...(cursor ? { $or: [{ createdAt: { $lt: new Date(cursor.at) } }, { createdAt: new Date(cursor.at), _id: { $lt: new ObjectId(cursor.id) } }] } : {}) };
-    const docs = await db.collection("ai_consultations").find(filter, { projection: { prompt: 1, response: 1, createdAt: 1 } }).sort({ createdAt: -1, _id: -1 }).limit(21).toArray();
-    const rows = docs.slice(0, 20);
-    const last = rows.at(-1);
-    return { ok: true as const, conversations: rows.map(d => ({ id: String(d._id), prompt: String(d["prompt"] ?? ""), response: String(d["response"] ?? ""), at: d["createdAt"] instanceof Date ? d["createdAt"].toISOString() : "" })), nextCursor: docs.length > 20 && last && last["createdAt"] instanceof Date ? { at: last["createdAt"].toISOString(), id: String(last._id) } : null };
-  }));
-
-export const latestCheckup = (userId: string) =>
-  attempt(() =>
-    withDb(async (db) => {
-      const doc = await checkups(db).find({ userId }).sort({ recordedAt: -1 }).limit(1).next();
-      return { ok: true as const, checkup: doc ? present(doc) : null };
+    withPg(async () => {
+      let query = db
+        .from("checkups")
+        .select(CHECKUP_SELECT)
+        .eq("user_id", userId)
+        .order("recorded_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(PAGE_SIZE + 1);
+      if (cursor) {
+        query = query.or(
+          `recorded_at.lt.${cursor.at},and(recorded_at.eq.${cursor.at},id.lt.${cursor.id})`,
+        );
+      }
+      const { data, error } = await query;
+      if (error) throw new DbError("unavailable");
+      const rows = (data ?? []) as CheckupRow[];
+      const page = rows.slice(0, PAGE_SIZE);
+      const last = page.at(-1);
+      return {
+        ok: true as const,
+        checkups: page.map(present),
+        nextCursor: rows.length > PAGE_SIZE && last ? { at: last.recorded_at, id: last.id } : null,
+      };
     }),
   );
 
-export const insertCheckups = (userId: string, list: Checkup[]) =>
-  attempt<{ saved: number }>(() =>
-    withDb(async (db) => {
-      const now = new Date();
-      const docs = list.map(({ id, recordedAt, ...rest }): CheckupDoc => ({
-        ...rest,
-        _id: id.toLowerCase(),
-        userId,
-        recordedAt: new Date(recordedAt),
-        createdAt: now,
-        updatedAt: now,
-      }));
-      try {
-        const res = await checkups(db).insertMany(docs, { ordered: true });
-        return { ok: true as const, saved: res.insertedCount };
-      } catch (error) {
-        if (typeof error === "object" && error !== null && "code" in error && error.code === 11000)
-          return { ok: false as const, reason: "already_saved" as const };
-        throw error;
+export const listConsultations = (db: PgClient, userId: string, cursor?: RecordCursor | null) =>
+  attempt(() =>
+    withPg(async () => {
+      let query = db
+        .from("ai_consultations")
+        .select("id, prompt, response, created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(21);
+      if (cursor) {
+        query = query.or(
+          `created_at.lt.${cursor.at},and(created_at.eq.${cursor.at},id.lt.${cursor.id})`,
+        );
       }
+      const { data, error } = await query;
+      if (error) throw new DbError("unavailable");
+      const rows = (data ?? []) as Array<{ id: string; prompt: string; response: string; created_at: string }>;
+      const page = rows.slice(0, 20);
+      const last = page.at(-1);
+      return {
+        ok: true as const,
+        conversations: page.map((d) => ({
+          id: d.id,
+          prompt: d.prompt ?? "",
+          response: d.response ?? "",
+          at: d.created_at ?? "",
+        })),
+        nextCursor: rows.length > 20 && last ? { at: last.created_at, id: last.id } : null,
+      };
+    }),
+  );
+
+export const latestCheckup = (db: PgClient, userId: string) =>
+  attempt(() =>
+    withPg(async () => {
+      const { data, error } = await db
+        .from("checkups")
+        .select(CHECKUP_SELECT)
+        .eq("user_id", userId)
+        .order("recorded_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new DbError("unavailable");
+      return { ok: true as const, checkup: data ? present(data as CheckupRow) : null };
+    }),
+  );
+
+export const insertCheckups = (db: PgClient, userId: string, list: Checkup[]) =>
+  attempt<{ saved: number }>(() =>
+    withPg(async () => {
+      const now = new Date().toISOString();
+      const rows = list.map((c) => ({
+        id: c.id.toLowerCase(),
+        user_id: userId,
+        recorded_at: c.recordedAt,
+        source: c.source,
+        kind: c.kind,
+        title: c.title ?? null,
+        origin: c.origin ?? null,
+        note: c.note ?? null,
+        raw_file_name: c.rawFileName ?? null,
+        panels: c.panels,
+        created_at: now,
+        updated_at: now,
+      }));
+      const { error } = await db.from("checkups").insert(rows);
+      if (error) {
+        if (pgErrorCode(error) === "23505") return { ok: false as const, reason: "already_saved" as const };
+        throw new DbError("unavailable");
+      }
+      return { ok: true as const, saved: rows.length };
     }),
   );
 
@@ -165,127 +257,157 @@ export interface CheckupPatch {
   note?: string | undefined;
 }
 
-export const patchCheckup = (userId: string, patch: CheckupPatch) =>
+export const patchCheckup = (db: PgClient, userId: string, patch: CheckupPatch) =>
   attempt<{ checkup: Checkup }>(() =>
-    withDb(async (db) => {
-      const set: Record<string, unknown> = { updatedAt: new Date() };
-      const unset: Record<string, ""> = {};
+    withPg(async () => {
+      const { data: current, error: readErr } = await db
+        .from("checkups")
+        .select(CHECKUP_SELECT)
+        .eq("id", patch.id.toLowerCase())
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (readErr) throw new DbError("unavailable");
+      if (!current) return { ok: false as const, reason: "not_found" as const };
+
+      const prev = current as CheckupRow;
+      const mergedPanels: Record<string, Record<string, number>> = {
+        ...((prev.panels as unknown as Record<string, Record<string, number>>) ?? {}),
+      };
       for (const panel of PANEL_NAMES) {
-        for (const [field, value] of Object.entries(patch.panels?.[panel] ?? {})) {
-          if (value === null) unset[`panels.${panel}.${field}`] = "";
-          else set[`panels.${panel}.${field}`] = value;
+        const updates = patch.panels?.[panel];
+        if (!updates) continue;
+        const copy: Record<string, number> = { ...(mergedPanels[panel] ?? {}) };
+        for (const [field, value] of Object.entries(updates)) {
+          if (value === null) delete copy[field];
+          else copy[field] = value;
         }
+        mergedPanels[panel] = copy;
       }
-      if (patch.recordedAt !== undefined) set["recordedAt"] = new Date(patch.recordedAt);
-      if (patch.title !== undefined) set["title"] = patch.title.trim() || null;
-      if (patch.note !== undefined) set["note"] = patch.note.trim() || null;
-      const doc = await checkups(db).findOneAndUpdate(
-        { _id: patch.id.toLowerCase(), userId },
-        { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
-        { returnDocument: "after" },
-      );
-      if (!doc) return { ok: false as const, reason: "not_found" as const };
-      // A stored record that no longer reads cleanly is reported rather than returned half-formed.
-      const checked = checkupSchema.safeParse(present(doc));
+
+      const update: Record<string, unknown> = {
+        panels: mergedPanels,
+        updated_at: new Date().toISOString(),
+      };
+      if (patch.recordedAt !== undefined) update["recorded_at"] = patch.recordedAt;
+      if (patch.title !== undefined) update["title"] = patch.title.trim() || null;
+      if (patch.note !== undefined) update["note"] = patch.note.trim() || null;
+
+      const { data: updated, error: updErr } = await db
+        .from("checkups")
+        .update(update)
+        .eq("id", patch.id.toLowerCase())
+        .eq("user_id", userId)
+        .select(CHECKUP_SELECT)
+        .single();
+      if (updErr || !updated) throw new DbError("unavailable");
+      const checked = checkupSchema.safeParse(present(updated as CheckupRow));
       return checked.success
         ? { ok: true as const, checkup: checked.data }
         : { ok: false as const, reason: "unavailable" as const };
     }),
   );
 
-export const removeCheckup = (userId: string, id: string) =>
+export const removeCheckup = (db: PgClient, userId: string, id: string) =>
   attempt<{ deleted: string }>(() =>
-    withDb(async (db) => {
-      const res = await checkups(db).deleteOne({ _id: id.toLowerCase(), userId });
-      return res.deletedCount
+    withPg(async () => {
+      const { data, error } = await db
+        .from("checkups")
+        .delete()
+        .eq("id", id.toLowerCase())
+        .eq("user_id", userId)
+        .select("id");
+      if (error) throw new DbError("unavailable");
+      return data && data.length > 0
         ? { ok: true as const, deleted: id }
         : { ok: false as const, reason: "not_found" as const };
     }),
   );
 
 /** Keeps a KayaSaiyam AI exchange. A failure here is logged and never blocks the answer. */
-export async function saveConsultation(userId: string, prompt: string, response: unknown) {
+export async function saveConsultation(db: PgClient, userId: string, prompt: string, response: unknown) {
   try {
-    await withDb((db) =>
-      db
-        .collection("ai_consultations")
-        .insertOne({
-          userId,
-          prompt: prompt.slice(0, 4000),
-          response: (typeof response === "string" ? response : JSON.stringify(response)).slice(0, 12000),
-          createdAt: new Date(),
-        }),
-    );
+    await db.from("ai_consultations").insert({
+      user_id: userId,
+      prompt: prompt.slice(0, 4000),
+      response: (typeof response === "string" ? response : JSON.stringify(response)).slice(0, 12000),
+    });
   } catch {
     logEvent("error", "consultation", "save_failed");
   }
 }
 
-/** Saves the health profile. A field left empty is removed from the document rather than stored as a blank. */
-export const writeProfile = (userId: string, claims: Claims, fields: ProfileFields) =>
+/** Saves the health profile. The picture is only ever written by writeAvatar, after its safety check. */
+export const writeProfile = (db: PgClient, userId: string, claims: Claims, fields: ProfileFields) =>
   attempt<{ profile: UserProfile }>(() =>
-    withDb(async (db) => {
-      const set: Record<string, unknown> = { updatedAt: new Date() };
-      const unset: Record<string, ""> = {};
-      for (const [key, value] of Object.entries(fields)) {
-        // The picture is only ever written by writeAvatar, after its safety check.
-        if (key === "avatar") continue;
-        if (value === null || (Array.isArray(value) && value.length === 0)) unset[key] = "";
-        else set[key] = value;
-      }
-      await db
-        .collection("users")
-        .updateOne(
-          { userId },
-          { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}), $setOnInsert: { userId, createdAt: new Date() } },
-          { upsert: true },
-        );
+    withPg(async () => {
+      const row = {
+        id: userId,
+        full_name: fields.name,
+        age: fields.age,
+        sex: fields.sex,
+        height_cm: fields.heightCm,
+        weight_kg: fields.weightKg,
+        blood_group: fields.bloodGroup,
+        conditions: fields.conditions,
+        medications: fields.medications,
+        allergies: fields.allergies,
+        diet: fields.diet,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await db.from("profiles").upsert(row, { onConflict: "id" });
+      if (error) throw new DbError("unavailable");
       return { ok: true as const, profile: await readProfile(db, userId, claims) };
     }),
   );
 
 /** Sets or removes the profile picture. Called only after the picture has passed its safety check. */
-export const writeAvatar = (userId: string, claims: Claims, avatar: string | null) =>
+export const writeAvatar = (db: PgClient, userId: string, claims: Claims, avatar: string | null) =>
   attempt<{ profile: UserProfile }>(() =>
-    withDb(async (db) => {
-      await db
-        .collection("users")
-        .updateOne(
-          { userId },
-          { ...(avatar ? { $set: { avatar, updatedAt: new Date() } } : { $set: { updatedAt: new Date() }, $unset: { avatar: "" } }), $setOnInsert: { userId, createdAt: new Date() } },
-          { upsert: true },
-        );
+    withPg(async () => {
+      const { error } = await db
+        .from("profiles")
+        .upsert({ id: userId, avatar, updated_at: new Date().toISOString() }, { onConflict: "id" });
+      if (error) throw new DbError("unavailable");
       return { ok: true as const, profile: await readProfile(db, userId, claims) };
     }),
   );
 
-export const writeSettings = (userId: string, settings: Settings) =>
+export const writeSettings = (db: PgClient, userId: string, settings: Settings) =>
   attempt<{ settings: Settings }>(() =>
-    withDb(async (db) => {
-      await db
-        .collection("users")
-        .updateOne({ userId }, { $set: { settings, updatedAt: new Date() }, $setOnInsert: { userId, createdAt: new Date() } }, { upsert: true });
+    withPg(async () => {
+      const { error } = await db
+        .from("profiles")
+        .upsert({ id: userId, settings, updated_at: new Date().toISOString() }, { onConflict: "id" });
+      if (error) throw new DbError("unavailable");
       return { ok: true as const, settings };
     }),
   );
 
-function parsed(text: unknown): unknown {
-  if (typeof text !== "string") return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
-
 /** Export metadata only; the browser assembles paginated records and conversations without truncation. */
-export const exportEverything = (userId: string, claims: Claims) =>
-  attempt(() => withDb(async db => ({ ok: true as const, json: JSON.stringify({ app: "ArogyaSync", exportedAt: new Date().toISOString(), profile: await readProfile(db, userId, claims), checkups: [], aiConsultations: [] }), paginated: true as const })));
+export const exportEverything = (db: PgClient, userId: string, claims: Claims) =>
+  attempt(() =>
+    withPg(async () => ({
+      ok: true as const,
+      json: JSON.stringify({
+        app: "ArogyaSync",
+        exportedAt: new Date().toISOString(),
+        profile: await readProfile(db, userId, claims),
+        checkups: [],
+        aiConsultations: [],
+      }),
+      paginated: true as const,
+    })),
+  );
 
-export const clearConsultations = (userId: string) =>
+export const clearConsultations = (db: PgClient, userId: string) =>
   attempt<{ deleted: number }>(() =>
-    withDb(async (db) => {
-      const res = await db.collection("ai_consultations").deleteMany({ userId });
-      return { ok: true as const, deleted: res.deletedCount };
+    withPg(async () => {
+      const { data, error } = await db
+        .from("ai_consultations")
+        .delete()
+        .eq("user_id", userId)
+        .select("id");
+      if (error) throw new DbError("unavailable");
+      return { ok: true as const, deleted: (data ?? []).length };
     }),
   );

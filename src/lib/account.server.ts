@@ -1,31 +1,38 @@
 import { logEvent } from "./production.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { MongoError, withDb, type MongoFailure } from "./mongo.server";
+import { DbError, getAdminDb, type DbFailure } from "./db.server";
 
-export type EraseResult = { ok: true } | { ok: false; reason: MongoFailure | "auth" };
+export type EraseResult = { ok: true } | { ok: false; reason: DbFailure | "auth" };
+
+const USER_TABLES = [
+  "medications",
+  "medication_logs",
+  "calorie_logs",
+  "checkups",
+  "ai_consultations",
+  "health_connections",
+  "oauth_states",
+  "user_roles",
+  "idempotency_keys",
+  "health_entries",
+] as const;
 
 /**
- * Permanently removes one account: its MongoDB documents first, then the sign-in itself.
- * The records go first so a failure part-way never leaves health data behind without an owner who can delete it.
+ * Permanently removes one account: all Supabase Postgres rows first, then the Auth sign-in itself.
+ * Deleting data first ensures a partial failure never leaves orphaned health data without an owner.
  */
 export async function eraseAccount(userId: string): Promise<EraseResult> {
   try {
-    await withDb((db) =>
-      Promise.all(
-        ["medications", "medication_logs", "calorie_logs", "checkups", "ai_consultations", "health_connections", "oauth_states", "users", "user_roles", "idempotency_keys"].map((name) =>
-          db.collection(name).deleteMany({ userId }),
-        ),
-      ),
-    );
+    const db = await getAdminDb();
+    await Promise.all([
+      ...USER_TABLES.map((table) => db.from(table).delete().eq("user_id", userId)),
+      db.from("profiles").delete().eq("id", userId),
+    ]);
   } catch (error) {
-    if (error instanceof MongoError) return { ok: false, reason: error.reason };
+    if (error instanceof DbError) return { ok: false, reason: error.reason };
     throw error;
   }
-  // Rows left in the tables used before the move to MongoDB go too.
-  await Promise.all([
-    supabaseAdmin.from("health_entries").delete().eq("user_id", userId),
-    supabaseAdmin.from("profiles").delete().eq("id", userId),
-  ]);
+
   const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
   if (error && error.status !== 404) {
     logEvent("error", "account", "operation_failed");

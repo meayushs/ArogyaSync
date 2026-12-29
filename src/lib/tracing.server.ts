@@ -16,7 +16,7 @@ export async function exportSpan(name: string, trace: ReturnType<typeof traceCon
     await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(1000), body: JSON.stringify({ resourceSpans: [{ resource: { attributes: [{ key: "service.name", value: { stringValue: "ArogyaSync" } }] }, scopeSpans: [{ scope: { name: "arogya-readiness", version: "1" }, spans: [{ traceId: trace.traceId, spanId: trace.spanId, ...(trace.parentSpanId ? { parentSpanId: trace.parentSpanId } : {}), name, kind: 1, startTimeUnixNano: String(Math.round(startMs * 1000000)), endTimeUnixNano: String(Math.round(endMs * 1000000)), status: { code: status >= 500 ? 2 : 1 }, attributes: [{ key: "http.response.status_code", value: { intValue: String(status) } }] }] }] }] }) });
   } catch { /* telemetry must never break a health request */ }
 }
-export async function timedSpan<T>(name: "mongo" | "groq" | "google-health", run: () => Promise<T>): Promise<T> {
+export async function timedSpan<T>(name: "mongo" | "postgres" | "groq" | "google-health", run: () => Promise<T>): Promise<T> {
   if (!process.env["OTEL_EXPORTER_OTLP_ENDPOINT"]) return run();
   let parent: string | null = null;
   try { parent = getRequestHeader("traceparent") ?? null; } catch { /* direct internal test */ }

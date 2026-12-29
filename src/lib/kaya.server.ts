@@ -6,7 +6,7 @@ import { profileContext, type Diet } from "./health/profile";
 import { entryFromCheckup } from "./health/rows";
 import { buildSnapshot, snapshotSummary } from "./health/snapshot";
 import type { Sex } from "./health/types";
-import { MongoError, withDb } from "./mongo.server";
+import { asPgClient, DbError } from "./db.server";
 import { readCare } from "./care.server";
 import { readRecentCalorieLogs } from "./calories.server";
 import { calorieAiSummary } from "./health/calories";
@@ -15,6 +15,7 @@ import { readCheckups, readProfile, saveConsultation } from "./records.server";
 
 /** The signed-in user, as verified from their token. */
 export interface Caller {
+  supabase: unknown;
   userId: string;
   claims: { email?: unknown; user_metadata?: unknown };
 }
@@ -138,13 +139,14 @@ interface SystemContext {
   activeDiets: Diet[];
 }
 
-/** Builds the system prompt from the rules and the signed-in user's own profile and latest values, read from MongoDB. */
-async function systemFor({ userId, claims }: Caller, mode: Mode, chatDiets: readonly Diet[] = []): Promise<Result<SystemContext>> {
+/** Builds the system prompt from the rules and the signed-in user's own profile and latest values, read from Supabase Postgres. */
+async function systemFor({ supabase, userId, claims }: Caller, mode: Mode, chatDiets: readonly Diet[] = []): Promise<Result<SystemContext>> {
+  const db = asPgClient(supabase);
   let loaded;
   try {
-    loaded = await withDb((db) => Promise.all([readCheckups(db, userId, 400), readProfile(db, userId, claims), readCare(db, userId, localDate()), readRecentCalorieLogs(db, userId, 150)]));
+    loaded = await Promise.all([readCheckups(db, userId, 400), readProfile(db, userId, claims), readCare(db, userId, localDate()), readRecentCalorieLogs(db, userId, 150)]);
   } catch (error) {
-    if (error instanceof MongoError) return fail("records", `MongoDB: ${error.reason}`);
+    if (error instanceof DbError) return fail("records", `Database: ${error.reason}`);
     throw error;
   }
   const [checkups, profile, care, calorieLogs] = loaded;
@@ -202,7 +204,7 @@ export async function groqChat(caller: Caller, question: string, history: ChatTu
     if (!retry.ok) return retry;
     reply = retry.data.slice(0, TURN_MAX);
   }
-  await saveConsultation(caller.userId, attachment ? `${question} [attached: ${attachment.label}]` : question, reply);
+  await saveConsultation(asPgClient(caller.supabase), caller.userId, attachment ? `${question} [attached: ${attachment.label}]` : question, reply);
   return { ok: true, data: reply };
 }
 
@@ -244,7 +246,7 @@ async function consult<T>(
       result = finish(parseJsonReply(retry));
     }
   }
-  if (result.ok) await saveConsultation(caller.userId, prompt, result.data);
+  if (result.ok) await saveConsultation(asPgClient(caller.supabase), caller.userId, prompt, result.data);
   return result;
 }
 

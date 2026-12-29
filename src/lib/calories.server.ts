@@ -1,4 +1,3 @@
-import type { Db } from "mongodb";
 import { z } from "zod";
 import {
   buildCalorieLog,
@@ -12,33 +11,37 @@ import type { KayaFailure } from "./health/kaya";
 import { imageDataUrl, type UploadPayload } from "./health/moderation";
 import { callGroq } from "./kaya.server";
 import { moderateUpload } from "./moderation.server";
-import { MongoError, withDb, type MongoFailure } from "./mongo.server";
-import { PAGE_SIZE, cursorFilter, type RecordCursor } from "./production";
+import { DbError, pgErrorCode, withPg, type DbFailure, type PgClient } from "./db.server";
+import { PAGE_SIZE, type RecordCursor } from "./production";
 import { logEvent } from "./production.server";
 
-interface CalorieLogDoc extends Omit<CalorieLog, "id" | "recordedAt"> {
-  _id: string;
-  userId: string;
-  recordedAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
+interface CalorieLogRow {
+  id: string;
+  user_id?: string;
+  date: string;
+  recorded_at: string;
+  meal_type: CalorieLog["mealType"];
+  source: CalorieLog["source"];
+  items: CalorieLog["items"];
+  totals: CalorieLog["totals"];
+  note: string | null;
 }
 
-export type CalorieFailure = MongoFailure | "not_found" | "already_saved";
+export type CalorieFailure = DbFailure | "not_found" | "already_saved";
 export type CalorieResult<T> = ({ ok: true } & T) | { ok: false; reason: CalorieFailure };
 
-const collection = (db: Db) => db.collection<CalorieLogDoc>("calorie_logs");
+const SELECT_COLS = "id, date, recorded_at, meal_type, source, items, totals, note";
 
-function present(doc: CalorieLogDoc): CalorieLog {
+function present(row: CalorieLogRow): CalorieLog {
   return {
-    id: doc._id,
-    date: doc.date,
-    recordedAt: doc.recordedAt.toISOString(),
-    mealType: doc.mealType,
-    source: doc.source,
-    items: doc.items,
-    totals: doc.totals,
-    note: doc.note ?? null,
+    id: row.id,
+    date: row.date,
+    recordedAt: row.recorded_at,
+    mealType: row.meal_type,
+    source: row.source,
+    items: row.items,
+    totals: row.totals,
+    note: row.note ?? null,
   };
 }
 
@@ -46,97 +49,131 @@ async function attempt<T extends object>(run: () => Promise<CalorieResult<T>>): 
   try {
     return await run();
   } catch (error) {
-    if (error instanceof MongoError) return { ok: false, reason: error.reason };
+    if (error instanceof DbError) return { ok: false, reason: error.reason };
     throw error;
   }
 }
 
 /** Reads recent calorie logs for AI background reference and doctor PDF summaries. */
-export async function readRecentCalorieLogs(db: Db, userId: string, limit = 200): Promise<CalorieLog[]> {
-  const docs = await collection(db)
-    .find({ userId }, { projection: { userId: 0, createdAt: 0, updatedAt: 0 } })
-    .sort({ recordedAt: -1, _id: -1 })
-    .limit(limit)
-    .toArray();
-  return docs.map(present);
+export async function readRecentCalorieLogs(db: PgClient, userId: string, limit = 200): Promise<CalorieLog[]> {
+  const { data, error } = await db
+    .from("calorie_logs")
+    .select(SELECT_COLS)
+    .eq("user_id", userId)
+    .order("recorded_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit);
+  if (error) throw new DbError("unavailable");
+  return ((data ?? []) as CalorieLogRow[]).map(present);
 }
 
 /** 100-row cursor-paginated read for Calorie Log History and JSON data export. */
-export const listCalorieLogs = (userId: string, cursor?: RecordCursor | null) =>
+export const listCalorieLogs = (db: PgClient, userId: string, cursor?: RecordCursor | null) =>
   attempt(() =>
-    withDb(async (db) => {
-      const docs = await collection(db)
-        .find(cursorFilter(userId, cursor, "recordedAt"), { projection: { userId: 0, createdAt: 0, updatedAt: 0 } })
-        .sort({ recordedAt: -1, _id: -1 })
-        .limit(PAGE_SIZE + 1)
-        .toArray();
-      const page = docs.slice(0, PAGE_SIZE);
+    withPg(async () => {
+      let query = db
+        .from("calorie_logs")
+        .select(SELECT_COLS)
+        .eq("user_id", userId)
+        .order("recorded_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(PAGE_SIZE + 1);
+      if (cursor) {
+        query = query.or(
+          `recorded_at.lt.${cursor.at},and(recorded_at.eq.${cursor.at},id.lt.${cursor.id})`,
+        );
+      }
+      const { data, error } = await query;
+      if (error) throw new DbError("unavailable");
+      const rows = (data ?? []) as CalorieLogRow[];
+      const page = rows.slice(0, PAGE_SIZE);
       const last = page.at(-1);
       return {
         ok: true as const,
         logs: page.map(present),
-        nextCursor: docs.length > PAGE_SIZE && last ? { at: last.recordedAt.toISOString(), id: last._id } : null,
+        nextCursor: rows.length > PAGE_SIZE && last ? { at: last.recorded_at, id: last.id } : null,
       };
     }),
   );
 
-export const insertCalorieLog = (userId: string, input: CalorieLogInput) =>
+export const insertCalorieLog = (db: PgClient, userId: string, input: CalorieLogInput) =>
   attempt<{ log: CalorieLog }>(() =>
-    withDb(async (db) => {
+    withPg(async () => {
       const built = buildCalorieLog(input);
-      const { id, recordedAt, ...rest } = built;
-      const now = new Date();
-      const doc: CalorieLogDoc = {
-        ...rest,
-        _id: id.toLowerCase(),
-        userId,
-        recordedAt: new Date(recordedAt),
-        createdAt: now,
-        updatedAt: now,
+      const now = new Date().toISOString();
+      const row = {
+        id: built.id.toLowerCase(),
+        user_id: userId,
+        date: built.date,
+        recorded_at: built.recordedAt,
+        meal_type: built.mealType,
+        source: built.source,
+        items: built.items,
+        totals: built.totals,
+        note: built.note ?? null,
+        created_at: now,
+        updated_at: now,
       };
-      try {
-        await collection(db).insertOne(doc);
-        return { ok: true as const, log: present(doc) };
-      } catch (error) {
-        if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
-          return { ok: false as const, reason: "already_saved" as const };
-        }
-        throw error;
+      const { error } = await db.from("calorie_logs").insert(row);
+      if (error) {
+        if (pgErrorCode(error) === "23505") return { ok: false as const, reason: "already_saved" as const };
+        throw new DbError("unavailable");
       }
+      return { ok: true as const, log: present(row) };
     }),
   );
 
-export const updateCalorieLog = (userId: string, input: CalorieLogInput) =>
+export const updateCalorieLog = (db: PgClient, userId: string, input: CalorieLogInput) =>
   attempt<{ log: CalorieLog }>(() =>
-    withDb(async (db) => {
+    withPg(async () => {
       const built = buildCalorieLog(input);
-      const { id, recordedAt, ...rest } = built;
-      const doc = await collection(db).findOneAndUpdate(
-        { _id: id.toLowerCase(), userId },
-        { $set: { ...rest, recordedAt: new Date(recordedAt), updatedAt: new Date() } },
-        { returnDocument: "after" },
-      );
-      if (!doc) return { ok: false as const, reason: "not_found" as const };
-      const checked = calorieLogSchema.safeParse(present(doc));
+      const { data, error } = await db
+        .from("calorie_logs")
+        .update({
+          date: built.date,
+          recorded_at: built.recordedAt,
+          meal_type: built.mealType,
+          source: built.source,
+          items: built.items,
+          totals: built.totals,
+          note: built.note ?? null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", built.id.toLowerCase())
+        .eq("user_id", userId)
+        .select(SELECT_COLS)
+        .maybeSingle();
+      if (error) throw new DbError("unavailable");
+      if (!data) return { ok: false as const, reason: "not_found" as const };
+      const checked = calorieLogSchema.safeParse(present(data as CalorieLogRow));
       return checked.success
         ? { ok: true as const, log: checked.data }
         : { ok: false as const, reason: "unavailable" as const };
     }),
   );
 
-export const removeCalorieLog = (userId: string, id: string) =>
+export const removeCalorieLog = (db: PgClient, userId: string, id: string) =>
   attempt<{ deleted: string }>(() =>
-    withDb(async (db) => {
-      const res = await collection(db).deleteOne({ _id: id.toLowerCase(), userId });
-      return res.deletedCount ? { ok: true as const, deleted: id } : { ok: false as const, reason: "not_found" as const };
+    withPg(async () => {
+      const { data, error } = await db
+        .from("calorie_logs")
+        .delete()
+        .eq("id", id.toLowerCase())
+        .eq("user_id", userId)
+        .select("id");
+      if (error) throw new DbError("unavailable");
+      return data && data.length > 0
+        ? { ok: true as const, deleted: id }
+        : { ok: false as const, reason: "not_found" as const };
     }),
   );
 
-export const calorieExportPage = (userId: string, cursor?: RecordCursor | null) => listCalorieLogs(userId, cursor);
+export const calorieExportPage = (db: PgClient, userId: string, cursor?: RecordCursor | null) =>
+  listCalorieLogs(db, userId, cursor);
 
 /** Standalone helper for PDF/overview calls that want the latest logs without managing pagination. */
-export const loadRecentCalorieLogs = (userId: string, limit = 200) =>
-  attempt(() => withDb(async (db) => ({ ok: true as const, logs: await readRecentCalorieLogs(db, userId, limit) })));
+export const loadRecentCalorieLogs = (db: PgClient, userId: string, limit = 200) =>
+  attempt(() => withPg(async () => ({ ok: true as const, logs: await readRecentCalorieLogs(db, userId, limit) })));
 
 // ---- Photo AI Food Detection (Mandatory moderation gate BEFORE Groq Vision AI) ----
 

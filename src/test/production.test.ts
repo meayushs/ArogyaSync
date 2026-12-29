@@ -8,13 +8,48 @@ import { hashSecret, verifySecret } from "@/lib/secrets.server";
 
 const state = vi.hoisted(() => ({ header: undefined as string | undefined, docs: new Map<string, Record<string, unknown>>() }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequestHeader: () => state.header }));
-vi.mock("@/lib/mongo.server", () => ({ withDb: async (run: (db: unknown) => Promise<unknown>) => run({ collection: () => ({
-  find: () => ({ sort() { return this; }, batchSize() { return this; }, async *[Symbol.asyncIterator]() { yield { _id: "synthetic", userId: "synthetic-user", note: "synthetic private record" }; }, close: async () => undefined }),
-  insertOne: async (doc: Record<string, unknown>) => { const id = String(doc["_id"]); if (state.docs.has(id)) throw { code: 11000 }; state.docs.set(id, doc); },
-  findOne: async (q: Record<string, unknown>) => { const d = state.docs.get(String(q["_id"])); return d?.["userId"] === q["userId"] ? d : null; },
-  updateOne: async (q: Record<string, unknown>, change: { $set: Record<string, unknown> }) => { const d = state.docs.get(String(q["_id"])); if (d && d["userId"] === q["userId"]) Object.assign(d, change.$set); },
-  deleteOne: async (q: Record<string, unknown>) => { const d = state.docs.get(String(q["_id"])); if (d?.["userId"] === q["userId"]) state.docs.delete(String(q["_id"])); },
-}) }) }));
+vi.mock("@/lib/db.server", () => ({
+  pgErrorCode: (e: unknown) => (typeof e === "object" && e && "code" in e ? String((e as { code: unknown }).code) : undefined),
+  getAdminDb: async () => ({
+    from: (table: string) => {
+      const filters: Array<(r: Record<string, unknown>) => boolean> = [];
+      let op: "select" | "insert" | "update" | "delete" = "select";
+      let payload: Record<string, unknown> | undefined;
+      const run = async () => {
+        if (op === "insert") {
+          const id = String(payload?.["id"]);
+          if (state.docs.has(id)) return { data: null, error: { code: "23505" } };
+          state.docs.set(id, { ...payload });
+          return { data: [payload], error: null };
+        }
+        if (op === "update") {
+          for (const [k, d] of state.docs.entries()) if (filters.every((f) => f(d))) state.docs.set(k, { ...d, ...payload });
+          return { data: null, error: null };
+        }
+        if (op === "delete") {
+          for (const [k, d] of state.docs.entries()) if (filters.every((f) => f(d))) state.docs.delete(k);
+          return { data: null, error: null };
+        }
+        if (table === "idempotency_keys") {
+          return { data: [...state.docs.values()].filter((d) => filters.every((f) => f(d))), error: null };
+        }
+        return { data: [{ id: "synthetic", user_id: "synthetic-user", note: "synthetic private record" }], error: null };
+      };
+      const q = {
+        select: () => q,
+        insert: (p: Record<string, unknown>) => { op = "insert"; payload = p; return q; },
+        update: (p: Record<string, unknown>) => { op = "update"; payload = p; return q; },
+        delete: () => { op = "delete"; return q; },
+        eq: (k: string, v: unknown) => { filters.push((r) => r[k] === v); return q; },
+        order: () => q,
+        range: async () => run(),
+        maybeSingle: async () => { const r = await run(); return { data: (r.data as unknown[] | null)?.[0] ?? null, error: r.error }; },
+        then: (ok?: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => run().then(ok, fail),
+      };
+      return q;
+    },
+  }),
+}));
 beforeEach(() => { state.docs.clear(); state.header = undefined; });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -93,7 +128,7 @@ describe("streaming snapshot", () => {
     const text = await response.text();
     expect(text).not.toContain("synthetic private record");
     const snapshot = JSON.parse(text) as { complete: boolean; chunkCount: number; chunks: unknown[] };
-    expect(snapshot.complete).toBe(true); expect(snapshot.chunkCount).toBe(6); expect(snapshot.chunks).toHaveLength(6);
+    expect(snapshot.complete).toBe(true); expect(snapshot.chunkCount).toBe(7); expect(snapshot.chunks).toHaveLength(7);
     expect(response.headers.get("content-disposition")).toContain("attachment");
   });
 });

@@ -2,6 +2,7 @@ import { deduplicate } from "./production.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { asPgClient } from "./db.server";
 import { imageDataUrl, photoSchema } from "./health/moderation";
 import { moderatePhoto } from "./moderation.server";
 import { writeAvatar } from "./records.server";
@@ -23,7 +24,7 @@ export const setProfilePhoto = createServerFn({ method: "POST" })
       setResponseStatus(res.status);
       return { ok: false, refused: true, message: res.message } as const;
     }
-    const saved = await writeAvatar(context.userId, context.claims, imageDataUrl(data.images[0] ?? ""));
+    const saved = await writeAvatar(asPgClient(context.supabase), context.userId, context.claims, imageDataUrl(data.images[0] ?? ""));
     if (!saved.ok) {
       setResponseStatus(503);
       return { ok: false, refused: false, reason: "records", detail: null } as const;
@@ -33,4 +34,4 @@ export const setProfilePhoto = createServerFn({ method: "POST" })
 
 export const removeProfilePhoto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(({ context }) => writeAvatar(context.userId, context.claims, null));
+  .handler(({ context }) => writeAvatar(asPgClient(context.supabase), context.userId, context.claims, null));

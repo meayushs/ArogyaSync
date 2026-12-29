@@ -38,7 +38,11 @@ export const requestObservability = createMiddleware().server(async ({ next, req
     logEvent(status >= 500 ? "error" : "info", route, undefined, { requestId, durationMs, status });
     // Explicit opt-in: persistent metadata only. No PHI, identity, URLs, query strings or request bodies.
     if (process.env["ENABLE_REQUEST_METRICS"] === "true" && path !== "/api/health") {
-      try { const { withDb } = await import("./mongo.server"); await withDb(db => db.collection("request_metrics").insertOne({ route, durationMs, status, createdAt: new Date() })); }
+      try {
+        const { getAdminDb } = await import("./db.server");
+        const db = await getAdminDb();
+        await db.from("request_metrics").insert({ route, duration_ms: durationMs, status });
+      }
       catch { logEvent("warn", "metrics", "write_failed"); }
     }
   }

@@ -29,8 +29,11 @@ export async function authorizeRole(request: Request, allowed: readonly AppRole[
   const userId = await verify(request);
   if (!userId) return { ok: false as const, status: 401 };
   const read = lookup ?? (async (id: string) => {
-    const { withDb } = await import("./mongo.server");
-    return withDb(async db => (await db.collection("user_roles").findOne({ userId: id }, { projection: { role: 1 } }))?.["role"] ?? "patient");
+    const { getAdminDb } = await import("./db.server");
+    const db = await getAdminDb();
+    const { data, error } = await db.from("user_roles").select("role").eq("user_id", id).maybeSingle();
+    if (error) throw new Error("Role lookup failed");
+    return (data as { role?: string } | null)?.role ?? "patient";
   });
   try { return roleAllows(await read(userId), allowed) ? { ok: true as const, userId } : { ok: false as const, status: 403 }; }
   catch { return { ok: false as const, status: 503 }; }
@@ -44,31 +47,43 @@ export function matchesSecret(actual: string | null, expected: string | undefine
 export class OperationError extends Error {
   constructor(public status: number, public code: string) { super(code); }
 }
-/** Completed responses, never promises, are kept in MongoDB for retry safety. Reservations fail closed after an uncertain write. */
+/** Completed responses, never promises, are kept in Supabase Postgres for retry safety. */
 export async function deduplicate<T>(userId: string, scope: string, input: unknown, run: () => Promise<T>): Promise<T> {
   let key: string | undefined;
   try { key = getRequestHeader("idempotency-key"); } catch { /* direct tests/internal calls */ }
   if (!key) return run();
   if (!idempotencyKeySchema.safeParse(key).success) throw new OperationError(400, "invalid_idempotency_key");
-  const { withDb } = await import("./mongo.server");
+  const { getAdminDb, pgErrorCode } = await import("./db.server");
+  const db = await getAdminDb();
   const digest = createHash("sha256").update(JSON.stringify(input) ?? "null").digest("hex");
   const recordId = createHash("sha256").update(`${userId}:${scope}:${key}`).digest("hex");
-  return withDb(async db => {
-    const col = db.collection<{ _id: string; userId: string; digest: string; state: string; response?: T; expiresAt: Date }>("idempotency_keys");
-    try { await col.insertOne({ _id: recordId, userId, digest, state: "pending", expiresAt: new Date(Date.now() + 86400000) }); }
-    catch (error) {
-      if (!(typeof error === "object" && error && "code" in error && error.code === 11000)) throw error;
-      const old = await col.findOne({ _id: recordId, userId });
-      if (old?.digest !== digest) throw new OperationError(409, "idempotency_conflict");
-      if (old.state !== "done") throw new OperationError(409, "submission_in_progress");
-      return old.response as T;
-    }
-    const response = await run();
-    const failed = typeof response === "object" && response !== null && "ok" in response && response.ok === false;
-    if (failed) await col.deleteOne({ _id: recordId, userId });
-    else await col.updateOne({ _id: recordId, userId }, { $set: { state: "done", response } });
-    return response;
+
+  const { error: insErr } = await db.from("idempotency_keys").insert({
+    id: recordId,
+    user_id: userId,
+    digest,
+    state: "pending",
+    expires_at: new Date(Date.now() + 86400000).toISOString(),
   });
+  if (insErr) {
+    if (pgErrorCode(insErr) !== "23505") throw insErr;
+    const { data: old } = await db
+      .from("idempotency_keys")
+      .select("digest, state, response")
+      .eq("id", recordId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    const row = old as { digest?: string; state?: string; response?: T } | null;
+    if (row?.digest !== digest) throw new OperationError(409, "idempotency_conflict");
+    if (row.state !== "done") throw new OperationError(409, "submission_in_progress");
+    return row.response as T;
+  }
+
+  const response = await run();
+  const failed = typeof response === "object" && response !== null && "ok" in response && response.ok === false;
+  if (failed) await db.from("idempotency_keys").delete().eq("id", recordId).eq("user_id", userId);
+  else await db.from("idempotency_keys").update({ state: "done", response }).eq("id", recordId).eq("user_id", userId);
+  return response;
 }
 
 /** Optional Redis REST transport. No shared-memory fallback, no private response caching at the edge. */
