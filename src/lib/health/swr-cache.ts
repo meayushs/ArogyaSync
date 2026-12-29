@@ -1,5 +1,5 @@
 import type { RecordCursor } from "@/lib/production";
-import type { ProfileRow } from "./profile";
+import type { UserProfile } from "@/lib/records.server";
 import type { Entry } from "./types";
 
 export const HEALTH_SWR_KEY = "arogyasync.swr.v1";
@@ -11,7 +11,7 @@ export interface HealthSwrSnapshot {
   savedAt: number;
   entries?: Entry[];
   cursor?: RecordCursor | null;
-  profile?: ProfileRow;
+  profile?: UserProfile;
 }
 
 type StorageRead = Pick<Storage, "getItem" | "removeItem">;
