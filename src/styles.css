@@ -748,3 +748,37 @@ body:has([data-focus-popover][data-state="open"])::after {
   .task-scrim, body:has([data-focus-popover])::after { backdrop-filter: none; }
   [data-theme-icon] { filter: none !important; }
 }
+
+/* Print media rules: never leak dark mode or fixed navigation into printed pages / PDFs. */
+@media print {
+  :root,
+  html,
+  html.dark,
+  body {
+    background: #ffffff !important;
+    color: #141824 !important;
+    color-scheme: light !important;
+  }
+  header,
+  footer,
+  nav[aria-label="Main"],
+  [data-sonner-toaster],
+  button,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .surface,
+  section,
+  article {
+    background: #ffffff !important;
+    color: #141824 !important;
+    border-color: #d8dee9 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}

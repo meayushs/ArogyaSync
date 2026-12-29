@@ -50,9 +50,11 @@ import {
   type Nutrients,
 } from "@/lib/health/calories";
 import { FAILURE_TEXT } from "@/lib/health/kaya";
+import { buildDemoDataset } from "@/lib/health/demo";
 import { localDate } from "@/lib/health/medications";
 import { IMAGE_TYPES, fileProblem } from "@/lib/health/moderation";
 import { newId, useHealth } from "@/lib/health/store";
+import { enqueueOfflineMutation } from "@/lib/offline-queue";
 import type { Sex } from "@/lib/health/types";
 import type { RecordCursor } from "@/lib/production";
 import { cn } from "@/lib/utils";
@@ -346,7 +348,8 @@ function EditableItemsForm({
 
 /** Calorie Counter, Nutrient Breakdown & Diet Gap Analyzer integrated into ArogyaSync. */
 export function CalorieCounter() {
-  const { profile, account, userId } = useHealth();
+  const { profile, account, userId, isDemo } = useHealth();
+  const [demoLogs, setDemoLogs] = useState<CalorieLog[]>(() => (isDemo ? buildDemoDataset().calorieLogs : []));
   const queryClient = useQueryClient();
   const sex: Sex | "other" | null = account.sex ?? profile.sex ?? null;
   const diet = account.diet ?? null;
@@ -367,11 +370,12 @@ export function CalorieCounter() {
       if (!res.ok) throw new Error(res.reason);
       return { logs: res.logs, nextCursor: res.nextCursor };
     },
+    enabled: !isDemo,
     staleTime: 30_000,
   });
 
-  const logs = logsQuery.data?.logs ?? [];
-  const nextCursor = logsQuery.data?.nextCursor ?? null;
+  const logs = isDemo ? demoLogs : (logsQuery.data?.logs ?? []);
+  const nextCursor = isDemo ? null : (logsQuery.data?.nextCursor ?? null);
   const [loadingMore, setLoadingMore] = useState(false);
 
   // Dual logging state
@@ -563,18 +567,45 @@ export function CalorieCounter() {
   const commitDraft = async () => {
     if (!draftItems.length || saving) return;
     setSaving(true);
+    const id = newId();
+    const payload = {
+      id,
+      date: draftDate,
+      recordedAt: new Date().toISOString(),
+      mealType: draftMeal,
+      source: draftSource,
+      items: draftItems,
+      note: draftNote.trim() || null,
+    };
+    const optimisticLog: CalorieLog = { ...payload, totals: sumNutrients(draftItems) };
     try {
+      if (isDemo) {
+        setDemoLogs((old) => [optimisticLog, ...old]);
+        setDraftItems([]);
+        setDraftNote("");
+        setScanSummary(null);
+        setSelectedDate(draftDate);
+        toast("Meal added to Demo Mode session only");
+        return;
+      }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const queued = await enqueueOfflineMutation({ idempotencyKey: id, userId, kind: "calorie_log", payload });
+        if (!queued.ok) {
+          toast.error(queued.quotaExceeded ? "Device storage is full — reconnect to save this meal." : "Could not queue meal offline.");
+          return;
+        }
+        window.dispatchEvent(new Event("arogyasync:offline-queue"));
+        queryClient.setQueryData<CaloriePage>(queryKey, (old) => ({ logs: [optimisticLog, ...(old?.logs ?? [])], nextCursor: old?.nextCursor ?? null }));
+        setDraftItems([]);
+        setDraftNote("");
+        setScanSummary(null);
+        setSelectedDate(draftDate);
+        toast("Saved offline — will sync automatically when back online.");
+        return;
+      }
       const res = await saveLog({
-        data: {
-          id: newId(),
-          date: draftDate,
-          recordedAt: new Date().toISOString(),
-          mealType: draftMeal,
-          source: draftSource,
-          items: draftItems,
-          note: draftNote.trim() || null,
-        },
-        headers: { "Idempotency-Key": crypto.randomUUID() },
+        data: payload,
+        headers: { "Idempotency-Key": id },
       });
       if (!res.ok) {
         toast.error(`Could not save meal: ${res.reason}`);
@@ -589,6 +620,19 @@ export function CalorieCounter() {
       setScanSummary(null);
       setSelectedDate(draftDate);
       toast.success("Meal logged");
+    } catch {
+      const queued = await enqueueOfflineMutation({ idempotencyKey: id, userId, kind: "calorie_log", payload });
+      if (queued.ok) {
+        window.dispatchEvent(new Event("arogyasync:offline-queue"));
+        queryClient.setQueryData<CaloriePage>(queryKey, (old) => ({ logs: [optimisticLog, ...(old?.logs ?? [])], nextCursor: old?.nextCursor ?? null }));
+        setDraftItems([]);
+        setDraftNote("");
+        setScanSummary(null);
+        setSelectedDate(draftDate);
+        toast("Network dropped — meal queued offline for automatic sync.");
+      } else {
+        toast.error("Could not save meal. Check your connection and try again.");
+      }
     } finally {
       setSaving(false);
     }

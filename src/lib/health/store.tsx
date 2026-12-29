@@ -10,6 +10,7 @@ import { DEFAULT_SETTINGS, EMPTY_PROFILE, GLUCOSE_UNIT_LABEL, glucoseRangeText, 
 import type { RecordCursor } from "../production";
 import type { UploadPayload } from "./moderation";
 import { checkupFromEntry, entryFromCheckup } from "./rows";
+import { buildDemoDataset } from "./demo";
 import { buildSeed } from "./seed";
 import { buildSnapshot, sortDesc, type Snapshot } from "./snapshot";
 import { readHealthSwrCache, writeHealthSwrCache } from "./swr-cache";
@@ -18,6 +19,8 @@ import type { Entry, Profile } from "./types";
 interface HealthStore {
   /** The signed-in account, for keying what is cached about it. */
   userId: string;
+  /** True when running inside the isolated session-scoped Demo Mode sandbox. */
+  isDemo: boolean;
   /** False until this account's records and profile have loaded. */
   ready: boolean;
   /** True when the records could not be loaded. */
@@ -58,9 +61,13 @@ export function newId() {
   return crypto.randomUUID();
 }
 
-export function HealthProvider({ userId, email, fallbackName, children }: { userId: string; email: string; fallbackName: string; children: ReactNode }) {
+export function HealthProvider({ userId, email, fallbackName, isDemo = false, children }: { userId: string; email: string; fallbackName: string; isDemo?: boolean; children: ReactNode }) {
   const queryClient = useQueryClient();
-  // Records and the profile live in MongoDB Atlas and are reached only through signed-in server functions.
+  const [demoData] = useState(() => (isDemo ? buildDemoDataset() : null));
+  const [demoEntries, setDemoEntries] = useState<Entry[]>(() => demoData?.entries ?? []);
+  const [demoProfile, setDemoProfile] = useState<ProfileFields>(() => demoData?.profile ?? { ...EMPTY_PROFILE, name: fallbackName });
+  const [demoSettings, setDemoSettings] = useState<Settings>(() => demoData?.settings ?? DEFAULT_SETTINGS);
+  // Records and the profile live in Supabase Postgres and are reached only through signed-in server functions.
   const fetchCheckups = useServerFn(getCheckups);
   const fetchProfile = useServerFn(getProfile);
   const save = useServerFn(saveCheckups);
@@ -86,6 +93,7 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
       return page;
     },
     ...(swr?.entries ? { initialData: { entries: swr.entries, cursor: swr.cursor ?? null }, initialDataUpdatedAt: 0 } : {}),
+    enabled: !isDemo,
     staleTime: 60_000,
     retry: 1,
   });
@@ -98,13 +106,14 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
       return res.profile;
     },
     ...(swr?.profile ? { initialData: swr.profile, initialDataUpdatedAt: 0 } : {}),
+    enabled: !isDemo,
     staleTime: 300_000,
     retry: 1,
   });
 
-  const entries = entriesQuery.data?.entries ?? EMPTY;
+  const entries = isDemo ? demoEntries : (entriesQuery.data?.entries ?? EMPTY);
   const [loadingMore, setLoadingMore] = useState(false);
-  const hasMore = !!entriesQuery.data?.cursor;
+  const hasMore = isDemo ? false : !!entriesQuery.data?.cursor;
   const loadMore = useCallback(async () => {
     const cursor = queryClient.getQueryData<EntryPage>(entriesKey)?.cursor;
     if (!cursor || loadingMore) return;
@@ -119,25 +128,39 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
   }, [queryClient, entriesKey, fetchCheckups, loadingMore]);
   const row = profileQuery.data;
   const profile = useMemo<Profile>(
-    () => ({
-      name: row?.name.trim() || fallbackName || email.split("@")[0] || "Your account",
-      email,
-      ...(row?.age ? { age: row.age } : {}),
-      ...(row?.sex === "female" || row?.sex === "male" ? { sex: row.sex } : {}),
-      ...(row?.avatar ? { avatar: row.avatar } : {}),
-    }),
-    [row, email, fallbackName],
+    () =>
+      isDemo
+        ? {
+            name: demoProfile.name,
+            email,
+            ...(demoProfile.age ? { age: demoProfile.age } : {}),
+            ...(demoProfile.sex === "female" || demoProfile.sex === "male" ? { sex: demoProfile.sex } : {}),
+          }
+        : {
+            name: row?.name.trim() || fallbackName || email.split("@")[0] || "Your account",
+            email,
+            ...(row?.age ? { age: row.age } : {}),
+            ...(row?.sex === "female" || row?.sex === "male" ? { sex: row.sex } : {}),
+            ...(row?.avatar ? { avatar: row.avatar } : {}),
+          },
+    [isDemo, demoProfile, row, email, fallbackName],
   );
   const account = useMemo<ProfileFields>(() => {
+    if (isDemo) return demoProfile;
     if (!row) return { ...EMPTY_PROFILE, name: profile.name };
     const { userId: _id, email: _email, createdAt: _at, settings: _settings, ...fields } = row;
     return { ...fields, name: profile.name };
-  }, [row, profile.name]);
-  const settings = row?.settings ?? DEFAULT_SETTINGS;
+  }, [isDemo, demoProfile, row, profile.name]);
+  const settings = isDemo ? demoSettings : (row?.settings ?? DEFAULT_SETTINGS);
 
   type Row = NonNullable<typeof row>;
   const saveProfile = useCallback(
     async (fields: ProfileFields) => {
+      if (isDemo) {
+        setDemoProfile(fields);
+        toast("Updated in Demo Mode session only");
+        return true;
+      }
       const confirm = captureConfirmation();
       try {
         const res = await putProfile({ data: fields });
@@ -151,11 +174,12 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
         return false;
       }
     },
-    [putProfile, queryClient, profileKey, userId],
+    [isDemo, putProfile, queryClient, profileKey, userId],
   );
 
   const savePhoto = useCallback(
     async (upload: UploadPayload): Promise<PhotoOutcome> => {
+      if (isDemo) return { ok: false, refused: true, message: "Photo upload is disabled in Demo Mode." };
       try {
         const res = await putPhoto({ data: upload });
         if (res.ok) {
@@ -170,10 +194,11 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
         return { ok: false, refused: false, message: PHOTO_UNCHECKED };
       }
     },
-    [putPhoto, queryClient, profileKey],
+    [isDemo, putPhoto, queryClient, profileKey],
   );
 
   const removePhoto = useCallback(async () => {
+    if (isDemo) return true;
     try {
       const res = await dropPhoto();
       if (!res.ok) throw new Error(res.reason);
@@ -183,10 +208,14 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
       console.error("Removing the profile photo failed:", error instanceof Error ? error.message : error);
       return false;
     }
-  }, [dropPhoto, queryClient, profileKey]);
+  }, [isDemo, dropPhoto, queryClient, profileKey]);
 
   const saveSettings = useCallback(
     (next: Settings) => {
+      if (isDemo) {
+        setDemoSettings(next);
+        return;
+      }
       const confirm = captureConfirmation();
       const before = queryClient.getQueryData<Row>(profileKey)?.settings;
       const apply = (value: Settings) => queryClient.setQueryData<Row>(profileKey, (old) => (old ? { ...old, settings: value } : old));
@@ -201,7 +230,7 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
           toast.error("That preference could not be saved. Check your connection and try again.");
         });
     },
-    [putSettings, queryClient, profileKey],
+    [isDemo, putSettings, queryClient, profileKey],
   );
 
   const setEntries = useCallback(
@@ -211,6 +240,11 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
 
   const addEntry = useCallback(
     (entry: Entry) => {
+      if (isDemo) {
+        setDemoEntries((list) => sortDesc([entry, ...list]));
+        toast("Added to Demo Mode session only");
+        return Promise.resolve(true);
+      }
       const confirm = captureConfirmation();
       setEntries((list) => sortDesc([entry, ...list]));
       return save({ data: { checkups: [checkupFromEntry(entry)] }, headers: { "Idempotency-Key": entry.id } })
@@ -224,11 +258,15 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
           return false;
         });
     },
-    [setEntries, save],
+    [isDemo, setEntries, save],
   );
 
   const removeEntry = useCallback(
     (id: string) => {
+      if (isDemo) {
+        setDemoEntries((list) => list.filter((e) => e.id !== id));
+        return;
+      }
       const removed = queryClient.getQueryData<EntryPage>(entriesKey)?.entries.find((e) => e.id === id);
       setEntries((list) => list.filter((e) => e.id !== id));
       void remove({ data: { id } })
@@ -242,11 +280,15 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
           toast.error("That record could not be deleted. Try again.");
         });
     },
-    [queryClient, entriesKey, setEntries, remove],
+    [isDemo, queryClient, entriesKey, setEntries, remove],
   );
 
   const editEntry = useCallback(
     (entry: Entry, edits: ValueEdit[]) => {
+      if (isDemo) {
+        setDemoEntries((list) => list.map((e) => (e.id === entry.id ? withEdits(entry, edits) : e)));
+        return;
+      }
       const swap = (next: Entry) => setEntries((list) => list.map((e) => (e.id === entry.id ? next : e)));
       swap(withEdits(entry, edits));
       const panels: Record<string, Record<string, number>> = {};
@@ -261,10 +303,11 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
           toast.error("That change could not be saved. Check your connection and try again.");
         });
     },
-    [setEntries, patch],
+    [isDemo, setEntries, patch],
   );
 
   const loadSample = useCallback(async () => {
+    if (isDemo) return true;
     const sample = buildSeed(new Date());
     try {
       const res = await save({ data: { checkups: sample.map(checkupFromEntry) } });
@@ -275,14 +318,14 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
     }
     setEntries((list) => sortDesc([...sample, ...list]));
     return true;
-  }, [setEntries, save]);
+  }, [isDemo, setEntries, save]);
 
   const snapshot = useMemo(() => buildSnapshot(entries, Date.now(), profile.sex), [entries, profile.sex]);
-  const ready = !entriesQuery.isPending && !profileQuery.isPending;
-  const failed = entriesQuery.isError || profileQuery.isError;
+  const ready = isDemo ? true : (!entriesQuery.isPending && !profileQuery.isPending);
+  const failed = isDemo ? false : (entriesQuery.isError || profileQuery.isError);
   const value = useMemo(
-    () => ({ userId, ready, failed, entries, hasMore, loadingMore, loadMore, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
-    [userId, ready, failed, entries, hasMore, loadingMore, loadMore, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample],
+    () => ({ userId, isDemo, ready, failed, entries, hasMore, loadingMore, loadMore, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
+    [userId, isDemo, ready, failed, entries, hasMore, loadingMore, loadMore, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

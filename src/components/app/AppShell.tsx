@@ -16,7 +16,9 @@ import { HoverPopover } from "@/components/craft/HoverPopover";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
 import { clearHealthSwrCache } from "@/lib/health/swr-cache";
+import { exitDemoMode } from "@/lib/health/demo";
 import { useHealth } from "@/lib/health/store";
+import { clearAllOfflineData } from "@/lib/offline-queue";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
 import { BrandLogo } from "./BrandLogo";
@@ -212,15 +214,22 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children: R
   // follow it, so neither runs ahead of the page.
   const shown = useRouterState({ select: (s) => s.matches[s.matches.length - 1]?.routeId ?? "" });
   const router = useRouter();
-  const { profile } = useHealth();
+  const { profile, isDemo } = useHealth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const signOut = async () => {
     clearHealthSwrCache();
+    await clearAllOfflineData();
+    try {
+      navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_PRIVATE_CACHES" });
+    } catch {
+      // Ignore SW messaging failures.
+    }
+    if (isDemo) exitDemoMode();
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
+    if (!isDemo) await supabase.auth.signOut();
     void navigate({ to: "/auth", replace: true });
   };
   const current = TABS.find((t) => shown === (t.to === "/" ? "/_authenticated/" : `/_authenticated${t.to}`))?.to;

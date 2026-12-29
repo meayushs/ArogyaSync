@@ -1,0 +1,19 @@
+{
+  "name": "ArogyaSync — Health Record & Care Companion",
+  "short_name": "ArogyaSync",
+  "description": "Private full-body health record, smart pill reminders, calorie tracking, and emergency health card for Indian households.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#D4DCF0",
+  "theme_color": "#394988",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

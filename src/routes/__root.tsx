@@ -15,6 +15,7 @@ import { Toaster } from "../components/ui/sonner";
 import { supabase } from "../integrations/supabase/client";
 import { clearChunkReloadGuard, isChunkLoadError, tryChunkReloadOnce } from "../lib/chunk-error";
 import { clearHealthSwrCache } from "../lib/health/swr-cache";
+import { clearAllOfflineData } from "../lib/offline-queue";
 import { forgetSignedInUser } from "../lib/session-user";
 import { THEME_BOOT_SCRIPT } from "../lib/theme";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -113,12 +114,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Keep a full-body checkup record against WHO and clinical ranges, read lab report PDFs, and get Indian home-diet guidance from KayaSaiyam AI." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#394988" },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
@@ -162,6 +165,14 @@ function RootComponent() {
   useEffect(() => {
     clearChunkReloadGuard();
     if (import.meta.env["VITE_ENABLE_WEB_VITALS"] === "true") void import("@/lib/client-metrics").then(m => m.startClientMetrics()).catch(() => undefined);
+    // Register offline-first app-shell service worker in production browsers only.
+    if (
+      import.meta.env.PROD &&
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator
+    ) {
+      void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    }
   }, []);
 
   // The one auth listener: re-run route guards when the signed-in identity changes.
@@ -169,7 +180,15 @@ function RootComponent() {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      if (event === "SIGNED_OUT") clearHealthSwrCache();
+      if (event === "SIGNED_OUT") {
+        clearHealthSwrCache();
+        void clearAllOfflineData();
+        try {
+          navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_PRIVATE_CACHES" });
+        } catch {
+          // Ignore SW messaging failures.
+        }
+      }
       // The page guard remembers the confirmed user; a new identity must be confirmed again.
       forgetSignedInUser();
       void router.invalidate();

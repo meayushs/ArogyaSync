@@ -17,6 +17,7 @@ import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { AuthField } from "./AuthLayout";
 import { ExportPdfButton } from "./ExportPdfButton";
+import { ResidencyBadge } from "./ResidencyBadge";
 import { Card } from "./ProfileForm";
 import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
 
@@ -183,6 +184,7 @@ function PasswordForm() {
 }
 
 function DataCard() {
+  const { isDemo } = useHealth();
   const exportAll = useServerFn(exportMyData);
   const exportRecords = useServerFn(getCheckups);
   const exportTalks = useServerFn(getConsultations);
@@ -192,6 +194,10 @@ function DataCard() {
   const [exporting, setExporting] = useState(false);
 
   const download = async () => {
+    if (isDemo) {
+      toast("Demo Mode is isolated", { description: "Sign in to export your own data file." });
+      return;
+    }
     setExporting(true);
     try {
       const res = await exportAll();
@@ -244,6 +250,10 @@ function DataCard() {
   };
 
   const clearHistory = async () => {
+    if (isDemo) {
+      toast("Demo Mode has no saved AI history.");
+      return;
+    }
     try {
       const res = await clear();
       if (!res.ok) throw new Error(res.reason);
@@ -262,6 +272,13 @@ function DataCard() {
   return (
     <Card title="Data and privacy">
       <div className="grid divide-y">
+        <div className="pb-4">
+          <ResidencyBadge />
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+            Your health profile, logs, and reminders are hosted in Supabase Mumbai (ap-south-1).
+            Server secrets never reach the browser.
+          </p>
+        </div>
         <Row
           label="Export all my data"
           hint="One JSON file with your profile, every record and your KayaSaiyam AI history. The doctor summary is the 30-day PDF."
@@ -295,6 +312,7 @@ function DataCard() {
 }
 
 function DangerZone() {
+  const { isDemo } = useHealth();
   const erase = useServerFn(deleteAccount);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -348,12 +366,13 @@ function DangerZone() {
         </div>
         <button
           type="button"
+          disabled={isDemo}
           onClick={() => {
             setTyped("");
             setProblem(null);
             setOpen(true);
           }}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zone-danger bg-card px-5 text-sm font-medium text-zone-danger outline-hidden transition-colors hover:bg-zone-danger hover:text-destructive-foreground focus-visible:ring-2 focus-visible:ring-zone-danger"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zone-danger bg-card px-5 text-sm font-medium text-zone-danger outline-hidden transition-colors hover:bg-zone-danger hover:text-destructive-foreground focus-visible:ring-2 focus-visible:ring-zone-danger disabled:opacity-45"
         >
           <Trash2 {...ic} />
           Delete account

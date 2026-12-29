@@ -240,3 +240,259 @@ export function downloadBlob(blob: Blob, filename: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
+
+/** Replaces Unicode punctuation/symbols outside jsPDF Helvetica WinAnsi range so medicine names never garble. */
+export function pdfSafeText(raw: string): string {
+  return raw
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2022|\u00B7/g, " | ")
+    .replace(/\u00B2/g, "2")
+    .replace(/\u03BC/g, "u")
+    .replace(/[^\x20-\x7E]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface DoctorVisit14DayInput {
+  profile: Profile;
+  allergies: string[];
+  conditions: string[];
+  medications: Medication[];
+  adherenceDays: { date: string; taken: number; total: number }[];
+  mealSummary: {
+    loggedDays: number;
+    totalMeals: number;
+    avgCalories: number;
+    avgProtein: number;
+    avgCarbs: number;
+    avgFat: number;
+    recentDays: { date: string; calories: number; protein: number; mealCount: number }[];
+  };
+  periodStart: string;
+  periodEnd: string;
+  verifyUrl?: string;
+  digest: string;
+  isDemo?: boolean;
+}
+
+/**
+ * Generates a crisp, single-page A4 printable "Doctor Visit" Summary PDF covering the
+ * last 14 days of pill adherence, meal/calorie logs, active medications, allergies,
+ * and a verification QR code. Dynamically compacts long lists to strictly stay on 1 page.
+ */
+export async function buildDoctorVisit14DayPdf(
+  input: DoctorVisit14DayInput,
+  onProgress: (pct: number) => void = () => undefined,
+): Promise<Blob> {
+  onProgress(10);
+  const [{ jsPDF }, QRCodeMod] = await Promise.all([import("jspdf"), import("qrcode")]);
+  onProgress(35);
+
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const W = 210;
+  const M = 14;
+  const CW = W - M * 2;
+  const FOOTER_Y = 282;
+
+  // Always paint pure white background so print viewers never invert/leak dark mode.
+  doc.setFillColor(255, 255, 255);
+  doc.rect(0, 0, 210, 297, "F");
+
+  let qrDataUrl = "";
+  if (input.verifyUrl) {
+    try {
+      qrDataUrl = await QRCodeMod.toDataURL(input.verifyUrl, {
+        width: 240,
+        margin: 1,
+        errorCorrectionLevel: "M",
+        color: { dark: "#141824", light: "#FFFFFF" },
+      });
+    } catch {
+      qrDataUrl = "";
+    }
+  }
+  onProgress(55);
+
+  // Header + verification QR top-right
+  const headerTextW = qrDataUrl ? CW - 30 : CW;
+  doc.setFont("helvetica", "bold").setFontSize(8).setTextColor(57, 73, 136);
+  doc.text(
+    `AROGYASYNC  |  14-DAY DOCTOR VISIT SUMMARY${input.isDemo ? " (DEMO SAMPLE)" : ""}`,
+    M,
+    15,
+  );
+  doc.setFont("helvetica", "bold").setFontSize(18).setTextColor(...INK);
+  doc.text(pdfSafeText(input.profile.name || "Patient record"), M, 23, { maxWidth: headerTextW });
+  const demographics = [
+    input.profile.age ? `${input.profile.age} yrs` : null,
+    input.profile.sex === "female" ? "Female" : input.profile.sex === "male" ? "Male" : null,
+    `Period: ${input.periodStart} to ${input.periodEnd}`,
+  ]
+    .filter(Boolean)
+    .join("  |  ");
+  doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...STONE);
+  doc.text(pdfSafeText(demographics), M, 29, { maxWidth: headerTextW });
+
+  if (qrDataUrl) {
+    doc.addImage(qrDataUrl, "PNG", W - M - 24, 11, 24, 24);
+    doc.setFont("helvetica", "normal").setFontSize(6).setTextColor(...STONE);
+    doc.text("Scan to verify snapshot", W - M - 12, 37.5, { align: "center" });
+  }
+
+  let y = 41;
+  doc.setDrawColor(...LINE).setLineWidth(0.3).line(M, y, W - M, y);
+  y += 6;
+
+  // Compact KPI strip (4 boxes)
+  const totalTaken = input.adherenceDays.reduce((a, d) => a + d.taken, 0);
+  const totalPlanned = input.adherenceDays.reduce((a, d) => a + d.total, 0);
+  const adherencePct = totalPlanned > 0 ? `${Math.round((totalTaken / totalPlanned) * 100)}%` : "N/A";
+  const kpis: [string, string, string][] = [
+    ["14-DAY ADHERENCE", adherencePct, `${totalTaken} / ${totalPlanned} doses taken`],
+    ["ACTIVE MEDICINES", String(input.medications.length), "patient-entered"],
+    ["AVG DAILY ENERGY", input.mealSummary.loggedDays > 0 ? `${Math.round(input.mealSummary.avgCalories)} kcal` : "No logs", `${input.mealSummary.loggedDays} day(s) logged`],
+    ["KNOWN ALLERGIES", String(input.allergies.length), input.allergies.length ? "see below" : "none recorded"],
+  ];
+  const kw = (CW - 9) / 4;
+  kpis.forEach(([label, val, sub], i) => {
+    const x = M + i * (kw + 3);
+    doc.setFillColor(246, 248, 252).setDrawColor(...LINE).setLineWidth(0.2);
+    doc.roundedRect(x, y, kw, 18, 2, 2, "FD");
+    doc.setFont("helvetica", "bold").setFontSize(6.3).setTextColor(...STONE).text(label, x + 3, y + 5);
+    doc.setFont("helvetica", "bold").setFontSize(12.5).setTextColor(...INK).text(pdfSafeText(val), x + 3, y + 11.5);
+    doc.setFont("helvetica", "normal").setFontSize(6.8).setTextColor(...STONE).text(pdfSafeText(sub), x + 3, y + 15.6);
+  });
+  y += 24;
+
+  // Allergies & Conditions strip
+  doc.setFont("helvetica", "bold").setFontSize(9.5).setTextColor(...INK).text("Allergies & Known Conditions", M, y);
+  y += 4.5;
+  doc.setFont("helvetica", "normal").setFontSize(8.2).setTextColor(...INK);
+  const allergyText = input.allergies.length ? input.allergies.map(pdfSafeText).join(", ") : "None recorded by patient.";
+  const condText = input.conditions.length ? input.conditions.map(pdfSafeText).join(", ") : "None recorded.";
+  const allergyLine = doc.splitTextToSize(`Allergies: ${allergyText}`, CW) as string[];
+  const condLine = doc.splitTextToSize(`Conditions: ${condText}`, CW) as string[];
+  doc.text(allergyLine.slice(0, 2), M, y);
+  y += Math.min(allergyLine.length, 2) * 4;
+  doc.setTextColor(...STONE).text(condLine.slice(0, 2), M, y);
+  y += Math.min(condLine.length, 2) * 4 + 3;
+
+  // 14-day Pill Adherence mini bar chart (drawn natively as crisp vector bars)
+  doc.setFont("helvetica", "bold").setFontSize(9.5).setTextColor(...INK).text("14-Day Pill Adherence", M, y);
+  y += 4;
+  const barAreaH = 14;
+  const days = input.adherenceDays.slice(-14);
+  if (days.length === 0) {
+    doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(...STONE).text("No scheduled doses recorded in this 14-day window.", M, y + 5);
+    y += 10;
+  } else {
+    const gap = 1.6;
+    const bw = (CW - gap * (days.length - 1)) / days.length;
+    days.forEach((d, idx) => {
+      const bx = M + idx * (bw + gap);
+      doc.setFillColor(235, 239, 246).rect(bx, y, bw, barAreaH, "F");
+      if (d.total > 0) {
+        const ratio = Math.min(1, d.taken / d.total);
+        const bh = Math.max(1, ratio * barAreaH);
+        const rgb: [number, number, number] = ratio >= 0.9 ? ZONE_RGB.normal : ratio >= 0.5 ? ZONE_RGB.borderline : ZONE_RGB.danger;
+        doc.setFillColor(...rgb).rect(bx, y + (barAreaH - bh), bw, bh, "F");
+      }
+      doc.setFont("helvetica", "normal").setFontSize(5.5).setTextColor(...STONE);
+      doc.text(d.date.slice(8), bx + bw / 2, y + barAreaH + 3, { align: "center" });
+    });
+    y += barAreaH + 8;
+  }
+
+  // Two-column split: Active Medications (left, dynamically compacted for huge lists) | Nutrition summary (right)
+  const colGap = 6;
+  const leftW = CW * 0.58;
+  const rightW = CW - leftW - colGap;
+  const rightX = M + leftW + colGap;
+  const maxContentY = FOOTER_Y - 14;
+  const availH = Math.max(40, maxContentY - y);
+
+  doc.setFont("helvetica", "bold").setFontSize(9.5).setTextColor(...INK).text("Active Medications (patient-entered)", M, y);
+  doc.text("Meal & Calorie Summary (14 days)", rightX, y);
+  doc.setDrawColor(...LINE).setLineWidth(0.25).line(M, y + 1.8, M + leftW, y + 1.8);
+  doc.line(rightX, y + 1.8, W - M, y + 1.8);
+  let ly = y + 6;
+  let ry = y + 6;
+
+  // Dynamic compact sizing so even 20-40 medicines never overflow page 1.
+  const medCount = input.medications.length;
+  const dense = medCount > 12;
+  const medFont = dense ? 6.8 : 7.8;
+  const rowStep = dense ? 4.3 : 6.4;
+
+  if (medCount === 0) {
+    doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(...STONE).text("No active medicines recorded.", M, ly);
+  } else {
+    let shown = 0;
+    for (const m of input.medications) {
+      if (ly + rowStep > maxContentY - 4) break;
+      const label = pdfSafeText(`${m.name}${m.sample ? " (sample)" : ""} - ${m.dosage}`);
+      const meta = pdfSafeText(`${m.times.join(", ")} | ${m.mealTiming}`);
+      doc.setFont("helvetica", "bold").setFontSize(medFont).setTextColor(...INK);
+      doc.text(doc.splitTextToSize(label, leftW)[0] ?? "", M, ly);
+      if (!dense) {
+        doc.setFont("helvetica", "normal").setFontSize(6.8).setTextColor(...STONE);
+        doc.text(doc.splitTextToSize(meta, leftW)[0] ?? "", M, ly + 3.1);
+      } else {
+        doc.setFont("helvetica", "normal").setFontSize(6.2).setTextColor(...STONE);
+        doc.text(meta, M + leftW, ly, { align: "right" });
+      }
+      ly += rowStep;
+      shown += 1;
+    }
+    if (shown < medCount) {
+      doc.setFont("helvetica", "italic").setFontSize(7.2).setTextColor(...STONE);
+      doc.text(`+ ${medCount - shown} more active medicine(s) on full ArogyaSync record.`, M, ly + 1);
+    }
+  }
+
+  // Right column: Macros + recent logged days
+  if (input.mealSummary.loggedDays === 0) {
+    doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(...STONE);
+    doc.text(doc.splitTextToSize("No meal logs recorded in the last 14 days.", rightW) as string[], rightX, ry);
+  } else {
+    doc.setFont("helvetica", "normal").setFontSize(7.8).setTextColor(...INK);
+    const macros = [
+      `Total meals logged: ${input.mealSummary.totalMeals}`,
+      `Avg protein: ${Math.round(input.mealSummary.avgProtein)} g / day`,
+      `Avg carbs: ${Math.round(input.mealSummary.avgCarbs)} g / day`,
+      `Avg fat: ${Math.round(input.mealSummary.avgFat)} g / day`,
+    ];
+    for (const line of macros) {
+      doc.text(line, rightX, ry);
+      ry += 4.3;
+    }
+    ry += 2;
+    doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(...STONE).text("DATE        MEALS    KCAL    PROTEIN", rightX, ry);
+    ry += 3.5;
+    doc.setFont("courier", "normal").setFontSize(7.2).setTextColor(...INK);
+    for (const day of input.mealSummary.recentDays.slice(0, Math.floor((availH - 28) / 4.2))) {
+      if (ry > maxContentY) break;
+      const line = `${day.date.slice(5)}       ${String(day.mealCount).padStart(2, " ")}      ${String(Math.round(day.calories)).padStart(4, " ")}    ${String(Math.round(day.protein)).padStart(3, " ")} g`;
+      doc.text(line, rightX, ry);
+      ry += 4.1;
+    }
+  }
+
+  // Footer with non-diagnostic disclaimer & integrity digest
+  doc.setDrawColor(...LINE).setLineWidth(0.25).line(M, FOOTER_Y, W - M, FOOTER_Y);
+  doc.setFont("helvetica", "normal").setFontSize(6.6).setTextColor(...STONE);
+  doc.text(
+    "Assistive care coordination summary only - not a clinical diagnosis or prescribing advice. Hosted in Mumbai (ap-south-1).",
+    M,
+    FOOTER_Y + 4.5,
+  );
+  doc.text(`SHA-256: ${input.digest.slice(0, 24)}...`, M, FOOTER_Y + 8.5);
+  doc.text("Page 1 of 1", W - M, FOOTER_Y + 4.5, { align: "right" });
+
+  onProgress(100);
+  return doc.output("blob");
+}

@@ -168,3 +168,143 @@ export function ExportPdfButton({
     </div>
   );
 }
+
+/** 1-click printable single-page 14-day Doctor Visit Summary PDF with verification QR code. */
+export function DoctorVisit14DayButton({ className }: { className?: string }) {
+  const { profile, account, isDemo } = useHealth();
+  const care = useCare();
+  const fetchCalories = useServerFn(getRecentCalorieLogs);
+  const saveSnapshot = useServerFn(async (payload: Parameters<typeof import("@/lib/emergency.functions").createDoctorSnapshot>[0]) => {
+    const mod = await import("@/lib/emergency.functions");
+    return mod.createDoctorSnapshot(payload);
+  });
+
+  return (
+    <ProgressButton
+      {...(className ? { className } : {})}
+      label="14-Day Doctor PDF"
+      doneLabel="Doctor PDF ready"
+      icon={<FileDown {...ic} />}
+      onRun={async (setProgress) => {
+        const [{ buildDoctorVisit14DayPdf, downloadBlob }, { dateShift, localDate: todayFn }, { sha256Hex, snapshotVerifyUrl }] =
+          await Promise.all([
+            import("@/lib/health/pdf"),
+            import("@/lib/health/medications"),
+            import("@/lib/health/emergency"),
+          ]);
+        const end = todayFn();
+        const start = dateShift(end, -13);
+        const meds = (care.data?.medications ?? []).filter((m) => !m.paused);
+        const logs = care.data?.logs ?? [];
+        const adherenceDays = Array.from({ length: 14 }, (_, i) => {
+          const day = dateShift(end, i - 13);
+          const planned = meds.flatMap((m) =>
+            scheduledOn(m, day) ? m.times.map((time) => `${m.id}:${time}`) : [],
+          );
+          const taken = logs.filter((l) => l.date === day && l.status === "taken").length;
+          const keys = new Set([
+            ...planned,
+            ...logs.filter((l) => l.date === day).map((l) => `${l.medicationId}:${l.time}`),
+          ]);
+          return { date: day, taken, total: keys.size };
+        });
+
+        let calLogs: import("@/lib/health/calories").CalorieLog[] = [];
+        if (!isDemo) {
+          try {
+            const res = await fetchCalories();
+            if (res.ok) calLogs = res.logs;
+          } catch {
+            // Gracefully export with 0 meal logs if offline.
+          }
+        }
+        const recentMeals = calLogs.filter((l) => l.date >= start && l.date <= end);
+        const byDay = new Map<string, { calories: number; protein: number; carbs: number; fat: number; mealCount: number }>();
+        for (const m of recentMeals) {
+          const cur = byDay.get(m.date) ?? { calories: 0, protein: 0, carbs: 0, fat: 0, mealCount: 0 };
+          cur.calories += m.totals.calories;
+          cur.protein += m.totals.protein;
+          cur.carbs += m.totals.carbs;
+          cur.fat += m.totals.fat;
+          cur.mealCount += 1;
+          byDay.set(m.date, cur);
+        }
+        const dayRows = [...byDay.entries()]
+          .sort(([a], [b]) => b.localeCompare(a))
+          .map(([date, v]) => ({ date, calories: v.calories, protein: v.protein, mealCount: v.mealCount }));
+        const loggedDays = byDay.size;
+        const sum = (fn: (v: { calories: number; protein: number; carbs: number; fat: number }) => number) =>
+          [...byDay.values()].reduce((acc, v) => acc + fn(v), 0);
+
+        const mealSummary = {
+          loggedDays,
+          totalMeals: recentMeals.length,
+          avgCalories: loggedDays ? sum((v) => v.calories) / loggedDays : 0,
+          avgProtein: loggedDays ? sum((v) => v.protein) / loggedDays : 0,
+          avgCarbs: loggedDays ? sum((v) => v.carbs) / loggedDays : 0,
+          avgFat: loggedDays ? sum((v) => v.fat) / loggedDays : 0,
+          recentDays: dayRows,
+        };
+
+        const doseTaken = adherenceDays.reduce((a, d) => a + d.taken, 0);
+        const doseTotal = adherenceDays.reduce((a, d) => a + d.total, 0);
+        const digestPayload = JSON.stringify({
+          start,
+          end,
+          medCount: meds.length,
+          doseTaken,
+          doseTotal,
+          loggedDays,
+          avgCalories: Math.round(mealSummary.avgCalories),
+          allergyCount: account.allergies.length,
+        });
+        const digest = await sha256Hex(digestPayload);
+        let verifyUrl: string | undefined;
+        if (!isDemo && typeof navigator !== "undefined" && navigator.onLine) {
+          try {
+            const snap = await saveSnapshot({
+              data: {
+                periodStart: start,
+                periodEnd: end,
+                digest,
+                summaryMeta: {
+                  medCount: meds.length,
+                  doseTaken,
+                  doseTotal,
+                  mealDays: loggedDays,
+                  avgCalories: Math.round(mealSummary.avgCalories),
+                  allergyCount: account.allergies.length,
+                  generatedAt: new Date().toISOString(),
+                },
+              },
+            });
+            if (snap.ok) {
+              verifyUrl = snapshotVerifyUrl(window.location.origin, snap.token);
+            }
+          } catch {
+            // Keep PDF export working offline without blocking on snapshot upload.
+          }
+        }
+
+        const blob = await buildDoctorVisit14DayPdf(
+          {
+            profile,
+            allergies: account.allergies,
+            conditions: account.conditions,
+            medications: meds,
+            adherenceDays,
+            mealSummary,
+            periodStart: start,
+            periodEnd: end,
+            ...(verifyUrl ? { verifyUrl } : {}),
+            digest,
+            isDemo,
+          },
+          setProgress,
+        );
+        downloadBlob(blob, `ArogyaSync-doctor-visit-14d-${end}.pdf`);
+      }}
+      onError={() => toast.error("Could not create the 14-day summary PDF. Try again.")}
+    />
+  );
+}

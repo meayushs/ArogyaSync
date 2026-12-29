@@ -1,17 +1,35 @@
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
-import { Mic, CornerDownLeft, FileText, ImageIcon, Paperclip, RotateCcw, ShieldAlert, Square, X } from "lucide-react";
+import { Check, Mic, CornerDownLeft, FileText, ImageIcon, Paperclip, RotateCcw, ShieldAlert, Square, Undo2, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Bone, Handoff } from "@/components/craft/Handoff";
 import { useInlineDictation } from "@/hooks/use-inline-dictation";
+import { useSpeechReply } from "@/hooks/use-speech-reply";
+import { deleteCalorieLog, saveCalorieLog } from "@/lib/calories.functions";
+import { useCare } from "@/lib/health/care-store";
 import { fmtStamp } from "@/lib/health/format";
 import { recentTurns, thrownFailure, type ChatTurn, type KayaFailure } from "@/lib/health/kaya";
 import { PDF_TYPE, UPLOAD_ACCEPT, fileProblem, type UploadPayload } from "@/lib/health/moderation";
+import { useHealth } from "@/lib/health/store";
+import { buildCalorieLogFromVoice, buildMedicationFromVoice, looksLikeVoiceAction } from "@/lib/health/voice-action";
 import { askKaya } from "@/lib/kaya.functions";
+import { enqueueOfflineMutation, removeOfflineMutation } from "@/lib/offline-queue";
+import { interpretVoiceCommand } from "@/lib/voice-action.functions";
 import { spring } from "@/lib/motion";
 import { FailureLines } from "./FailureLines";
 import { btnPrimary, btnQuiet, ic } from "./styles";
 import { SectionHeader } from "./SectionHeader";
+
+interface LoggedActionItem {
+  kind: "meal" | "reminder";
+  id: string;
+  label: string;
+  offline?: boolean;
+  undone?: boolean;
+  ambiguousTime?: boolean;
+}
 
 interface NoteEntry {
   id: number;
@@ -25,6 +43,8 @@ interface NoteEntry {
   refusal?: string;
   /** What the checked attachment showed, kept so follow-up questions still know about it. */
   findings?: string;
+  /** Structured actions executed via Voice-to-Action (meal log + pill reminder). */
+  actions?: LoggedActionItem[];
 }
 
 /** A file chosen in the question bar and not sent yet. */
@@ -52,7 +72,13 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Question and answer log laid out as a consultation notebook, newest entry first. */
 export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
+  const { userId, isDemo } = useHealth();
+  const { mutation: careMutation } = useCare();
   const ask = useServerFn(askKaya);
+  const parseAction = useServerFn(interpretVoiceCommand);
+  const saveMeal = useServerFn(saveCalorieLog);
+  const dropMeal = useServerFn(deleteCalorieLog);
+  const { speak } = useSpeechReply();
   const [text, setText] = useState(initialPrompt);
   const textRef = useRef(text);
   textRef.current = text;
@@ -143,9 +169,127 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
     }
   };
 
+  const lastSubmitRef = useRef<{ text: string; at: number }>({ text: "", at: 0 });
+  const undoAction = async (noteId: number, action: LoggedActionItem) => {
+    if (action.undone) return;
+    try {
+      if (action.kind === "reminder") {
+        await careMutation.mutateAsync({ kind: "delete", id: action.id });
+      } else if (action.offline) {
+        await removeOfflineMutation(action.id);
+        window.dispatchEvent(new Event("arogyasync:offline-queue"));
+      } else if (!isDemo) {
+        const res = await dropMeal({ data: { id: action.id } });
+        if (!res.ok && res.reason !== "not_found") throw new Error(res.reason);
+      }
+      setNotes((list) =>
+        list.map((n) =>
+          n.id !== noteId || !n.actions
+            ? n
+            : {
+                ...n,
+                actions: n.actions.map((a) => (a.id === action.id ? { ...a, undone: true } : a)),
+              },
+        ),
+      );
+      toast("Action undone");
+    } catch {
+      toast.error("Could not undo that item. Edit or delete it in Daily Care Tools.");
+    }
+  };
+
   const run = async (id: number, question: string) => {
     setBusy(true);
     setNotes((list) => list.map((n) => (n.id === id ? { ...n, answer: null, failure: null } : n)));
+    const attachment = uploads.current.get(id);
+    const idempotencyKey = submissionKeys.current.get(id) ?? crypto.randomUUID();
+
+    // Isolate Demo Mode: never invoke authenticated Groq or Supabase writes from the sandbox.
+    if (isDemo) {
+      setNotes((list) =>
+        list.map((n) =>
+          n.id === id
+            ? {
+                ...n,
+                answer:
+                  "Demo Mode is an isolated read-only preview for KayaSaiyam AI. Sign in with an account to run live Hinglish Voice-to-Action parsing and personalized AI guidance.",
+                failure: null,
+              }
+            : n,
+        ),
+      );
+      setBusy(false);
+      return;
+    }
+
+    // Voice-to-Action fast path: combined meal log + pill reminder in one Hinglish/English utterance.
+    if (!attachment && looksLikeVoiceAction(question)) {
+      const parsed = await parseAction({ data: { transcript: question, localHour: new Date().getHours() } }).catch(() => null);
+      if (parsed?.ok && parsed.plan.isActionRequest && parsed.plan.actions.length > 0) {
+        const executed: LoggedActionItem[] = [];
+        const notesExtra: string[] = [];
+        for (const act of parsed.plan.actions) {
+          if (act.kind === "log_meal") {
+            const mealId = crypto.randomUUID();
+            const built = buildCalorieLogFromVoice(act, mealId);
+            if (!built) {
+              notesExtra.push(`Could not match ${act.items.map((i) => i.query).join(", ")} in the Indian food catalog.`);
+              continue;
+            }
+            if (built.unmatched.length) {
+              notesExtra.push(`Skipped unmatched food: ${built.unmatched.join(", ")}.`);
+            }
+            if (typeof navigator !== "undefined" && !navigator.onLine) {
+              const queued = await enqueueOfflineMutation({ idempotencyKey: mealId, userId, kind: "calorie_log", payload: built.input });
+              if (queued.ok) {
+                window.dispatchEvent(new Event("arogyasync:offline-queue"));
+                executed.push({ kind: "meal", id: mealId, label: `${built.input.items.map((i) => i.name).join(", ")} (queued offline)`, offline: true });
+              }
+            } else {
+              try {
+                const r = await saveMeal({ data: built.input, headers: { "Idempotency-Key": `${idempotencyKey}-${executed.length}` } });
+                if (r.ok) executed.push({ kind: "meal", id: mealId, label: `${built.input.mealType}: ${built.input.items.map((i) => i.name).join(", ")}` });
+              } catch {
+                const queued = await enqueueOfflineMutation({ idempotencyKey: mealId, userId, kind: "calorie_log", payload: built.input });
+                if (queued.ok) {
+                  window.dispatchEvent(new Event("arogyasync:offline-queue"));
+                  executed.push({ kind: "meal", id: mealId, label: `${built.input.items.map((i) => i.name).join(", ")} (queued offline)`, offline: true });
+                }
+              }
+            }
+          } else {
+            const medId = crypto.randomUUID();
+            const built = buildMedicationFromVoice(act, medId);
+            // Save non-ambiguous reminders; ambiguous phrases like "kal subah" save cleanly with an inline edit/clarification banner.
+            await careMutation.mutateAsync({ kind: "save", medication: built.medication }).catch(() => null);
+            executed.push({
+              kind: "reminder",
+              id: medId,
+              label: `${built.medication.name} (${built.medication.dosage}) at ${built.medication.times.join(", ")}`,
+              ambiguousTime: built.usedDefaultTime,
+            });
+          }
+        }
+        if (executed.length > 0) {
+          const replyText = [
+            parsed.plan.confirmation,
+            parsed.plan.needsClarification ? parsed.plan.clarification : "",
+            ...notesExtra,
+          ]
+            .filter(Boolean)
+            .join(" ");
+          speak(parsed.plan.confirmation);
+          setNotes((list) =>
+            list.map((n) =>
+              n.id === id ? { ...n, answer: replyText, failure: null, actions: executed } : n,
+            ),
+          );
+          setBusy(false);
+          return;
+        }
+      }
+    }
+
     // Every answered entry before this one travels with the question, oldest first, so a follow-up keeps its context.
     const history = recentTurns(
       latest.current
@@ -156,8 +300,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
           { role: "assistant", content: n.answer ?? "" },
         ]),
     );
-    const attachment = uploads.current.get(id);
-    const [result] = await Promise.all([ask({ data: { question, history, ...(attachment ? { attachment } : {}) }, headers: { "Idempotency-Key": submissionKeys.current.get(id) ?? crypto.randomUUID() } }).catch(thrownFailure), pause(500)]);
+    const [result] = await Promise.all([ask({ data: { question, history, ...(attachment ? { attachment } : {}) }, headers: { "Idempotency-Key": idempotencyKey } }).catch(thrownFailure), pause(500)]);
     // The copy is kept only while a retry could still need it.
     if (result.ok || result.reason === "rejected") uploads.current.delete(id);
     setNotes((list) =>
@@ -177,6 +320,12 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
     const question = raw.trim().slice(0, 500) || (sending ? ATTACHMENT_QUESTION : "");
     // A chosen file that is still being prepared holds the question back for a moment.
     if (question.length < 1 || busy || (picked && !sending)) return;
+    // Guard against rapid double-tap duplicate entries (2.5s window).
+    const nowMs = Date.now();
+    if (!sending && lastSubmitRef.current.text === question.toLowerCase() && nowMs - lastSubmitRef.current.at < 2500) {
+      return;
+    }
+    lastSubmitRef.current = { text: question.toLowerCase(), at: nowMs };
     counter.current += 1;
     const id = counter.current;
     submissionKeys.current.set(id, crypto.randomUUID());
@@ -437,6 +586,62 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                   className="mt-4"
                 >
                   {note.answer && <Reply text={note.answer} />}
+                  {note.actions && note.actions.length > 0 && (
+                    <div className="mt-3 space-y-2 rounded-2xl border border-border/80 bg-secondary/45 p-3">
+                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Check size={13} strokeWidth={2.2} className="text-zone-normal" />
+                          Logged actions (assistive care coordination)
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Replay confirmation aloud"
+                          onClick={() => speak(note.answer ?? "")}
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] hover:bg-card hover:text-foreground"
+                        >
+                          <Volume2 size={12} />
+                          Speak
+                        </button>
+                      </div>
+                      <ul className="space-y-1.5">
+                        {note.actions.map((act) => (
+                          <li
+                            key={act.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card px-3 py-2 text-xs"
+                          >
+                            <span className={act.undone ? "line-through text-muted-foreground" : "text-foreground"}>
+                              <strong className="capitalize">{act.kind}:</strong> {act.label}
+                              {act.ambiguousTime && !act.undone && (
+                                <span className="ml-1.5 text-zone-borderline">(confirm time)</span>
+                              )}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {!act.undone && (
+                                <>
+                                  <Link
+                                    to="/daily-care"
+                                    search={{ tab: act.kind === "meal" ? "calories" : "reminders" }}
+                                    className="font-medium text-primary underline-offset-2 hover:underline"
+                                  >
+                                    Edit
+                                  </Link>
+                                  <button
+                                    type="button"
+                                    onClick={() => void undoAction(note.id, act)}
+                                    className="inline-flex items-center gap-1 font-medium text-zone-danger hover:underline"
+                                  >
+                                    <Undo2 size={12} />
+                                    Undo
+                                  </button>
+                                </>
+                              )}
+                              {act.undone && <span className="text-muted-foreground">Undone</span>}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {note.refusal && (
                     <div role="alert" data-attachment-refusal className="flex items-start gap-2.5 rounded-lg border border-zone-borderline/30 bg-zone-borderline-tint px-4 py-3 text-sm leading-relaxed">
                       <ShieldAlert size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-zone-borderline" />

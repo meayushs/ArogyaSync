@@ -223,6 +223,18 @@ export const logDose = (db: PgClient, userId: string, action: DoseAction) =>
         { onConflict: "id" },
       );
       if (error) throw new DbError("unavailable");
+      if (action.status === "skipped") {
+        // Non-blocking best-effort broadcast; awaited so Cloudflare Workers finishes before returning.
+        const { emitCaregiverDoseAlert } = await import("./caregiver.server");
+        await emitCaregiverDoseAlert({
+          patientId: userId,
+          medicationId: m.id,
+          medicationName: m.name,
+          scheduledDate: action.date,
+          scheduledTime: action.time,
+          alertType: "skipped",
+        }).catch(() => undefined);
+      }
       return { ok: true as const, log };
     }),
   );

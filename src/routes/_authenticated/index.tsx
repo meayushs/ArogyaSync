@@ -4,7 +4,9 @@ import { ArrowRight, Brain } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageSkeleton } from "@/components/app/AppShell";
-import { ExportPdfButton, ExportPdfCheckboxes } from "@/components/app/ExportPdfButton";
+import { ExportPdfButton, ExportPdfCheckboxes, DoctorVisit14DayButton } from "@/components/app/ExportPdfButton";
+import { EmergencyCareModal, EmergencyQrTrigger } from "@/components/app/EmergencyCareCard";
+import { ResidencyBadge } from "@/components/app/ResidencyBadge";
 import { PanelCards, PanelTable } from "@/components/app/MetricPanels";
 import { SectionHeader } from "@/components/app/SectionHeader";
 import { WatchPill } from "@/components/app/WatchCard";
@@ -67,6 +69,7 @@ function Overview() {
   const [question, setQuestion] = useState("");
   const [includeCare, setIncludeCare] = useState(false);
   const [includeNutrition, setIncludeNutrition] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   // Back from Google: say what happened once, read the watch straight away, and tidy the address.
   const handled = useRef(false);
@@ -278,23 +281,31 @@ function Overview() {
                     includeNutrition={includeNutrition}
                     label="Export report for doctor"
                   />
+                  <DoctorVisit14DayButton />
+                  <EmergencyQrTrigger onClick={() => setQrOpen(true)} />
                   <Link to="/trends" className={`${btnQuiet} h-11 shrink-0`}>
                     View trends
                   </Link>
                 </>
               ) : (
-                <button
-                  type="button"
-                  className={`${btnQuiet} h-11 shrink-0`}
-                  onClick={() =>
-                    void loadSample().then((ok) => {
-                      if (!ok) toast.error("The sample records could not be added. Try again.");
-                    })
-                  }
-                >
-                  Load sample records
-                </button>
+                <>
+                  <EmergencyQrTrigger onClick={() => setQrOpen(true)} />
+                  <button
+                    type="button"
+                    className={`${btnQuiet} h-11 shrink-0`}
+                    onClick={() =>
+                      void loadSample().then((ok) => {
+                        if (!ok) toast.error("The sample records could not be added. Try again.");
+                      })
+                    }
+                  >
+                    Load sample records
+                  </button>
+                </>
               )}
+            </div>
+            <div className="pt-0.5">
+              <ResidencyBadge />
             </div>
           </div>
           {measured > 0 && (
@@ -309,6 +320,7 @@ function Overview() {
           )}
         </div>
       </section>
+      <EmergencyCareModal open={qrOpen} onOpenChange={setQrOpen} />
 
       <section aria-labelledby="panel-cards-title">
         <SectionHeader

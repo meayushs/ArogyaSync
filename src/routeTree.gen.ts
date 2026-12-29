@@ -25,9 +25,13 @@ import { Route as AuthenticatedTrendsRouteImport } from './routes/_authenticated
 import { Route as LegalPrivacyRouteImport } from './routes/_legal/privacy'
 import { Route as LegalTermsRouteImport } from './routes/_legal/terms'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiVoiceActionRouteImport } from './routes/api/voice-action'
+import { Route as ETokenRouteImport } from './routes/e/$token'
+import { Route as ApiEmergencyTokenRouteImport } from './routes/api/emergency/$token'
 import { Route as ApiInternalBackupRouteImport } from './routes/api/internal/backup'
 import { Route as ApiInternalMetricsRouteImport } from './routes/api/internal/metrics'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
+import { Route as ESTokenRouteImport } from './routes/e/s/$token'
 import { Route as ApiAuthGoogleHealthIndexRouteImport } from './routes/api/auth/google-health/index'
 import { Route as ApiAuthGoogleHealthCallbackRouteImport } from './routes/api/auth/google-health/callback'
 
@@ -109,6 +113,21 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVoiceActionRoute = ApiVoiceActionRouteImport.update({
+  id: '/api/voice-action',
+  path: '/api/voice-action',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ETokenRoute = ETokenRouteImport.update({
+  id: '/e/$token',
+  path: '/e/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEmergencyTokenRoute = ApiEmergencyTokenRouteImport.update({
+  id: '/api/emergency/$token',
+  path: '/api/emergency/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiInternalBackupRoute = ApiInternalBackupRouteImport.update({
   id: '/api/internal/backup',
   path: '/api/internal/backup',
@@ -122,6 +141,11 @@ const ApiInternalMetricsRoute = ApiInternalMetricsRouteImport.update({
 const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
   id: '/api/public/health',
   path: '/api/public/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ESTokenRoute = ESTokenRouteImport.update({
+  id: '/e/s/$token',
+  path: '/e/s/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthGoogleHealthIndexRoute =
@@ -152,9 +176,13 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof LegalPrivacyRoute
   '/terms': typeof LegalTermsRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/voice-action': typeof ApiVoiceActionRoute
+  '/e/$token': typeof ETokenRoute
+  '/api/emergency/$token': typeof ApiEmergencyTokenRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
   '/api/internal/metrics': typeof ApiInternalMetricsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/e/s/$token': typeof ESTokenRoute
   '/api/auth/google-health/callback': typeof ApiAuthGoogleHealthCallbackRoute
   '/api/auth/google-health/': typeof ApiAuthGoogleHealthIndexRoute
 }
@@ -173,9 +201,13 @@ export interface FileRoutesByTo {
   '/privacy': typeof LegalPrivacyRoute
   '/terms': typeof LegalTermsRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/voice-action': typeof ApiVoiceActionRoute
+  '/e/$token': typeof ETokenRoute
+  '/api/emergency/$token': typeof ApiEmergencyTokenRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
   '/api/internal/metrics': typeof ApiInternalMetricsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/e/s/$token': typeof ESTokenRoute
   '/api/auth/google-health/callback': typeof ApiAuthGoogleHealthCallbackRoute
   '/api/auth/google-health': typeof ApiAuthGoogleHealthIndexRoute
 }
@@ -196,10 +228,14 @@ export interface FileRoutesById {
   '/_legal/privacy': typeof LegalPrivacyRoute
   '/_legal/terms': typeof LegalTermsRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/voice-action': typeof ApiVoiceActionRoute
+  '/e/$token': typeof ETokenRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/api/emergency/$token': typeof ApiEmergencyTokenRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
   '/api/internal/metrics': typeof ApiInternalMetricsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/e/s/$token': typeof ESTokenRoute
   '/api/auth/google-health/callback': typeof ApiAuthGoogleHealthCallbackRoute
   '/api/auth/google-health/': typeof ApiAuthGoogleHealthIndexRoute
 }
@@ -220,9 +256,13 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/terms'
     | '/api/health'
+    | '/api/voice-action'
+    | '/e/$token'
+    | '/api/emergency/$token'
     | '/api/internal/backup'
     | '/api/internal/metrics'
     | '/api/public/health'
+    | '/e/s/$token'
     | '/api/auth/google-health/callback'
     | '/api/auth/google-health/'
   fileRoutesByTo: FileRoutesByTo
@@ -241,9 +281,13 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/terms'
     | '/api/health'
+    | '/api/voice-action'
+    | '/e/$token'
+    | '/api/emergency/$token'
     | '/api/internal/backup'
     | '/api/internal/metrics'
     | '/api/public/health'
+    | '/e/s/$token'
     | '/api/auth/google-health/callback'
     | '/api/auth/google-health'
   id:
@@ -263,10 +307,14 @@ export interface FileRouteTypes {
     | '/_legal/privacy'
     | '/_legal/terms'
     | '/api/health'
+    | '/api/voice-action'
+    | '/e/$token'
     | '/_authenticated/'
+    | '/api/emergency/$token'
     | '/api/internal/backup'
     | '/api/internal/metrics'
     | '/api/public/health'
+    | '/e/s/$token'
     | '/api/auth/google-health/callback'
     | '/api/auth/google-health/'
   fileRoutesById: FileRoutesById
@@ -277,9 +325,13 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiVoiceActionRoute: typeof ApiVoiceActionRoute
+  ETokenRoute: typeof ETokenRoute
+  ApiEmergencyTokenRoute: typeof ApiEmergencyTokenRoute
   ApiInternalBackupRoute: typeof ApiInternalBackupRoute
   ApiInternalMetricsRoute: typeof ApiInternalMetricsRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
+  ESTokenRoute: typeof ESTokenRoute
   ApiAuthGoogleHealthCallbackRoute: typeof ApiAuthGoogleHealthCallbackRoute
   ApiAuthGoogleHealthIndexRoute: typeof ApiAuthGoogleHealthIndexRoute
 }
@@ -398,6 +450,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/voice-action': {
+      id: '/api/voice-action'
+      path: '/api/voice-action'
+      fullPath: '/api/voice-action'
+      preLoaderRoute: typeof ApiVoiceActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/e/$token': {
+      id: '/e/$token'
+      path: '/e/$token'
+      fullPath: '/e/$token'
+      preLoaderRoute: typeof ETokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/emergency/$token': {
+      id: '/api/emergency/$token'
+      path: '/api/emergency/$token'
+      fullPath: '/api/emergency/$token'
+      preLoaderRoute: typeof ApiEmergencyTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/internal/backup': {
       id: '/api/internal/backup'
       path: '/api/internal/backup'
@@ -417,6 +490,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/health'
       fullPath: '/api/public/health'
       preLoaderRoute: typeof ApiPublicHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/e/s/$token': {
+      id: '/e/s/$token'
+      path: '/e/s/$token'
+      fullPath: '/e/s/$token'
+      preLoaderRoute: typeof ESTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/google-health/': {
@@ -483,9 +563,13 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiVoiceActionRoute: ApiVoiceActionRoute,
+  ETokenRoute: ETokenRoute,
+  ApiEmergencyTokenRoute: ApiEmergencyTokenRoute,
   ApiInternalBackupRoute: ApiInternalBackupRoute,
   ApiInternalMetricsRoute: ApiInternalMetricsRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
+  ESTokenRoute: ESTokenRoute,
   ApiAuthGoogleHealthCallbackRoute: ApiAuthGoogleHealthCallbackRoute,
   ApiAuthGoogleHealthIndexRoute: ApiAuthGoogleHealthIndexRoute,
 }

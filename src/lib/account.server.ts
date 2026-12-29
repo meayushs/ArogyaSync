@@ -10,6 +10,8 @@ const USER_TABLES = [
   "calorie_logs",
   "checkups",
   "ai_consultations",
+  "emergency_cards",
+  "doctor_summary_snapshots",
   "health_connections",
   "oauth_states",
   "user_roles",
@@ -26,6 +28,10 @@ export async function eraseAccount(userId: string): Promise<EraseResult> {
     const db = await getAdminDb();
     await Promise.all([
       ...USER_TABLES.map((table) => db.from(table).delete().eq("user_id", userId)),
+      db.from("caregiver_alerts").delete().eq("patient_id", userId),
+      db.from("caregiver_alerts").delete().eq("caregiver_id", userId),
+      db.from("caregiver_links").delete().eq("patient_id", userId),
+      db.from("caregiver_links").delete().eq("caregiver_id", userId),
       db.from("profiles").delete().eq("id", userId),
     ]);
   } catch (error) {
