@@ -28,10 +28,10 @@ function ExportOption({
     <label
       htmlFor={id}
       className={cn(
-        "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-[13.5px] font-medium leading-snug text-foreground transition-colors max-md:min-h-11",
+        "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-[13.5px] font-medium leading-snug text-foreground transition-colors max-md:min-h-11 max-md:border-0",
         checked
           ? "border-primary/45 bg-accent/70 dark:bg-accent/55"
-          : "border-border/80 bg-card/85 hover:border-primary/35 dark:bg-card/80",
+          : "border-border/80 bg-card/85 hover:border-primary/35 max-md:bg-secondary/60 dark:bg-card/80 dark:max-md:bg-white/[0.05]",
       )}
     >
       <CheckboxPrimitive.Root

@@ -258,7 +258,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
-      <header className="sticky top-0 z-40 bg-canvas-top/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 bg-canvas-top/85 backdrop-blur-md max-md:border-b max-md:border-slate-200/50 dark:max-md:border-white/[0.05]">
         <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto] md:max-lg:gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
           <Link
             to="/"
@@ -348,7 +348,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 max-md:space-y-6 max-md:py-6 max-md:pb-10 lg:px-8">
         {current ? (
           <div key={shown} data-content-reveal className="main-page-enter">{children}</div>
         ) : (
@@ -359,7 +359,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Phones switch sections from a dock within reach of the thumb. */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 rounded-full border bg-card/90 p-1 shadow-pop backdrop-blur-md md:hidden"
+        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 rounded-full border bg-card/90 p-1 shadow-pop backdrop-blur-md max-md:border-transparent dark:max-md:border-white/[0.06] md:hidden"
       >
         <div className="relative grid grid-cols-5">
           {current && <LiquidTabPill current={current} variant="mobile" />}

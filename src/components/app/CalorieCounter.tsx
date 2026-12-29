@@ -691,7 +691,7 @@ export function CalorieCounter() {
         </div>
 
         {inputMode === "manual" ? (
-          <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border bg-secondary/25 p-3.5 sm:p-5">
+          <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border bg-secondary/25 p-3.5 max-md:border-0 max-md:bg-card max-md:p-4 max-md:shadow-xs dark:max-md:ring-1 dark:max-md:ring-white/[0.04] sm:p-5">
             <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
               {/* Searchable Food Autocomplete */}
               <div className="relative grid min-w-0 grid-cols-1 gap-1.5">
@@ -992,7 +992,7 @@ export function CalorieCounter() {
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
               aria-label="Summary date"
-              className={cn(inputCls, "h-9 min-w-0 flex-1 text-base sm:w-auto sm:flex-none md:text-[15px] max-md:h-11")}
+              className={cn(inputCls, "h-9 min-w-0 flex-1 text-base max-md:border-transparent max-md:bg-secondary/80 sm:w-auto sm:flex-none md:text-[15px] max-md:h-11")}
             />
             <SquashToggle
               size="sm"
@@ -1010,7 +1010,7 @@ export function CalorieCounter() {
 
         {/* Macros + Calories */}
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border bg-card p-4 sm:p-5">
+          <div className="m-tile grid min-w-0 grid-cols-1 gap-3 rounded-2xl border bg-card p-4 sm:p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-sm font-semibold">Energy &amp; Macronutrients</span>
               <span className="num text-xl font-semibold">
@@ -1025,22 +1025,32 @@ export function CalorieCounter() {
             <ProgressRow label="Dietary fiber" value={activeTotals.fiber} target={rda.fiber} unit="g" />
           </div>
 
-          {/* Meal-wise Breakdown */}
-          <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border bg-card p-4 sm:p-5">
+          {/* Meal-wise Breakdown: native grouped inset list on mobile (< md), 2×2 cards on desktop */}
+          <div className="m-tile grid min-w-0 grid-cols-1 gap-3 rounded-2xl border bg-card p-4 sm:p-5">
             <span className="text-sm font-semibold">Meal-wise breakdown ({selectedDate})</span>
-            <dl className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+            <dl className="grid min-w-0 grid-cols-1 max-md:gap-0 max-md:divide-y max-md:divide-slate-200/60 dark:max-md:divide-white/[0.06] md:grid-cols-2 md:gap-3">
               {MEAL_TYPES.map((meal) => {
                 const entry = daySummary.byMeal[meal];
                 return (
-                  <div key={meal} className="min-w-0 rounded-xl border bg-secondary/35 p-3">
-                    <dt className="text-xs text-muted-foreground">{MEAL_LABEL[meal]}</dt>
-                    <dd className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                      <span className="num text-lg font-semibold">{Math.round(entry.totals.calories)} kcal</span>
-                      <span className="num text-[11px] text-muted-foreground">
+                  <div
+                    key={meal}
+                    className="min-w-0 rounded-xl border bg-secondary/35 p-3 transition-colors max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:py-3 max-md:first:pt-1 max-md:last:pb-1 max-md:active:bg-slate-100/70 dark:max-md:active:bg-white/[0.04]"
+                  >
+                    <div className="min-w-0">
+                      <dt className="text-xs text-muted-foreground max-md:font-brand max-md:text-sm max-md:font-medium max-md:text-foreground">
+                        {MEAL_LABEL[meal]}
+                      </dt>
+                      <p className="num mt-0.5 hidden text-[11px] text-muted-foreground max-md:block">
+                        Protein {fmtNum(entry.totals.protein)} g · Fiber {fmtNum(entry.totals.fiber)} g · {entry.logs.length} log{entry.logs.length === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                    <dd className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 max-md:mt-0 max-md:shrink-0 max-md:flex-col max-md:items-end">
+                      <span className="num text-lg font-semibold max-md:text-[15px]">{Math.round(entry.totals.calories)} kcal</span>
+                      <span className="num text-[11px] text-muted-foreground max-md:hidden">
                         {entry.logs.length} log{entry.logs.length === 1 ? "" : "s"}
                       </span>
                     </dd>
-                    <p className="num mt-0.5 text-[11px] text-muted-foreground">
+                    <p className="num mt-0.5 text-[11px] text-muted-foreground max-md:hidden">
                       Protein {fmtNum(entry.totals.protein)} g · Fiber {fmtNum(entry.totals.fiber)} g
                     </p>
                   </div>
@@ -1050,15 +1060,18 @@ export function CalorieCounter() {
           </div>
         </div>
 
-        {/* Nutrient Gap Insights */}
-        <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border bg-card p-4 sm:p-5">
+        {/* Nutrient Gap Insights: single tonal group with inset dividers on mobile */}
+        <div className="m-tile grid min-w-0 grid-cols-1 gap-3 rounded-2xl border bg-card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-semibold">Diet Deficiency &amp; Nutrient Gap Insights</h4>
             <span className="text-[11px] text-muted-foreground">Benchmark: ICMR-NIN adult RDA</span>
           </div>
-          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 max-md:gap-0 max-md:divide-y max-md:divide-slate-200/60 dark:max-md:divide-white/[0.06] md:grid-cols-2 md:gap-3">
             {gaps.map((gap) => (
-              <div key={gap.key} className="grid min-w-0 gap-2 rounded-xl border bg-secondary/25 p-3">
+              <div
+                key={gap.key}
+                className="grid min-w-0 gap-2 rounded-xl border bg-secondary/25 p-3 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:py-3.5"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium">{gap.label}</span>
                   <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-medium", GAP_BADGE[gap.status])}>
@@ -1113,7 +1126,7 @@ export function CalorieCounter() {
             No meals logged yet. Search a food above or scan a meal photo to begin tracking.
           </p>
         ) : (
-          <ul className="divide-y rounded-2xl border bg-card">
+          <ul className="m-tile divide-y rounded-2xl border bg-card max-md:divide-slate-200/60 dark:max-md:divide-white/[0.06]">
             {filteredHistory.map((log) => (
               <li key={log.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                 <div className="min-w-0">

@@ -24,7 +24,7 @@ function StatusPill({ connected, loading }: { connected: boolean; loading: boole
 
 function Tile({ icon, label, value, unit }: { icon: ReactNode; label: string; value: string | undefined; unit: string }) {
   return (
-    <div className="min-w-0 rounded-2xl border bg-card p-4 max-sm:p-3">
+    <div className="m-tile min-w-0 rounded-2xl border bg-card p-4 max-sm:p-3.5">
       <dt className="flex items-center gap-2 text-xs text-muted-foreground">
         <span className="shrink-0 text-royal">{icon}</span>
         <span className="truncate">{label}</span>
@@ -44,7 +44,7 @@ export function WatchCard() {
   const w = useWatch();
   const day = w.latest;
   return (
-    <section id="smartwatch" aria-labelledby="watch-title" className="surface scroll-mt-24 p-5 sm:p-7">
+    <section id="smartwatch" aria-labelledby="watch-title" className="surface m-unwrap scroll-mt-24 p-5 sm:p-7">
       <SectionHeader
         id="watch-title"
         title="Connect Smartwatch (Google Health)"
@@ -122,7 +122,7 @@ export function WatchCard() {
 export function WatchPill() {
   const w = useWatch();
   return (
-    <div className="inline-flex h-11 max-w-full items-center gap-2 rounded-full border bg-card pl-4 pr-1.5 text-xs shadow-card">
+    <div className="inline-flex h-11 max-w-full items-center gap-2 rounded-full border bg-card pl-4 pr-1.5 text-xs shadow-card max-md:border-transparent dark:max-md:border-white/[0.05]">
       <Watch {...ic} className="shrink-0 text-royal" />
       <span className="font-medium max-[359px]:hidden">Smartwatch</span>
       <span className={cn("size-1.5 shrink-0 rounded-full", w.connected ? "bg-zone-normal" : "bg-muted-foreground/50")} />

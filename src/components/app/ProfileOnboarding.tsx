@@ -305,7 +305,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
           initial={reduced ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reduced ? { duration: 0 } : { duration: 0.34, ease: EASE }}
-          className="auth-form flex min-h-[430px] min-w-0 flex-col rounded-2xl border p-7 sm:min-h-[470px] sm:p-10"
+          className="auth-form flex min-h-[430px] min-w-0 flex-col rounded-2xl border p-7 max-md:border-transparent max-md:p-6 dark:max-md:border-white/[0.05] sm:min-h-[470px] sm:p-10"
         >
           {/* Slim progress bar + quiet step counter */}
           <div>

@@ -40,7 +40,7 @@ const bodyText =
 const listCls =
   "mt-3 list-disc space-y-2.5 pl-5 text-[14.5px] leading-[1.68] text-muted-foreground marker:text-foreground/35 sm:text-[15px]";
 const editorialCard =
-  "rounded-2xl border border-slate-200/80 bg-card/90 p-5 text-sm leading-relaxed text-foreground dark:border-slate-700/80 dark:bg-card/70";
+  "m-tile rounded-2xl border border-slate-200/80 bg-card/90 p-5 text-sm leading-relaxed text-foreground dark:border-slate-700/80 dark:bg-card/70";
 const emailLink =
   "rounded-xs font-medium text-primary underline underline-offset-4 transition-opacity hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -221,7 +221,7 @@ export function LegalShell({
       </header>
 
       <main className="relative mx-auto w-full max-w-[780px] flex-1 px-4 pb-12 pt-2 sm:px-6 sm:pb-16">
-        <article className="auth-form min-w-0 rounded-2xl border p-6 sm:p-10">
+        <article className="auth-form m-unwrap min-w-0 rounded-2xl border p-6 sm:p-10">
           {/* Persistent top bar: clean minimal `← Back` link + sliding pill switcher */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <button
@@ -286,7 +286,7 @@ export function LegalShell({
                 </p>
 
                 {/* Clean hairline metadata strip */}
-                <dl className="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-card/85 p-4 text-xs dark:border-slate-700/80 dark:bg-card/70 sm:grid-cols-3 sm:gap-4">
+                <dl className="m-tile mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-card/85 p-4 text-xs dark:border-slate-700/80 dark:bg-card/70 sm:grid-cols-3 sm:gap-4">
                   <div>
                     <dt className="text-muted-foreground">Document Version</dt>
                     <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_VERSION}</dd>
@@ -312,7 +312,7 @@ export function LegalShell({
           {/* Clean editorial acknowledgment bar */}
           <footer
             aria-label="Document acknowledgment"
-            className="mt-9 rounded-2xl border border-slate-200/80 bg-card/90 p-4 transition-colors dark:border-slate-700/80 dark:bg-card/70 sm:p-5"
+            className="m-tile mt-9 rounded-2xl border border-slate-200/80 bg-card/90 p-4 transition-colors dark:border-slate-700/80 dark:bg-card/70 sm:p-5"
           >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 flex-1">

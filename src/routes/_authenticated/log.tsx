@@ -82,10 +82,10 @@ function LogPage() {
         }
       />
 
-      <section className="surface p-5 sm:p-7">
+      <section className="surface m-unwrap p-5 sm:p-7">
           <ContentReveal key={mode}>
             {mode === "manual" ? (
-              <div className="mx-auto max-w-xl">
+              <div className="mx-auto max-w-xl max-md:rounded-2xl max-md:bg-card max-md:p-4 max-md:shadow-xs dark:max-md:ring-1 dark:max-md:ring-white/[0.05]">
                 <VitalsForm />
               </div>
             ) : mode === "voice" ? <VoiceLogger /> : (
