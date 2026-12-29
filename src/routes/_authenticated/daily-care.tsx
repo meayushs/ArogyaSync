@@ -3,7 +3,6 @@ import { Pill, Utensils } from "lucide-react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
 import { CalorieCounter } from "@/components/app/CalorieCounter";
 import { PillReminders } from "@/components/app/PillReminders";
-import { ic } from "@/components/app/styles";
 import { ContentReveal } from "@/components/craft/ContentReveal";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { useHealth } from "@/lib/health/store";
@@ -63,7 +62,7 @@ function DailyCarePage() {
         lead="Track meals and nutrient gaps alongside your prescribed tablet schedule — privately, in one place."
       />
 
-      <div className="mb-6 flex justify-start max-sm:justify-stretch">
+      <div className="mb-6 flex min-w-0 justify-start max-sm:justify-stretch">
         <SquashToggle
           tone="theme"
           role="tablist"
@@ -71,21 +70,33 @@ function DailyCarePage() {
           label="Daily care tools"
           value={tab}
           onChange={selectTab}
-          className="max-sm:grid max-sm:w-full max-sm:grid-cols-2"
-          itemClassName="px-5 max-sm:px-3 max-sm:text-[13px]"
+          className="min-w-0 max-sm:grid max-sm:w-full max-sm:grid-cols-2"
+          itemClassName="min-w-0 px-5 max-sm:px-2.5 max-sm:text-[13px]"
           options={[
             {
               value: "calories",
               label: "Calorie Counter",
               shortLabel: "Calories",
-              icon: <Utensils {...ic} className="shrink-0" />,
+              icon: (
+                <Utensils
+                  size={17}
+                  strokeWidth={tab === "calories" ? 2 : 1.75}
+                  className="shrink-0"
+                />
+              ),
               controls: "daily-care-panel-calories",
             },
             {
               value: "reminders",
               label: "Smart Pill Reminders",
               shortLabel: "Pill Reminders",
-              icon: <Pill {...ic} className="shrink-0" />,
+              icon: (
+                <Pill
+                  size={17}
+                  strokeWidth={tab === "reminders" ? 2 : 1.75}
+                  className="shrink-0"
+                />
+              ),
               controls: "daily-care-panel-reminders",
             },
           ]}
@@ -98,8 +109,9 @@ function DailyCarePage() {
             id="daily-care-panel-calories"
             role="tabpanel"
             aria-labelledby="daily-care-tab-calories"
+            className="min-w-0"
           >
-            <section className="surface p-5 sm:p-7">
+            <section className="surface min-w-0 p-4 sm:p-7">
               <CalorieCounter />
             </section>
           </div>
@@ -108,6 +120,7 @@ function DailyCarePage() {
             id="daily-care-panel-reminders"
             role="tabpanel"
             aria-labelledby="daily-care-tab-reminders"
+            className="min-w-0"
           >
             <PillReminders />
           </div>

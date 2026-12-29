@@ -2,11 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useReducedMotion } from "framer-motion";
 import {
-  CalendarHeart,
+  Activity,
+  CalendarCheck2,
   LayoutGrid,
-  LineChart,
   LogOut,
-  NotebookPen,
+  MessageSquareText,
   ScanLine,
   Settings,
   UserRound,
@@ -27,9 +27,9 @@ import { ic } from "./styles";
 const TABS = [
   { to: "/", label: "Overview", short: "Overview", icon: LayoutGrid },
   { to: "/log", label: "Scan & Log", short: "Scan", icon: ScanLine },
-  { to: "/daily-care", label: "Daily Care Tools", short: "Daily Care", icon: CalendarHeart },
-  { to: "/trends", label: "Vitals Trends", short: "Trends", icon: LineChart },
-  { to: "/kaya", label: "KayaSaiyam AI", short: "Kaya AI", icon: NotebookPen },
+  { to: "/daily-care", label: "Daily Care Tools", short: "Daily Care", icon: CalendarCheck2 },
+  { to: "/trends", label: "Vitals Trends", short: "Trends", icon: Activity },
+  { to: "/kaya", label: "KayaSaiyam AI", short: "Kaya AI", icon: MessageSquareText },
 ] as const;
 
 const menuItem =
@@ -377,7 +377,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   active ? "text-nav-pill-foreground" : "text-muted-foreground",
                 )}
               >
-                <tab.icon {...ic} className="relative" />
+                <tab.icon
+                  size={18}
+                  strokeWidth={active ? 2 : 1.75}
+                  className="relative shrink-0"
+                />
                 <span className="relative max-w-full truncate">{tab.short}</span>
               </Link>
             );
