@@ -100,8 +100,8 @@ export function SquashToggle<T extends string>({
       role={role}
       aria-label={label}
       className={cn(
-        "relative inline-flex max-w-full items-center rounded-full border p-1 max-md:border-transparent",
-        isTheme ? "border-border bg-card/90 shadow-card backdrop-blur-md dark:max-md:border-white/[0.05]" : "bg-secondary",
+        "relative inline-flex max-w-full items-center rounded-full border-0 p-1 md:border",
+        isTheme ? "bg-card/90 shadow-card backdrop-blur-md md:border-border" : "bg-secondary",
         className,
       )}
     >
@@ -123,7 +123,7 @@ export function SquashToggle<T extends string>({
               "block h-full w-full rounded-full",
               isTheme
                 ? "bg-nav-pill ring-1 ring-nav-pill-border/60"
-                : "border bg-card shadow-card",
+                : "border-0 bg-card shadow-card md:border",
             )}
           />
         </motion.span>

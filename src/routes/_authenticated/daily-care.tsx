@@ -111,7 +111,7 @@ function DailyCarePage() {
             aria-labelledby="daily-care-tab-calories"
             className="min-w-0"
           >
-            <section className="surface m-unwrap min-w-0 p-4 sm:p-7">
+            <section className="min-w-0 border-0 bg-transparent p-0 shadow-none md:rounded-2xl md:border md:bg-card md:p-7 md:shadow-card">
               <CalorieCounter />
             </section>
           </div>

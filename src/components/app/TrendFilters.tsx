@@ -552,7 +552,7 @@ export function TrendFilterBar({
     );
 
   return (
-    <section aria-label="Time range and filters" data-trend-filters className="surface m-unwrap mb-6 p-3 sm:p-4 md:mb-8">
+    <section aria-label="Time range and filters" data-trend-filters className="mb-6 min-w-0 border-0 bg-transparent p-0 shadow-none md:mb-8 md:rounded-2xl md:border md:bg-card md:p-4 md:shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         {/* Independent Date Range selector (kept completely separate from Filters) */}
         <div className="momentum-strip no-scrollbar -mx-1 flex min-w-0 flex-1 snap-x items-center gap-2 overflow-x-auto px-1 py-0.5 md:flex-none md:overflow-visible">

@@ -117,7 +117,7 @@ function Overview() {
     <div className="space-y-6 md:space-y-8">
       <section
         aria-label="Your record at a glance"
-        className="relative isolate overflow-hidden rounded-[28px] border bg-card p-5 shadow-card max-md:border-transparent max-md:p-4 dark:max-md:border-white/[0.05] sm:p-7"
+        className="relative isolate overflow-hidden rounded-[28px] border-0 bg-card p-4 shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:bg-[#141B29] md:border md:p-7 md:shadow-card"
       >
         <div
           aria-hidden
@@ -191,9 +191,9 @@ function Overview() {
           </div>
         </div>
 
-        {/* Unified 3-metric stat row: crisp cohesive surfaces, restrained WCAG AA amber pill only */}
-        <dl className="relative mt-5 grid grid-cols-1 gap-3 max-md:gap-0 max-md:divide-y max-md:divide-slate-200/60 max-md:overflow-hidden max-md:rounded-2xl max-md:bg-secondary/50 dark:max-md:divide-white/[0.06] dark:max-md:bg-white/[0.04] sm:grid-cols-3 sm:gap-3.5">
-          <div className="rounded-2xl border border-border/80 bg-card/85 px-4 py-3.5 backdrop-blur-sm transition-colors hover:border-primary/25 max-md:rounded-none max-md:border-0 max-md:bg-transparent dark:bg-card/80">
+        {/* Unified 3-metric stat row: single tonal group with inset dividers on mobile, 3 cards on desktop */}
+        <dl className="relative mt-5 grid grid-cols-1 divide-y divide-slate-200/60 overflow-hidden rounded-2xl bg-secondary/45 dark:divide-white/[0.06] dark:bg-white/[0.04] md:grid-cols-3 md:gap-3.5 md:divide-y-0 md:overflow-visible md:rounded-none md:bg-transparent dark:md:bg-transparent">
+          <div className="min-w-0 border-0 bg-transparent px-4 py-3.5 md:rounded-2xl md:border md:border-border/80 md:bg-card/85 md:backdrop-blur-sm md:transition-colors md:hover:border-primary/25 dark:md:bg-card/80">
             <dt className="text-xs font-medium text-muted-foreground">Values recorded</dt>
             <dd className="num mt-1.5 text-2xl font-semibold leading-none sm:text-[1.75rem]">
               {measured}
@@ -202,7 +202,7 @@ function Overview() {
               across {recorded} of {panels.length} panels
             </dd>
           </div>
-          <div className="rounded-2xl border border-border/80 bg-card/85 px-4 py-3.5 backdrop-blur-sm transition-colors hover:border-primary/25 max-md:rounded-none max-md:border-0 max-md:bg-transparent dark:bg-card/80">
+          <div className="min-w-0 border-0 bg-transparent px-4 py-3.5 md:rounded-2xl md:border md:border-border/80 md:bg-card/85 md:backdrop-blur-sm md:transition-colors md:hover:border-primary/25 dark:md:bg-card/80">
             <dt className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
               <span>Outside range</span>
               {measured > inRange && (
@@ -221,7 +221,7 @@ function Overview() {
                 : "nothing to review"}
             </dd>
           </div>
-          <div className="rounded-2xl border border-border/80 bg-card/85 px-4 py-3.5 backdrop-blur-sm transition-colors hover:border-primary/25 max-md:rounded-none max-md:border-0 max-md:bg-transparent dark:bg-card/80">
+          <div className="min-w-0 border-0 bg-transparent px-4 py-3.5 md:rounded-2xl md:border md:border-border/80 md:bg-card/85 md:backdrop-blur-sm md:transition-colors md:hover:border-primary/25 dark:md:bg-card/80">
             <dt className="text-xs font-medium text-muted-foreground">Last updated</dt>
             <dd className="num mt-1.5 truncate text-xl font-semibold leading-tight sm:text-2xl">
               {latest ? fmtStamp(latest) : "None yet"}
@@ -339,7 +339,7 @@ function Overview() {
             title="Aligned with World Health Organization guidelines"
             subtitle="How systolic blood pressure readings are categorized"
           />
-          <dl className="mt-4 grid gap-px overflow-hidden rounded-lg border bg-border text-sm max-md:gap-0 max-md:divide-y max-md:divide-slate-200/60 max-md:rounded-none max-md:border-0 max-md:bg-transparent dark:max-md:divide-white/[0.06]">
+          <dl className="mt-4 grid divide-y divide-slate-200/60 text-sm dark:divide-white/[0.06] md:gap-px md:divide-y-0 md:overflow-hidden md:rounded-lg md:border md:bg-border">
             {(
               [
                 ["normal", "< 125 mmHg"],
@@ -347,7 +347,7 @@ function Overview() {
                 ["danger", "> 140 mmHg"],
               ] as const
             ).map(([z, range]) => (
-              <div key={z} className="flex items-center justify-between gap-3 bg-card px-4 py-3 max-md:bg-transparent max-md:px-0">
+              <div key={z} className="flex items-center justify-between gap-3 bg-transparent px-0 py-3 md:bg-card md:px-4">
                 <dt>
                   <ZoneBadge zone={z} />
                 </dt>
