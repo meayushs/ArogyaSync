@@ -37,7 +37,7 @@ export default {
     syncEnvBindings(env);
     const now = new Date(controller.scheduledTime || Date.now());
     const task =
-      controller.cron === "0 16 * * 0"
+      controller.cron === "0 16 * * SUN"
         ? runWeeklyDigestCron(now)
         : runEscalationLadderCron(now);
     ctx.waitUntil(

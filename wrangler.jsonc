@@ -9,8 +9,8 @@
   },
   // Two UTC Cron Triggers (well within Cloudflare Workers Free's 5-trigger limit):
   //  - */15 * * * * : Auto-Escalation Dose Ladder + Meal-Anchored Pill Triggers
-  //  - 0 16 * * 0   : Automated Weekly Health Digest (Sun 16:00 UTC / 21:30 IST)
+  //  - 0 16 * * SUN : Automated Weekly Health Digest (Sun 16:00 UTC / 21:30 IST)
   "triggers": {
-    "crons": ["*/15 * * * *", "0 16 * * 0"]
+    "crons": ["*/15 * * * *", "0 16 * * SUN"]
   }
 }
