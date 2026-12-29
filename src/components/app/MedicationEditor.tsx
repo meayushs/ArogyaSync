@@ -1,5 +1,6 @@
+import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, Info } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Info } from "lucide-react";
 import { medicationSchema, localDate, PATTERNS, type Medication } from "@/lib/health/medications";
 import { SAFETY_DISCLAIMER, findDuplicateIngredients, medicationTimingCues } from "@/lib/health/safety";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -282,30 +283,44 @@ export function MedicationEditor({
                   onChange={(e) => setExpiryDate(e.target.value)}
                 />
               </label>
-              <label className="flex min-h-10 cursor-pointer items-center gap-2 self-end rounded-xl bg-card px-3 py-2 text-xs text-foreground">
-                <input
-                  type="checkbox"
+              <label
+                htmlFor={`med-prn-${id}`}
+                className="flex min-h-11 cursor-pointer items-center gap-2.5 self-end rounded-xl bg-card px-3 py-2 text-xs text-foreground"
+              >
+                <CheckboxPrimitive.Root
+                  id={`med-prn-${id}`}
                   checked={isPrn}
-                  onChange={(e) => setIsPrn(e.target.checked)}
-                />
+                  onCheckedChange={(v) => setIsPrn(v === true)}
+                  className="grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] border-primary/40 bg-card outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+                >
+                  <CheckboxPrimitive.Indicator className="grid place-items-center text-current">
+                    <Check size={12} strokeWidth={2.75} />
+                  </CheckboxPrimitive.Indicator>
+                </CheckboxPrimitive.Root>
                 <span>As needed (PRN) — skip run-out date &amp; drift</span>
               </label>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-1 text-xs text-muted-foreground">
-                Anchor to meal log (Calorie Counter)
-                <select
-                  className={inputCls}
-                  value={mealAnchor}
-                  onChange={(e) => setMealAnchor(e.target.value as "" | "breakfast" | "lunch" | "dinner")}
+              <div className="grid gap-1 text-xs text-muted-foreground">
+                <span id={`med-anchor-label-${id}`}>Anchor to meal log (Calorie Counter)</span>
+                <Select
+                  value={mealAnchor || "none"}
+                  onValueChange={(v) =>
+                    setMealAnchor(v === "none" ? "" : (v as "breakfast" | "lunch" | "dinner"))
+                  }
                 >
-                  <option value="">None (fixed clock time)</option>
-                  <option value="breakfast">After breakfast</option>
-                  <option value="lunch">After lunch</option>
-                  <option value="dinner">After dinner</option>
-                </select>
-              </label>
+                  <SelectTrigger aria-labelledby={`med-anchor-label-${id}`} className="h-11 rounded-2xl bg-card text-foreground">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None (fixed clock time)</SelectItem>
+                    <SelectItem value="breakfast">After breakfast</SelectItem>
+                    <SelectItem value="lunch">After lunch</SelectItem>
+                    <SelectItem value="dinner">After dinner</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Delay after meal (minutes)
                 <input

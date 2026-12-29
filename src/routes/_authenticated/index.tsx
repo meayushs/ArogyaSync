@@ -120,7 +120,7 @@ function Overview() {
     <div className="space-y-6 md:space-y-8">
       <section
         aria-label="Your record at a glance"
-        className="relative isolate overflow-hidden rounded-[28px] border-0 bg-card p-4 shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:bg-[#141B29] md:border md:p-7 md:shadow-card"
+        className="relative isolate overflow-hidden rounded-[28px] border-0 bg-card p-4 shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:bg-surface-mobile md:border md:p-7 md:shadow-card"
       >
         <div
           aria-hidden
@@ -171,7 +171,7 @@ function Overview() {
                 level={health.score !== null ? health.score / 100 : 0}
               />
               <div className="leading-none">
-                <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
                   Health score
                 </div>
                 <div className="num mt-0.5 text-xl font-semibold leading-none text-foreground">
@@ -281,10 +281,14 @@ function Overview() {
                     includeNutrition={includeNutrition}
                     label="Export report for doctor"
                   />
-                  <DoctorVisit14DayButton />
+                  <DoctorVisit14DayButton variant="quiet" />
                   <EmergencyQrTrigger onClick={() => setQrOpen(true)} />
-                  <Link to="/trends" className={`${btnQuiet} h-11 shrink-0`}>
+                  <Link
+                    to="/trends"
+                    className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-medium text-primary outline-hidden transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
+                  >
                     View trends
+                    <ArrowRight size={15} strokeWidth={1.75} aria-hidden />
                   </Link>
                 </>
               ) : (

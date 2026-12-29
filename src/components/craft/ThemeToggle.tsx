@@ -85,14 +85,14 @@ export function ThemeToggle() {
           aria-hidden
           data-theme-icon="light"
           strokeWidth={2}
-          className={`${baseIcon} size-[19px] fill-[#F59E0B]/30 text-[#D97706] opacity-100 dark:opacity-0`}
+          className={`${baseIcon} size-[19px] fill-sun-fill text-zone-borderline opacity-100 dark:opacity-0`}
         />
         <Moon
           ref={moonRef}
           aria-hidden
           data-theme-icon="dark"
           strokeWidth={2}
-          className={`${baseIcon} size-[18px] fill-[#AED5F5]/25 text-[#AED5F5] opacity-0 dark:opacity-100`}
+          className={`${baseIcon} size-[18px] fill-auth-ice/25 text-auth-ice opacity-0 dark:opacity-100`}
         />
       </span>
     </button>

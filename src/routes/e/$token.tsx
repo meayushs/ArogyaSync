@@ -100,7 +100,7 @@ function EmergencyCardBody({ card }: { card: PublicEmergencyCard }) {
         </div>
         <a
           href="tel:112"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-zone-danger px-4 text-sm font-medium text-white outline-hidden transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-zone-danger"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-zone-danger-solid px-4 text-sm font-medium text-white outline-hidden transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-zone-danger-solid"
         >
           <PhoneCall size={15} strokeWidth={2} />
           Call 112

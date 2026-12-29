@@ -85,7 +85,7 @@ function DemoBanner() {
           exitDemoMode();
           void navigate({ to: "/auth", replace: true });
         }}
-        className="min-h-8 shrink-0 rounded-full border border-border bg-card px-3 font-medium text-foreground transition-colors hover:bg-secondary"
+        className="min-h-9 shrink-0 rounded-full border border-border bg-card px-3 font-medium text-foreground transition-colors hover:bg-secondary max-md:min-h-11"
       >
         Exit demo
       </button>

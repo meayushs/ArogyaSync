@@ -42,7 +42,7 @@ function ExportOption({
           "grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
           checked
             ? "border-primary bg-primary text-primary-foreground"
-            : "border-[#394988]/35 bg-card hover:border-primary/70 dark:border-slate-500 dark:hover:border-[#AED5F5]/70",
+            : "border-primary/35 bg-card hover:border-primary/70 dark:border-muted-foreground/50 dark:hover:border-primary/70",
         )}
       >
         <CheckboxPrimitive.Indicator className="grid place-items-center text-current">
@@ -170,7 +170,13 @@ export function ExportPdfButton({
 }
 
 /** 1-click printable single-page 14-day Doctor Visit Summary PDF with verification QR code. */
-export function DoctorVisit14DayButton({ className }: { className?: string }) {
+export function DoctorVisit14DayButton({
+  className,
+  variant = "primary",
+}: {
+  className?: string;
+  variant?: "primary" | "quiet";
+}) {
   const { profile, account, isDemo } = useHealth();
   const care = useCare();
   const fetchCalories = useServerFn(getRecentCalorieLogs);
@@ -182,6 +188,7 @@ export function DoctorVisit14DayButton({ className }: { className?: string }) {
   return (
     <ProgressButton
       {...(className ? { className } : {})}
+      variant={variant}
       label="14-Day Doctor PDF"
       doneLabel="Doctor PDF ready"
       icon={<FileDown {...ic} />}

@@ -88,9 +88,9 @@ function SnapshotVerifyPage() {
               </div>
             </dl>
 
-            <div className="rounded-xl border border-border/70 bg-card/70 p-3 text-xs text-muted-foreground">
+            <div className="rounded-xl border-0 bg-secondary/45 p-3 text-xs text-muted-foreground md:border md:border-border/70 md:bg-card/70">
               <div className="font-medium text-foreground">Integrity digest (SHA-256)</div>
-              <div className="num mt-1 break-all font-mono text-[11px]">{res.snapshot.digest}</div>
+              <div className="num mt-1 select-all break-all font-mono text-[11px]">{res.snapshot.digest}</div>
             </div>
 
             <p className="text-xs leading-relaxed text-muted-foreground">

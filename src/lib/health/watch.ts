@@ -285,7 +285,7 @@ export function checkupFromWatchDay(id: string, day: WatchDay, note: string): Ch
     recordedAt: day.at,
     source: "watch",
     kind: "vitals",
-    panels: { coreVitals, glycemic: {}, lipid: {}, liver: {}, kidney: {}, cbc: {}, thyroidVitamins: {} },
+    panels: { coreVitals, glycemic: {}, lipid: {}, liver: {}, kidney: {}, cbc: {}, thyroidVitamins: {}, ironProfile: {} },
     rawFileName: null,
     title: null,
     origin: null,

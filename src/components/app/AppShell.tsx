@@ -266,7 +266,7 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children: R
 
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
-      <header className="sticky top-0 z-40 bg-canvas-top/85 backdrop-blur-md max-md:border-b max-md:border-slate-200/50 dark:max-md:border-white/[0.05]">
+      <header className="sticky top-0 z-40 bg-canvas-top/85 backdrop-blur-md max-md:border-b max-md:border-border/60 dark:max-md:border-white/[0.05]">
         <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto] md:max-lg:gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
           <Link
             to="/"

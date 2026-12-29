@@ -51,7 +51,9 @@
   --color-zone-borderline: var(--zone-borderline);
   --color-zone-borderline-tint: var(--zone-borderline-tint);
   --color-zone-danger: var(--zone-danger);
+  --color-zone-danger-solid: var(--zone-danger-solid);
   --color-zone-danger-tint: var(--zone-danger-tint);
+  --color-surface-mobile: var(--surface-mobile);
   --color-canvas-top: var(--canvas-top);
   --color-primary-hover: var(--primary-hover);
   --color-ink: var(--ink);
@@ -151,6 +153,7 @@
   --canvas-bottom: oklch(0.91 0.026 268.8); /* #DAE1F3 */
   --foreground: oklch(0.211 0.025 270); /* #141824 midnight charcoal */
   --card: oklch(1 0 0);
+  --surface-mobile: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
@@ -190,7 +193,8 @@
   --zone-normal-tint: #ECFDF5;
   --zone-borderline: #B45309;
   --zone-borderline-tint: #FEF3C7;
-  --zone-danger: #E11D48;
+  --zone-danger: #BE123C;
+  --zone-danger-solid: #BE123C;
   --zone-danger-tint: #FFF1F2;
 
   --shadow-card: 0 10px 30px oklch(0.28 0.068 269.9 / 0.06); /* rgba(28, 38, 74, 0.06) */
@@ -237,6 +241,7 @@
   --canvas-bottom: oklch(0.2 0.026 269);
   --foreground: oklch(0.964 0.01 267.4); /* #F0F3FA */
   --card: oklch(0.229 0.03 269.8); /* #171C2B slate navy */
+  --surface-mobile: #141B29;
   --primary: #aed5f5;
   --primary-hover: #99c8f2;
   --primary-foreground: #394988;
@@ -267,6 +272,7 @@
   --chart-2: #F59E0B;
   --zone-borderline-tint: rgb(245 158 11 / 0.18);
   --zone-danger: #FB7185;
+  --zone-danger-solid: #BE123C;
   --zone-danger-tint: rgb(244 63 94 / 0.18);
 
   --shadow-card: 0 10px 30px oklch(0 0 0 / 0.28);
@@ -421,7 +427,7 @@
 
 .dark .surface {
   @media (width < 48rem) {
-    background-color: #141b29;
+    background-color: var(--surface-mobile);
     border-width: 0;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   }
@@ -437,11 +443,6 @@
   );
   background-size: 220% 100%;
   animation: shimmer-slide 1.4s linear infinite;
-}
-
-/* Main-tab fades run on the compositor, not a JavaScript animation on every frame. */
-.main-page-enter {
-  animation: main-page-enter 0.16s ease-out;
 }
 
 /* Edge-to-edge day/night artwork, confined to the login and sign-up shell. */
@@ -568,6 +569,7 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
   .auth-form form > .grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Main-tab fades run on the compositor, not a JavaScript animation on every frame. */
 .main-page-enter {
   animation: main-page-enter 210ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
@@ -755,6 +757,24 @@ body:has([data-focus-popover][data-state="open"])::after {
   html,
   html.dark,
   body {
+    --background: #ffffff;
+    --card: #ffffff;
+    --surface-mobile: #ffffff;
+    --secondary: #f1f5f9;
+    --muted: #f1f5f9;
+    --foreground: #141824;
+    --muted-foreground: #475569;
+    --border: #d8dee9;
+    --input: #cbd5e1;
+    --primary: #394988;
+    --primary-foreground: #ffffff;
+    --zone-normal: #047857;
+    --zone-normal-tint: #ecfdf5;
+    --zone-borderline: #b45309;
+    --zone-borderline-tint: #fef3c7;
+    --zone-danger: #be123c;
+    --zone-danger-solid: #be123c;
+    --zone-danger-tint: #fff1f2;
     background: #ffffff !important;
     color: #141824 !important;
     color-scheme: light !important;

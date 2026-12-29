@@ -95,7 +95,7 @@ export function OfflineStatusBadge() {
       ) : (
         <CloudOff size={12} strokeWidth={2} />
       )}
-      <span>
+      <span className="num">
         {syncing
           ? "Syncing offline changes..."
           : !online

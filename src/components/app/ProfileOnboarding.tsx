@@ -47,7 +47,7 @@ const tileBase =
 const tileOff =
   "border-border/85 bg-card font-medium text-foreground hover:border-primary/45 hover:bg-secondary/50";
 const tileOn =
-  "border-primary bg-primary/10 font-semibold text-foreground ring-1 ring-primary/30 dark:border-[#AED5F5] dark:bg-[#AED5F5]/15 dark:text-[#F0F3FA] dark:ring-[#AED5F5]/30";
+  "border-primary bg-primary/10 font-semibold text-foreground ring-1 ring-primary/30 dark:border-primary dark:bg-primary/15 dark:text-foreground dark:ring-primary/30";
 
 const digits = (text: string, max: number) => text.replace(/[^\d.]/g, "").slice(0, max);
 const numberOr = (text: string) => (text.trim() === "" ? null : Number(text));

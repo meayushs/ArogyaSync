@@ -362,7 +362,7 @@ export function ProfileForm() {
       >
         <div className="grid gap-7">
           <Group label="Blood group">
-            <div role="radiogroup" aria-label="Blood group" className="flex flex-wrap gap-2">
+            <div role="radiogroup" aria-label="Blood group" className="grid max-w-sm grid-cols-4 gap-2">
               {BLOOD_GROUPS.map((g) => (
                 <button
                   key={g}
@@ -372,7 +372,7 @@ export function ProfileForm() {
                   onClick={() => setBloodGroup(bloodGroup === g ? null : g)}
                   className={cn(
                     chip,
-                    "num min-w-14 justify-center",
+                    "num w-full justify-center px-2",
                     bloodGroup === g ? chipOn : chipOff,
                   )}
                 >

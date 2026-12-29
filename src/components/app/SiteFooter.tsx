@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Github, Linkedin, Mail, Twitter } from "lucide-react";
+import { Github, Mail } from "lucide-react";
+import { LEGAL_EMAIL } from "@/lib/legal";
 import { BrandLogo } from "./BrandLogo";
 import { FloralDoodle } from "./FloralDoodle";
 
@@ -7,12 +8,9 @@ const heading = "text-sm font-semibold";
 const item =
   "inline-flex items-center rounded-full text-sm text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11";
 
-const CONTACT = "mailto:contact@arogyasync.app";
-// "#" marks a profile that has no address yet: the icon shows but does not move the page.
+const CONTACT = `mailto:${LEGAL_EMAIL}`;
 const SOCIAL = [
   { label: "GitHub", icon: Github, href: "https://github.com/meayushs/ArogyaSync" },
-  { label: "LinkedIn", icon: Linkedin, href: "#" },
-  { label: "X / Twitter", icon: Twitter, href: "#" },
   { label: "Email", icon: Mail, href: CONTACT },
 ] as const;
 
@@ -78,7 +76,6 @@ export function SiteFooter() {
                       href={href}
                       aria-label={label}
                       {...(href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                      onClick={href === "#" ? (event) => event.preventDefault() : undefined}
                       className="tap relative grid size-9 place-items-center rounded-full outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Icon aria-hidden size={18} strokeWidth={1.5} />

@@ -1,13 +1,14 @@
+import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Camera,
+  Check,
   LoaderCircle,
   Pencil,
   Plus,
   Search,
   ShieldAlert,
-  Sparkles,
   Trash2,
   Upload,
   Utensils,
@@ -18,6 +19,7 @@ import { toast } from "sonner";
 import { RefinedModal } from "@/components/craft/RefinedModal";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { TactileRadio } from "@/components/craft/TactileRadio";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   deleteCalorieLog,
   editCalorieLog,
@@ -170,7 +172,7 @@ function EditableItemsForm({
   };
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-[#141B29] md:border md:p-5 md:shadow-none">
+    <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3 dark:border-white/[0.06]">
         <div>
           <h3 className="text-sm font-semibold">
@@ -186,26 +188,27 @@ function EditableItemsForm({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          Meal
-          <select
-            className={cn(inputCls, "max-md:h-11")}
-            value={mealType}
-            onChange={(e) => onMealType(e.target.value as MealType)}
-          >
-            {MEAL_TYPES.map((m) => (
-              <option key={m} value={m}>
-                {MEAL_LABEL[m]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="grid gap-1 text-xs text-muted-foreground">
+          <span id={`cal-meal-type-label-${source}`}>Meal</span>
+          <Select value={mealType} onValueChange={(v) => onMealType(v as MealType)}>
+            <SelectTrigger aria-labelledby={`cal-meal-type-label-${source}`} className="h-11 rounded-2xl bg-card text-foreground">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MEAL_TYPES.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {MEAL_LABEL[m]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <label className="grid gap-1 text-xs text-muted-foreground">
           Date
           <input
             type="date"
             max={localDate()}
-            className={cn(inputCls, "max-md:h-11")}
+            className={cn(inputCls, "num max-md:h-11")}
             value={date}
             onChange={(e) => onDate(e.target.value)}
           />
@@ -735,7 +738,7 @@ export function CalorieCounter() {
         </div>
 
         {inputMode === "manual" ? (
-          <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-[#141B29] md:border md:bg-secondary/25 md:p-5 md:shadow-none">
+          <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:bg-secondary/25 md:p-5 md:shadow-none">
             <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
               {/* Searchable Food Autocomplete */}
               <div className="relative grid min-w-0 grid-cols-1 gap-1.5">
@@ -744,13 +747,18 @@ export function CalorieCounter() {
                     Search any food (vada pav, samosa, chaat, dal, roti, pizza…)
                   </label>
                   {diet && (
-                    <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <input
-                        type="checkbox"
+                    <label htmlFor="cal-match-diet" className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground max-md:min-h-10">
+                      <CheckboxPrimitive.Root
+                        id="cal-match-diet"
                         checked={matchDietOnly}
-                        onChange={(e) => setMatchDietOnly(e.target.checked)}
-                      />
-                      My diet only
+                        onCheckedChange={(v) => setMatchDietOnly(v === true)}
+                        className="grid size-4 shrink-0 place-items-center rounded-[5px] border-[1.5px] border-primary/40 bg-card outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+                      >
+                        <CheckboxPrimitive.Indicator className="grid place-items-center text-current">
+                          <Check size={11} strokeWidth={2.75} />
+                        </CheckboxPrimitive.Indicator>
+                      </CheckboxPrimitive.Root>
+                      <span>My diet only</span>
                     </label>
                   )}
                 </div>
@@ -831,7 +839,7 @@ export function CalorieCounter() {
                           {lookingUp ? (
                             <LoaderCircle size={14} className="shrink-0 animate-spin motion-reduce:animate-none" />
                           ) : (
-                            <Sparkles size={14} strokeWidth={1.5} className="shrink-0" />
+                            <Search size={14} strokeWidth={1.6} className="shrink-0" />
                           )}
                           <span className="min-w-0 truncate">
                             {lookingUp
@@ -940,7 +948,7 @@ export function CalorieCounter() {
               />
             )}
             <div className="grid justify-items-center gap-2">
-              <Sparkles size={22} strokeWidth={1.5} className="text-royal" />
+              <Camera size={22} strokeWidth={1.5} className="text-royal" />
               <p className="max-w-lg text-sm text-muted-foreground">
                 Upload or capture a photo of your meal. It passes ArogyaSync’s safety &amp; food moderation check first.
               </p>
@@ -1054,7 +1062,7 @@ export function CalorieCounter() {
 
         {/* Macros + Calories */}
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-[#141B29] md:border md:p-5 md:shadow-none">
+          <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
             <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
               <span className="text-sm font-semibold">Energy &amp; Macronutrients</span>
               <span className="num text-xl font-semibold">
@@ -1070,7 +1078,7 @@ export function CalorieCounter() {
           </div>
 
           {/* Meal-wise Breakdown: borderless grouped list with inset dividers on mobile, 2×2 cards on desktop */}
-          <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-[#141B29] md:border md:p-5 md:shadow-none">
+          <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
             <span className="break-words text-sm font-semibold">Meal-wise breakdown ({selectedDate})</span>
             <dl className="grid min-w-0 grid-cols-1 divide-y divide-slate-200/60 dark:divide-white/[0.06] md:grid-cols-2 md:gap-3 md:divide-y-0">
               {MEAL_TYPES.map((meal) => {
@@ -1105,7 +1113,7 @@ export function CalorieCounter() {
         </div>
 
         {/* Nutrient Gap Insights: single tonal group with inset dividers on mobile */}
-        <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-[#141B29] md:border md:p-5 md:shadow-none">
+        <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-semibold">Diet Deficiency &amp; Nutrient Gap Insights</h4>
             <span className="text-[11px] text-muted-foreground">Benchmark: ICMR-NIN adult RDA</span>
@@ -1170,7 +1178,7 @@ export function CalorieCounter() {
             No meals logged yet. Search a food above or scan a meal photo to begin tracking.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-200/60 overflow-hidden rounded-2xl border-0 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:divide-white/[0.06] dark:bg-[#141B29] md:border md:shadow-none">
+          <ul className="divide-y divide-slate-200/60 overflow-hidden rounded-2xl border-0 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:divide-white/[0.06] dark:bg-surface-mobile md:border md:shadow-none">
             {filteredHistory.map((log) => (
               <li key={log.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                 <div className="min-w-0">

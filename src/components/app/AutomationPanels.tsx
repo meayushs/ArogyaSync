@@ -1,8 +1,11 @@
+import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bell, CalendarClock, Globe, Mail } from "lucide-react";
+import { Bell, CalendarClock, Check, Globe, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { Bone } from "@/components/craft/Handoff";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   applyTimezoneShift,
   getAutomationPrefs,
@@ -131,6 +134,16 @@ export function AutomationPanels() {
           </div>
         )}
 
+        {prefsQuery.isLoading && !isDemo ? (
+          <div aria-busy className="grid gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Bone className="h-11 rounded-2xl" />
+              <Bone className="h-11 rounded-2xl" />
+            </div>
+            <Bone className="h-16 rounded-2xl" />
+          </div>
+        ) : (
+        <>
         <div className="grid gap-4 md:grid-cols-2">
           <label className="grid gap-1.5 text-xs text-muted-foreground">
             Saved IANA timezone
@@ -142,21 +155,25 @@ export function AutomationPanels() {
               placeholder="Asia/Kolkata"
             />
           </label>
-          <label className="grid gap-1.5 text-xs text-muted-foreground">
-            Escalation &amp; digest delivery channel
-            <select
-              className={inputCls}
+          <div className="grid gap-1.5 text-xs text-muted-foreground">
+            <span id="auto-channel-label">Escalation &amp; digest delivery channel</span>
+            <Select
               value={alertChannel}
               disabled={isDemo}
-              onChange={(e) => setAlertChannel(e.target.value as AlertChannel)}
+              onValueChange={(v) => setAlertChannel(v as AlertChannel)}
             >
-              {ALERT_CHANNELS.map((ch) => (
-                <option key={ch} value={ch}>
-                  {CHANNEL_LABEL[ch]}
-                </option>
-              ))}
-            </select>
-          </label>
+              <SelectTrigger aria-labelledby="auto-channel-label" className="h-11 rounded-2xl bg-card text-foreground">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ALERT_CHANNELS.map((ch) => (
+                  <SelectItem key={ch} value={ch}>
+                    {CHANNEL_LABEL[ch]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         {alertChannel !== "in_app" && (
@@ -181,18 +198,25 @@ export function AutomationPanels() {
           </label>
         )}
 
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl bg-secondary/50 p-3.5 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
+        <label
+          htmlFor="auto-digest-opt-in"
+          className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl bg-secondary/50 p-3.5 text-sm"
+        >
+          <CheckboxPrimitive.Root
+            id="auto-digest-opt-in"
             checked={digestOptIn}
             disabled={isDemo}
-            onChange={(e) => setDigestOptIn(e.target.checked)}
-          />
+            onCheckedChange={(v) => setDigestOptIn(v === true)}
+            className="mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] border-primary/40 bg-card outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <CheckboxPrimitive.Indicator className="grid place-items-center text-current">
+              <Check size={12} strokeWidth={2.75} />
+            </CheckboxPrimitive.Indicator>
+          </CheckboxPrimitive.Root>
           <span>
             <span className="flex items-center gap-1.5 font-medium">
               <Mail {...ic} />
-              Automated Weekly Health Digest (Sundays, 21:30 IST / 16:00 UTC)
+              Automated Weekly Health Digest (Sundays, <span className="num">21:30</span> IST / <span className="num">16:00</span> UTC)
             </span>
             <span className="mt-0.5 block text-xs text-muted-foreground">
               Sends only anonymized 7-day numeric totals to Groq for a 3-bullet recap (zero name,
@@ -203,8 +227,10 @@ export function AutomationPanels() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <Bell size={13} strokeWidth={1.75} className="text-primary" />
-            Escalation ladder: T+0 reminder · T+15m nudge · T+45m caregiver ping
+            <Bell size={13} strokeWidth={1.75} className="shrink-0 text-primary" />
+            <span>
+              Escalation ladder: <span className="num">T+0</span> reminder · <span className="num">T+15m</span> nudge · <span className="num">T+45m</span> caregiver ping
+            </span>
           </span>
           <button
             type="button"
@@ -215,13 +241,19 @@ export function AutomationPanels() {
             Save automation
           </button>
         </div>
+        </>
+        )}
 
         <div className="border-t pt-4">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold">
             <CalendarClock size={15} strokeWidth={1.85} className="text-primary" />
             Weekly digest archive
           </h3>
-          {digestsQuery.data && digestsQuery.data.length > 0 ? (
+          {digestsQuery.isLoading && !isDemo ? (
+            <div aria-busy className="mt-3 grid gap-2">
+              <Bone className="h-20 rounded-2xl" />
+            </div>
+          ) : digestsQuery.data && digestsQuery.data.length > 0 ? (
             <ul className="mt-3 space-y-3">
               {digestsQuery.data.map((d) => (
                 <li key={d.id} className="rounded-2xl border bg-card p-3.5 text-xs">

@@ -85,7 +85,7 @@ function LogPage() {
       <section className="min-w-0 border-0 bg-transparent p-0 shadow-none md:rounded-2xl md:border md:bg-card md:p-7 md:shadow-card">
           <ContentReveal key={mode}>
             {mode === "manual" ? (
-              <div className="mx-auto max-w-xl rounded-2xl bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-[#141B29] md:rounded-none md:bg-transparent md:p-0 md:shadow-none dark:md:bg-transparent">
+              <div className="mx-auto max-w-xl rounded-2xl bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:rounded-none md:bg-transparent md:p-0 md:shadow-none dark:md:bg-transparent">
                 <VitalsForm />
               </div>
             ) : mode === "voice" ? <VoiceLogger /> : (

@@ -1,3 +1,4 @@
+import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -14,7 +15,9 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { Bone } from "@/components/craft/Handoff";
 import { RefinedModal } from "@/components/craft/RefinedModal";
+import { SquashToggle } from "@/components/craft/SquashToggle";
 import { supabase } from "@/integrations/supabase/client";
 import {
   acknowledgeCaregiverAlert,
@@ -265,29 +268,34 @@ export function EmergencyCareModal({
       wide
     >
       <div className="space-y-5 p-5 sm:p-6">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={tab === "qr" ? btnPrimary : btnQuiet}
-            onClick={() => setTab("qr")}
-          >
-            <QrCode {...ic} />
-            Emergency QR Card
-          </button>
-          <button
-            type="button"
-            className={tab === "caregiver" ? btnPrimary : btnQuiet}
-            onClick={() => setTab("caregiver")}
-          >
-            <Bell {...ic} />
-            Caregiver Live Sync
-            {(cgQuery.data?.alerts.filter((a) => !a.acknowledged).length ?? 0) > 0 && (
-              <span className="num ml-1 rounded-full bg-zone-danger px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                {cgQuery.data?.alerts.filter((a) => !a.acknowledged).length}
-              </span>
-            )}
-          </button>
-        </div>
+        <SquashToggle
+          tone="theme"
+          role="tablist"
+          size="sm"
+          label="Emergency QR and caregiver sections"
+          value={tab}
+          onChange={setTab}
+          className="max-sm:grid max-sm:w-full max-sm:grid-cols-2"
+          itemClassName="px-4 max-sm:px-2.5"
+          options={[
+            { value: "qr", label: "Emergency QR Card", shortLabel: "QR Card", icon: <QrCode size={14} strokeWidth={1.75} /> },
+            {
+              value: "caregiver",
+              label: (
+                <>
+                  <span>Caregiver Live Sync</span>
+                  {(cgQuery.data?.alerts.filter((a) => !a.acknowledged).length ?? 0) > 0 && (
+                    <span className="num ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-zone-danger-solid px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">
+                      {cgQuery.data?.alerts.filter((a) => !a.acknowledged).length}
+                    </span>
+                  )}
+                </>
+              ),
+              shortLabel: "Caregiver",
+              icon: <Bell size={14} strokeWidth={1.75} />,
+            },
+          ]}
+        />
 
         {isDemo && (
           <div className="flex items-start gap-2.5 rounded-xl border border-zone-borderline/35 bg-zone-borderline-tint p-3.5 text-sm">
@@ -300,6 +308,18 @@ export function EmergencyCareModal({
         )}
 
         {tab === "qr" ? (
+          cardQuery.isLoading && !isDemo ? (
+            <div aria-busy className="grid gap-5 md:grid-cols-[auto_minmax(0,1fr)]">
+              <Bone className="mx-auto size-[168px] rounded-2xl" />
+              <div className="grid gap-3">
+                <Bone className="h-5 w-44" />
+                <Bone className="h-11 rounded-xl" />
+                <Bone className="h-11 rounded-xl" />
+                <Bone className="h-11 rounded-xl" />
+                <Bone className="h-11 rounded-xl" />
+              </div>
+            </div>
+          ) : (
           <div className="grid gap-5 md:grid-cols-[auto_minmax(0,1fr)]">
             <div className="grid justify-items-center gap-3">
               {shareUrl ? (
@@ -368,14 +388,20 @@ export function EmergencyCareModal({
                 ).map(([key, label]) => (
                   <label
                     key={key}
-                    className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl bg-secondary/50 px-3 py-2 text-sm"
+                    htmlFor={`em-consent-${key}`}
+                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl bg-card/85 px-3 py-2 text-sm transition-colors hover:bg-card"
                   >
-                    <input
-                      type="checkbox"
+                    <CheckboxPrimitive.Root
+                      id={`em-consent-${key}`}
                       checked={consent[key]}
                       disabled={isDemo}
-                      onChange={(e) => setConsent((prev) => ({ ...prev, [key]: e.target.checked }))}
-                    />
+                      onCheckedChange={(v) => setConsent((prev) => ({ ...prev, [key]: v === true }))}
+                      className="grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] border-primary/40 bg-card outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <CheckboxPrimitive.Indicator className="grid place-items-center text-current">
+                        <Check size={12} strokeWidth={2.75} />
+                      </CheckboxPrimitive.Indicator>
+                    </CheckboxPrimitive.Root>
                     <span>{label}</span>
                   </label>
                 ))}
@@ -434,10 +460,11 @@ export function EmergencyCareModal({
               </div>
             </div>
           </div>
+          )
         ) : (
           <div className="space-y-5">
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border p-4">
+              <div className="rounded-2xl bg-card p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:border">
                 <h3 className="text-sm font-semibold">Share an invite code</h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   Create a one-time code for a trusted caregiver. When you skip a dose, their
@@ -454,7 +481,7 @@ export function EmergencyCareModal({
                 </button>
               </div>
 
-              <form onSubmit={(e) => void handleAcceptInvite(e)} className="rounded-2xl border p-4">
+              <form onSubmit={(e) => void handleAcceptInvite(e)} className="rounded-2xl bg-card p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:border">
                 <h3 className="text-sm font-semibold">Pair as a caregiver</h3>
                 <div className="mt-2 grid gap-2">
                   <input
@@ -487,7 +514,7 @@ export function EmergencyCareModal({
             {cgQuery.data && cgQuery.data.links.length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-sm font-semibold">Linked connections</h3>
-                <ul className="divide-y rounded-2xl border">
+                <ul className="divide-y rounded-2xl bg-card md:border">
                   {cgQuery.data.links.map((link) => (
                     <li
                       key={link.id}
@@ -547,8 +574,12 @@ export function EmergencyCareModal({
 
             <div className="space-y-2">
               <h3 className="text-sm font-semibold">Live missed &amp; skipped dose alerts</h3>
-              {cgQuery.data && cgQuery.data.alerts.length > 0 ? (
-                <ul className="divide-y rounded-2xl border">
+              {cgQuery.isLoading && !isDemo ? (
+                <div aria-busy className="grid gap-2">
+                  <Bone className="h-14 rounded-2xl" />
+                </div>
+              ) : cgQuery.data && cgQuery.data.alerts.length > 0 ? (
+                <ul className="divide-y rounded-2xl bg-card md:border">
                   {cgQuery.data.alerts.map((alert) => (
                     <li
                       key={alert.id}

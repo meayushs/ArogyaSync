@@ -597,7 +597,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                           type="button"
                           aria-label="Replay confirmation aloud"
                           onClick={() => speak(note.answer ?? "")}
-                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] hover:bg-card hover:text-foreground"
+                          className="tap relative inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] hover:bg-card hover:text-foreground max-md:min-h-10"
                         >
                           <Volume2 size={12} />
                           Speak
@@ -621,14 +621,14 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                                   <Link
                                     to="/daily-care"
                                     search={{ tab: act.kind === "meal" ? "calories" : "reminders" }}
-                                    className="font-medium text-primary underline-offset-2 hover:underline"
+                                    className="tap relative inline-flex items-center font-medium text-primary underline-offset-2 hover:underline max-md:min-h-10"
                                   >
                                     Edit
                                   </Link>
                                   <button
                                     type="button"
                                     onClick={() => void undoAction(note.id, act)}
-                                    className="inline-flex items-center gap-1 font-medium text-zone-danger hover:underline"
+                                    className="tap relative inline-flex items-center gap-1 font-medium text-zone-danger hover:underline max-md:min-h-10"
                                   >
                                     <Undo2 size={12} />
                                     Undo
@@ -687,7 +687,7 @@ function Reply({ text }: { text: string }) {
     <div className="grid gap-3 text-[15px] leading-relaxed">
       {blocks.map((block, i) =>
         block.list ? (
-          <ul key={i} className="grid gap-1.5 border-l-2 border-border pl-4">
+          <ul key={i} className="grid list-disc gap-1.5 pl-5 marker:text-muted-foreground/60">
             {block.lines.map((line, j) => (
               <li key={j}>{line}</li>
             ))}

@@ -40,7 +40,7 @@ const bodyText =
 const listCls =
   "mt-3 list-disc space-y-2.5 pl-5 text-[14.5px] leading-[1.68] text-muted-foreground marker:text-foreground/35 sm:text-[15px]";
 const editorialCard =
-  "min-w-0 rounded-2xl border-0 bg-card p-5 text-sm leading-relaxed text-foreground shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-[#141B29] md:border md:border-slate-200/80 md:bg-card/90 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70";
+  "min-w-0 rounded-2xl border-0 bg-card p-5 text-sm leading-relaxed text-foreground shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:border-slate-200/80 md:bg-card/90 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70";
 const emailLink =
   "rounded-xs font-medium text-primary underline underline-offset-4 transition-opacity [overflow-wrap:anywhere] hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -284,7 +284,7 @@ export function LegalShell({
               </p>
 
               {/* Clean hairline metadata strip */}
-              <dl className="mt-5 grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-[#141B29] md:grid-cols-3 md:gap-4 md:border md:border-slate-200/80 md:bg-card/85 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70">
+              <dl className="mt-5 grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:grid-cols-3 md:gap-4 md:border md:border-slate-200/80 md:bg-card/85 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70">
                 <div>
                   <dt className="text-muted-foreground">Document Version</dt>
                   <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_VERSION}</dd>
@@ -309,7 +309,7 @@ export function LegalShell({
           {/* Clean editorial acknowledgment bar */}
           <footer
             aria-label="Document acknowledgment"
-            className="mt-9 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-colors dark:bg-[#141B29] md:border md:border-slate-200/80 md:bg-card/90 md:p-5 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70"
+            className="mt-9 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-colors dark:bg-surface-mobile md:border md:border-slate-200/80 md:bg-card/90 md:p-5 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70"
           >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 flex-1">
