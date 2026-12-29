@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, Info } from "lucide-react";
+import { AlertTriangle, ChevronDown, Info } from "lucide-react";
 import { medicationSchema, localDate, PATTERNS, type Medication } from "@/lib/health/medications";
 import { SAFETY_DISCLAIMER, findDuplicateIngredients, medicationTimingCues } from "@/lib/health/safety";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,6 +27,17 @@ export function MedicationEditor({
   const [duration, setDuration] = useState(initial?.durationDays ? String(initial.durationDays) : "");
   const [start, setStart] = useState(initial?.startDate ?? localDate());
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  // Optional automation fields: stock/refill tracking + meal-anchored triggers.
+  const [showMore, setShowMore] = useState(
+    Boolean(initial?.stockCount != null || initial?.expiryDate || initial?.mealAnchor || initial?.isPrn),
+  );
+  const [stockCount, setStockCount] = useState(initial?.stockCount != null ? String(initial.stockCount) : "");
+  const [unitsPerDose, setUnitsPerDose] = useState(String(initial?.unitsPerDose ?? 1));
+  const [lowStockDays, setLowStockDays] = useState(String(initial?.lowStockDays ?? 5));
+  const [expiryDate, setExpiryDate] = useState(initial?.expiryDate ?? "");
+  const [isPrn, setIsPrn] = useState(initial?.isPrn === true);
+  const [mealAnchor, setMealAnchor] = useState<"" | "breakfast" | "lunch" | "dinner">(initial?.mealAnchor ?? "");
+  const [mealOffset, setMealOffset] = useState(String(initial?.mealOffsetMinutes ?? 20));
   const [error, setError] = useState("");
   const [id] = useState(() => initial?.id ?? crypto.randomUUID());
 
@@ -57,6 +68,13 @@ export function MedicationEditor({
       notes,
       paused: initial?.paused ?? false,
       sample: initial?.sample ?? false,
+      stockCount: stockCount.trim() === "" ? null : Number(stockCount),
+      unitsPerDose: unitsPerDose.trim() === "" ? 1 : Number(unitsPerDose),
+      lowStockDays: lowStockDays.trim() === "" ? 5 : Number(lowStockDays),
+      expiryDate: expiryDate.trim() === "" ? null : expiryDate.trim(),
+      isPrn,
+      mealAnchor: mealAnchor === "" ? null : mealAnchor,
+      mealOffsetMinutes: mealOffset.trim() === "" ? 20 : Number(mealOffset),
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check the schedule.");
@@ -159,7 +177,7 @@ export function MedicationEditor({
       )}
 
       <label className="grid gap-1.5 text-sm">
-        Reminder times
+        Reminder times (fallback clock times)
         <input
           aria-label="Reminder times"
           className={inputCls}
@@ -194,6 +212,116 @@ export function MedicationEditor({
             onChange={(e) => setDuration(e.target.value)}
           />
         </label>
+      </div>
+
+      {/* Collapsible automation settings: stock/refill tracking + meal-anchored trigger */}
+      <div className="rounded-2xl border border-border/75 bg-secondary/35 p-3">
+        <button
+          type="button"
+          onClick={() => setShowMore((v) => !v)}
+          className="flex min-h-9 w-full items-center justify-between gap-2 text-left text-xs font-semibold text-foreground"
+        >
+          <span>Stock tracking, expiry &amp; meal-anchor trigger (optional)</span>
+          <ChevronDown
+            size={15}
+            className={`transition-transform duration-200 ${showMore ? "rotate-180" : ""}`}
+          />
+        </button>
+
+        {showMore && (
+          <div className="mt-3 grid gap-3 border-t border-border/60 pt-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                Tablets left
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={5000}
+                  step="0.5"
+                  className={inputCls}
+                  value={stockCount}
+                  onChange={(e) => setStockCount(e.target.value)}
+                  placeholder="e.g. 30"
+                />
+              </label>
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                Units per dose
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0.25}
+                  max={20}
+                  step="0.25"
+                  className={inputCls}
+                  value={unitsPerDose}
+                  onChange={(e) => setUnitsPerDose(e.target.value)}
+                />
+              </label>
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                Low-stock alert (days)
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={30}
+                  className={inputCls}
+                  value={lowStockDays}
+                  onChange={(e) => setLowStockDays(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                Batch expiry date (optional)
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                />
+              </label>
+              <label className="flex min-h-10 cursor-pointer items-center gap-2 self-end rounded-xl bg-card px-3 py-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  checked={isPrn}
+                  onChange={(e) => setIsPrn(e.target.checked)}
+                />
+                <span>As needed (PRN) — skip run-out date &amp; drift</span>
+              </label>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                Anchor to meal log (Calorie Counter)
+                <select
+                  className={inputCls}
+                  value={mealAnchor}
+                  onChange={(e) => setMealAnchor(e.target.value as "" | "breakfast" | "lunch" | "dinner")}
+                >
+                  <option value="">None (fixed clock time)</option>
+                  <option value="breakfast">After breakfast</option>
+                  <option value="lunch">After lunch</option>
+                  <option value="dinner">After dinner</option>
+                </select>
+              </label>
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                Delay after meal (minutes)
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={120}
+                  disabled={!mealAnchor}
+                  className={inputCls}
+                  value={mealOffset}
+                  onChange={(e) => setMealOffset(e.target.value)}
+                />
+              </label>
+            </div>
+          </div>
+        )}
       </div>
 
       <label className="grid gap-1.5 text-sm">

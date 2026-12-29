@@ -29,6 +29,7 @@ import { Route as ApiVoiceActionRouteImport } from './routes/api/voice-action'
 import { Route as ETokenRouteImport } from './routes/e/$token'
 import { Route as ApiEmergencyTokenRouteImport } from './routes/api/emergency/$token'
 import { Route as ApiInternalBackupRouteImport } from './routes/api/internal/backup'
+import { Route as ApiInternalCronRouteImport } from './routes/api/internal/cron'
 import { Route as ApiInternalMetricsRouteImport } from './routes/api/internal/metrics'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ESTokenRouteImport } from './routes/e/s/$token'
@@ -133,6 +134,11 @@ const ApiInternalBackupRoute = ApiInternalBackupRouteImport.update({
   path: '/api/internal/backup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInternalCronRoute = ApiInternalCronRouteImport.update({
+  id: '/api/internal/cron',
+  path: '/api/internal/cron',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiInternalMetricsRoute = ApiInternalMetricsRouteImport.update({
   id: '/api/internal/metrics',
   path: '/api/internal/metrics',
@@ -180,6 +186,7 @@ export interface FileRoutesByFullPath {
   '/e/$token': typeof ETokenRoute
   '/api/emergency/$token': typeof ApiEmergencyTokenRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
+  '/api/internal/cron': typeof ApiInternalCronRoute
   '/api/internal/metrics': typeof ApiInternalMetricsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/e/s/$token': typeof ESTokenRoute
@@ -205,6 +212,7 @@ export interface FileRoutesByTo {
   '/e/$token': typeof ETokenRoute
   '/api/emergency/$token': typeof ApiEmergencyTokenRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
+  '/api/internal/cron': typeof ApiInternalCronRoute
   '/api/internal/metrics': typeof ApiInternalMetricsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/e/s/$token': typeof ESTokenRoute
@@ -233,6 +241,7 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/api/emergency/$token': typeof ApiEmergencyTokenRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
+  '/api/internal/cron': typeof ApiInternalCronRoute
   '/api/internal/metrics': typeof ApiInternalMetricsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/e/s/$token': typeof ESTokenRoute
@@ -260,6 +269,7 @@ export interface FileRouteTypes {
     | '/e/$token'
     | '/api/emergency/$token'
     | '/api/internal/backup'
+    | '/api/internal/cron'
     | '/api/internal/metrics'
     | '/api/public/health'
     | '/e/s/$token'
@@ -285,6 +295,7 @@ export interface FileRouteTypes {
     | '/e/$token'
     | '/api/emergency/$token'
     | '/api/internal/backup'
+    | '/api/internal/cron'
     | '/api/internal/metrics'
     | '/api/public/health'
     | '/e/s/$token'
@@ -312,6 +323,7 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/api/emergency/$token'
     | '/api/internal/backup'
+    | '/api/internal/cron'
     | '/api/internal/metrics'
     | '/api/public/health'
     | '/e/s/$token'
@@ -329,6 +341,7 @@ export interface RootRouteChildren {
   ETokenRoute: typeof ETokenRoute
   ApiEmergencyTokenRoute: typeof ApiEmergencyTokenRoute
   ApiInternalBackupRoute: typeof ApiInternalBackupRoute
+  ApiInternalCronRoute: typeof ApiInternalCronRoute
   ApiInternalMetricsRoute: typeof ApiInternalMetricsRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ESTokenRoute: typeof ESTokenRoute
@@ -478,6 +491,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInternalBackupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/internal/cron': {
+      id: '/api/internal/cron'
+      path: '/api/internal/cron'
+      fullPath: '/api/internal/cron'
+      preLoaderRoute: typeof ApiInternalCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/internal/metrics': {
       id: '/api/internal/metrics'
       path: '/api/internal/metrics'
@@ -567,6 +587,7 @@ const rootRouteChildren: RootRouteChildren = {
   ETokenRoute: ETokenRoute,
   ApiEmergencyTokenRoute: ApiEmergencyTokenRoute,
   ApiInternalBackupRoute: ApiInternalBackupRoute,
+  ApiInternalCronRoute: ApiInternalCronRoute,
   ApiInternalMetricsRoute: ApiInternalMetricsRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ESTokenRoute: ESTokenRoute,

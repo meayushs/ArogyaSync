@@ -24,6 +24,13 @@ interface MedRow {
   notes: string;
   paused: boolean;
   sample: boolean;
+  stock_count?: number | null;
+  units_per_dose?: number;
+  low_stock_days?: number;
+  expiry_date?: string | null;
+  is_prn?: boolean;
+  meal_anchor?: "breakfast" | "lunch" | "dinner" | null;
+  meal_offset_minutes?: number;
 }
 
 interface LogRow {
@@ -35,6 +42,8 @@ interface LogRow {
   status: DoseLog["status"];
   snoozed_until: string | null;
   updated_at: string;
+  taken_at?: string | null;
+  stock_decremented?: boolean;
 }
 
 const presentMed = (r: MedRow): Medication => ({
@@ -49,6 +58,13 @@ const presentMed = (r: MedRow): Medication => ({
   notes: r.notes ?? "",
   paused: r.paused === true,
   sample: r.sample === true,
+  ...(r.stock_count !== undefined ? { stockCount: r.stock_count === null ? null : Number(r.stock_count) } : {}),
+  ...(r.units_per_dose !== undefined ? { unitsPerDose: Number(r.units_per_dose) } : {}),
+  ...(r.low_stock_days !== undefined ? { lowStockDays: Number(r.low_stock_days) } : {}),
+  ...(r.expiry_date !== undefined ? { expiryDate: r.expiry_date } : {}),
+  ...(r.is_prn !== undefined ? { isPrn: r.is_prn === true } : {}),
+  ...(r.meal_anchor !== undefined ? { mealAnchor: r.meal_anchor } : {}),
+  ...(r.meal_offset_minutes !== undefined ? { mealOffsetMinutes: Number(r.meal_offset_minutes) } : {}),
 });
 
 const presentLog = (r: LogRow): DoseLog => ({
@@ -59,6 +75,8 @@ const presentLog = (r: LogRow): DoseLog => ({
   status: r.status,
   snoozedUntil: r.snoozed_until ?? null,
   updatedAt: r.updated_at,
+  ...(r.taken_at !== undefined ? { takenAt: r.taken_at } : {}),
+  ...(r.stock_decremented !== undefined ? { stockDecremented: r.stock_decremented === true } : {}),
 });
 
 export async function readCare(db: PgClient, userId: string, date: string) {
@@ -157,6 +175,13 @@ export const putMedication = (db: PgClient, userId: string, m: Medication) =>
         notes: m.notes,
         paused: m.paused,
         sample: m.sample,
+        ...(m.stockCount !== undefined ? { stock_count: m.stockCount } : {}),
+        ...(m.unitsPerDose !== undefined ? { units_per_dose: m.unitsPerDose } : {}),
+        ...(m.lowStockDays !== undefined ? { low_stock_days: m.lowStockDays } : {}),
+        ...(m.expiryDate !== undefined ? { expiry_date: m.expiryDate } : {}),
+        ...(m.isPrn !== undefined ? { is_prn: m.isPrn } : {}),
+        ...(m.mealAnchor !== undefined ? { meal_anchor: m.mealAnchor } : {}),
+        ...(m.mealOffsetMinutes !== undefined ? { meal_offset_minutes: m.mealOffsetMinutes } : {}),
         updated_at: new Date().toISOString(),
       };
       const { error } = existing
@@ -207,22 +232,49 @@ export const logDose = (db: PgClient, userId: string, action: DoseAction) =>
         ...action,
         id: doseId(userId, m.id, action.date, action.time),
         snoozedUntil: action.status === "snoozed" ? new Date(now.getTime() + 900_000).toISOString() : null,
+        takenAt: action.status === "taken" ? now.toISOString() : null,
         updatedAt: now.toISOString(),
       };
-      const { error } = await db.from("medication_logs").upsert(
-        {
-          id: log.id,
-          user_id: userId,
-          medication_id: log.medicationId,
-          date: log.date,
-          time: log.time,
-          status: log.status,
-          snoozed_until: log.snoozedUntil,
-          updated_at: log.updatedAt,
-        },
-        { onConflict: "id" },
-      );
-      if (error) throw new DbError("unavailable");
+      // Use atomic Postgres RPC (`record_dose_with_stock`) when migrated so double-taps
+      // never double-decrement stock and undo/skip restores stock cleanly.
+      const rpcRes =
+        typeof (db as { rpc?: unknown }).rpc === "function"
+          ? await db.rpc("record_dose_with_stock", {
+              p_log_id: log.id,
+              p_user_id: userId,
+              p_medication_id: log.medicationId,
+              p_date: log.date,
+              p_time: log.time,
+              p_status: log.status,
+              p_snoozed_until: log.snoozedUntil,
+              p_taken_at: log.takenAt,
+            })
+          : { error: { code: "PGRST202" } };
+
+      if (rpcRes.error) {
+        const code = pgErrorCode(rpcRes.error);
+        if (code === "PGRST202" || code === "42883") {
+          const { error } = await db.from("medication_logs").upsert(
+            {
+              id: log.id,
+              user_id: userId,
+              medication_id: log.medicationId,
+              date: log.date,
+              time: log.time,
+              status: log.status,
+              snoozed_until: log.snoozedUntil,
+              updated_at: log.updatedAt,
+            },
+            { onConflict: "id" },
+          );
+          if (error) throw new DbError("unavailable");
+        } else {
+          throw new DbError("unavailable");
+        }
+      } else if (Array.isArray(rpcRes.data) && rpcRes.data[0]) {
+        const first = rpcRes.data[0] as { stock_decremented?: boolean };
+        log.stockDecremented = first.stock_decremented === true;
+      }
       if (action.status === "skipped") {
         // Non-blocking best-effort broadcast; awaited so Cloudflare Workers finishes before returning.
         const { emitCaregiverDoseAlert } = await import("./caregiver.server");

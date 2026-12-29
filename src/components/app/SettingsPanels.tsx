@@ -16,6 +16,7 @@ import { clearAiHistory, deleteAccount, exportMyData, getCheckups, getConsultati
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { AuthField } from "./AuthLayout";
+import { AutomationPanels } from "./AutomationPanels";
 import { ExportPdfButton } from "./ExportPdfButton";
 import { ResidencyBadge } from "./ResidencyBadge";
 import { Card } from "./ProfileForm";
@@ -99,6 +100,7 @@ export function SettingsPanels() {
         </div>
       </Card>
 
+      <AutomationPanels />
       <DataCard />
       <DangerZone />
     </div>

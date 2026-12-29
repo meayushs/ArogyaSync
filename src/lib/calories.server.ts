@@ -119,6 +119,14 @@ export const insertCalorieLog = (db: PgClient, userId: string, input: CalorieLog
         if (pgErrorCode(error) === "23505") return { ok: false as const, reason: "already_saved" as const };
         throw new DbError("unavailable");
       }
+      // Queue linked meal-anchored pill reminders (idempotent; skips gracefully if migration 003 isn't applied yet).
+      const { queueMealTriggersForLog } = await import("./automation.server");
+      await queueMealTriggersForLog(db, userId, {
+        calorieLogId: row.id,
+        date: row.date,
+        mealType: row.meal_type,
+        recordedAt: row.recorded_at,
+      }).catch(() => undefined);
       return { ok: true as const, log: present(row) };
     }),
   );
@@ -162,6 +170,8 @@ export const removeCalorieLog = (db: PgClient, userId: string, id: string) =>
         .eq("user_id", userId)
         .select("id");
       if (error) throw new DbError("unavailable");
+      const { cancelMealTriggersForLog } = await import("./automation.server");
+      await cancelMealTriggersForLog(db, userId, id.toLowerCase()).catch(() => undefined);
       return data && data.length > 0
         ? { ok: true as const, deleted: id }
         : { ok: false as const, reason: "not_found" as const };

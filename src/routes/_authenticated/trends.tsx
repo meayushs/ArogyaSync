@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
 import { SectionHeader } from "@/components/app/SectionHeader";
 import { HealthOverviewChart } from "@/components/app/HealthOverviewChart";
+import { LabTrendWatcher } from "@/components/app/LabTrendWatcher";
 import { TrendFilterBar } from "@/components/app/TrendFilters";
 import { TrendInsightCard } from "@/components/app/TrendInsightCard";
 import { btnPrimary, btnQuiet } from "@/components/app/styles";
@@ -294,6 +295,7 @@ function TrendsPage() {
           )}
         </div>
       )}
+      <LabTrendWatcher />
     </div>
   );
 }
