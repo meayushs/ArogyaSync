@@ -12,7 +12,6 @@ import {
   UserRound,
 } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { ContentReveal } from "@/components/craft/ContentReveal";
 import { HoverPopover } from "@/components/craft/HoverPopover";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
@@ -208,7 +207,7 @@ function LiquidTabPill({ current, variant }: { current: string; variant: "mobile
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ banner, children }: { banner?: ReactNode; children: ReactNode }) {
   // The page that is on screen now, not the address being opened: the tab pill and the page fade
   // follow it, so neither runs ahead of the page.
   const shown = useRouterState({ select: (s) => s.matches[s.matches.length - 1]?.routeId ?? "" });
@@ -349,11 +348,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 max-md:space-y-6 max-md:py-6 max-md:pb-10 lg:px-8">
-        {current ? (
-          <div key={shown} data-content-reveal className="main-page-enter">{children}</div>
-        ) : (
-          <ContentReveal page key={shown}>{children}</ContentReveal>
-        )}
+        {banner}
+        <div key={shown} data-content-reveal className="main-page-enter">
+          {children}
+        </div>
       </main>
 
       {/* Phones switch sections from a dock within reach of the thumb. */}

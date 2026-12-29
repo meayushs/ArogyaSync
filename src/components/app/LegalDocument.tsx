@@ -1,6 +1,6 @@
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, FileText, Mail, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -260,51 +260,48 @@ export function LegalShell({
             />
           </div>
 
-          {/* Only the inner document body transitions cleanly (zero outer remount/flicker) */}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={doc}
-              initial={reduced ? { opacity: 1 } : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
-              transition={reduced ? { duration: 0 } : { duration: 0.24, ease: EASE }}
-              style={{ willChange: "transform, opacity" }}
-            >
-              <header className="mt-7">
-                <p className="font-brand text-xs font-medium uppercase tracking-[0.1em] text-muted-foreground">
-                  ArogyaSync Legal &amp; Compliance
-                </p>
-                <h1 className="mt-2 font-brand text-[clamp(1.75rem,4vw,2.35rem)] font-semibold leading-[1.12] tracking-tight text-foreground">
-                  {isPrivacy
-                    ? "Privacy Policy & Health Consent Notice"
-                    : "Terms of Service & Medical Disclaimer"}
-                </h1>
-                <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                  {isPrivacy
-                    ? "How ArogyaSync collects, safeguards, retains, and honours your statutory rights over personal and health information under applicable Indian law, including the Digital Personal Data Protection Act, 2023 (DPDP Act)."
-                    : "The terms governing your access to ArogyaSync, acceptable use responsibilities, intellectual property, and our non-medical-device and emergency disclaimers."}
-                </p>
+          {/* Only the inner document body transitions cleanly (instant exit, crisp enter; outer shell stays static) */}
+          <motion.div
+            key={doc}
+            data-content-reveal
+            initial={reduced ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reduced ? { duration: 0 } : { duration: 0.21, ease: EASE }}
+          >
+            <header className="mt-7">
+              <p className="font-brand text-xs font-medium uppercase tracking-[0.1em] text-muted-foreground">
+                ArogyaSync Legal &amp; Compliance
+              </p>
+              <h1 className="mt-2 font-brand text-[clamp(1.75rem,4vw,2.35rem)] font-semibold leading-[1.12] tracking-tight text-foreground">
+                {isPrivacy
+                  ? "Privacy Policy & Health Consent Notice"
+                  : "Terms of Service & Medical Disclaimer"}
+              </h1>
+              <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+                {isPrivacy
+                  ? "How ArogyaSync collects, safeguards, retains, and honours your statutory rights over personal and health information under applicable Indian law, including the Digital Personal Data Protection Act, 2023 (DPDP Act)."
+                  : "The terms governing your access to ArogyaSync, acceptable use responsibilities, intellectual property, and our non-medical-device and emergency disclaimers."}
+              </p>
 
-                {/* Clean hairline metadata strip */}
-                <dl className="mt-5 grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-[#141B29] md:grid-cols-3 md:gap-4 md:border md:border-slate-200/80 md:bg-card/85 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70">
-                  <div>
-                    <dt className="text-muted-foreground">Document Version</dt>
-                    <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_VERSION}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Last Updated</dt>
-                    <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_DATE}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Governing Jurisdiction</dt>
-                    <dd className="mt-0.5 font-semibold text-foreground">{LEGAL_JURISDICTION}</dd>
-                  </div>
-                </dl>
-              </header>
+              {/* Clean hairline metadata strip */}
+              <dl className="mt-5 grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-[#141B29] md:grid-cols-3 md:gap-4 md:border md:border-slate-200/80 md:bg-card/85 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70">
+                <div>
+                  <dt className="text-muted-foreground">Document Version</dt>
+                  <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_VERSION}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Last Updated</dt>
+                  <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_DATE}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Governing Jurisdiction</dt>
+                  <dd className="mt-0.5 font-semibold text-foreground">{LEGAL_JURISDICTION}</dd>
+                </div>
+              </dl>
+            </header>
 
-              <div className="mt-8 space-y-8">{children}</div>
-            </motion.div>
-          </AnimatePresence>
+            <div className="mt-8 space-y-8">{children}</div>
+          </motion.div>
 
           {/* Scroll-end sentinel observed by IntersectionObserver */}
           <div ref={sentinelRef} aria-hidden="true" className="h-1 w-full" />

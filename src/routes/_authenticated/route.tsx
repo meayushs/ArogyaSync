@@ -88,8 +88,7 @@ function AuthenticatedGate({
 
   return (
     <CareProvider>
-      <AppShell>
-        <CareDueNotice />
+      <AppShell banner={<CareDueNotice />}>
         <Outlet />
       </AppShell>
     </CareProvider>
