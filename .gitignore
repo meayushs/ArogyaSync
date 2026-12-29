@@ -48,6 +48,8 @@ build/
 .output/
 .tanstack/
 .vercel/
+.wrangler/
+.dev.vars*
 *.local
 
 # ==========================================
