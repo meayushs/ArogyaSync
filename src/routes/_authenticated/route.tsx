@@ -1,15 +1,30 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { CareDueNotice } from "@/components/app/CareDueNotice";
 import { AppShell } from "@/components/app/AppShell";
-import { LegalConsentGate } from "@/components/app/LegalConsentGate";
-import { ProfileOnboarding } from "@/components/app/ProfileOnboarding";
 import { HealthProvider, useHealth } from "@/lib/health/store";
 import { CareProvider } from "@/lib/health/care-store";
 import { shouldShowLegalConsentGate } from "@/lib/legal";
 import { shouldShowOnboarding } from "@/lib/onboarding";
 import { signedInUser } from "@/lib/session-user";
+
+// Lazy-load one-time gates so returning users never download onboarding or consent-gate code.
+const LegalConsentGate = lazy(() =>
+  import("@/components/app/LegalConsentGate").then((m) => ({ default: m.LegalConsentGate })),
+);
+const ProfileOnboarding = lazy(() =>
+  import("@/components/app/ProfileOnboarding").then((m) => ({ default: m.ProfileOnboarding })),
+);
+
+function GateFallback() {
+  return (
+    <div className="auth-canvas relative isolate flex min-h-dvh w-full items-center justify-center">
+      <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
+      <LoaderCircle size={24} className="animate-spin text-primary motion-reduce:animate-none" />
+    </div>
+  );
+}
 
 // Every page under this layout needs a signed-in user. The session lives in the browser,
 // so the check runs client-side only. It is confirmed with Supabase once per identity:
@@ -55,19 +70,20 @@ function AuthenticatedGate({
   );
 
   if (needsLegal) {
-    return <LegalConsentGate onAccepted={() => setNeedsLegal(false)} />;
+    return (
+      <Suspense fallback={<GateFallback />}>
+        <LegalConsentGate onAccepted={() => setNeedsLegal(false)} />
+      </Suspense>
+    );
   }
 
   if (needsOnboarding) {
-    if (!ready) {
-      return (
-        <div className="auth-canvas relative isolate flex min-h-dvh w-full items-center justify-center">
-          <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
-          <LoaderCircle size={24} className="animate-spin text-primary motion-reduce:animate-none" />
-        </div>
-      );
-    }
-    return <ProfileOnboarding onComplete={() => setNeedsOnboarding(false)} />;
+    if (!ready) return <GateFallback />;
+    return (
+      <Suspense fallback={<GateFallback />}>
+        <ProfileOnboarding onComplete={() => setNeedsOnboarding(false)} />
+      </Suspense>
+    );
   }
 
   return (

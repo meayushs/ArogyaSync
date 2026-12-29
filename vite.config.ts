@@ -22,6 +22,22 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    build: {
+      rolldownOptions: {
+        output: {
+          // Split stable third-party libraries into long-lived cacheable chunks without altering SSR/Nitro resolution.
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return undefined;
+            if (id.includes("recharts") || id.includes("d3-")) return "vendor-charts";
+            if (id.includes("framer-motion") || id.includes("motion-dom") || id.includes("motion-utils")) return "vendor-motion";
+            if (id.includes("@supabase")) return "vendor-supabase";
+            if (id.includes("lucide-react")) return "vendor-icons";
+            if (id.includes("node_modules/react/") || id.includes("node_modules/react-dom/") || id.includes("scheduler")) return "vendor-react";
+            return undefined;
+          },
+        },
+      },
+    },
     plugins: [
       {
         // The MongoDB driver's URL parser asks for the npm "punycode/" package by its trailing slash,

@@ -98,14 +98,19 @@ function Overview() {
     [snapshot, profile.sex, glu],
   );
 
+  // Memoize hero aggregations so typing in Quick-Ask or toggling PDF options never recomputes scores.
+  const summary = useMemo(() => {
+    const measured = panels.reduce((n, p) => n + p.measured, 0);
+    const inRange = panels.reduce((n, p) => n + p.inRange, 0);
+    const attention = panels.filter((p) => p.zone && p.zone !== "normal");
+    const health = computeHealthScore(panels, snapshot, entries);
+    const recorded = panels.filter((p) => p.measured > 0).length;
+    return { measured, inRange, attention, health, recorded, latest: entries[0]?.at };
+  }, [panels, snapshot, entries]);
+
   if (!ready) return <PageSkeleton />;
 
-  const measured = panels.reduce((n, p) => n + p.measured, 0);
-  const inRange = panels.reduce((n, p) => n + p.inRange, 0);
-  const attention = panels.filter((p) => p.zone && p.zone !== "normal");
-  const health = computeHealthScore(panels, snapshot, entries);
-  const recorded = panels.filter((p) => p.measured > 0).length;
-  const latest = entries[0]?.at;
+  const { measured, inRange, attention, health, recorded, latest } = summary;
   const active = search.panel ?? "vitals";
 
   return (
@@ -116,15 +121,15 @@ function Overview() {
       >
         <div
           aria-hidden
-          className="pointer-events-none absolute -left-24 top-12 size-80 rounded-full bg-glow-a blur-3xl"
+          className="pointer-events-none absolute -left-24 top-12 size-80 transform-gpu rounded-full bg-glow-a blur-3xl"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute -right-16 -top-16 size-96 rounded-full bg-glow-b blur-3xl"
+          className="pointer-events-none absolute -right-16 -top-16 size-96 transform-gpu rounded-full bg-glow-b blur-3xl"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute -bottom-32 left-1/3 size-72 rounded-full bg-glow-b blur-3xl"
+          className="pointer-events-none absolute -bottom-32 left-1/3 size-72 transform-gpu rounded-full bg-glow-b blur-3xl"
         />
 
         {/* Compact header row: title + report/watch pill on left, health score + primary CTA on right */}

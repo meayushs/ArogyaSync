@@ -9,16 +9,25 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { toast } from "sonner";
-import { getProfile } from "../lib/records.functions";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "../components/ui/sonner";
 import { supabase } from "../integrations/supabase/client";
+import { clearChunkReloadGuard, isChunkLoadError, tryChunkReloadOnce } from "../lib/chunk-error";
+import { clearHealthSwrCache } from "../lib/health/swr-cache";
 import { forgetSignedInUser } from "../lib/session-user";
 import { THEME_BOOT_SCRIPT } from "../lib/theme";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+
+const SUPABASE_ORIGIN = (() => {
+  const raw = import.meta.env["VITE_SUPABASE_URL"];
+  if (typeof raw !== "string" || !raw) return null;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return null;
+  }
+})();
 
 function NotFoundComponent() {
   return (
@@ -45,28 +54,37 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const staleChunk = isChunkLoadError(error);
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    if (staleChunk) tryChunkReloadOnce();
+  }, [error, staleChunk]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="heading text-2xl text-foreground">
-          This page didn't load
+          {staleChunk ? "A new version is available" : "This page didn't load"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          {staleChunk
+            ? "ArogyaSync was just updated. Reload once to load the latest files."
+            : "Something went wrong on our end. You can try refreshing or head back home."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
+              if (staleChunk) {
+                clearChunkReloadGuard();
+                window.location.reload();
+                return;
+              }
               router.invalidate();
               reset();
             }}
             className="inline-flex items-center justify-center rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
           >
-            Try again
+            {staleChunk ? "Reload page" : "Try again"}
           </button>
           <a
             href="/"
@@ -104,6 +122,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      ...(SUPABASE_ORIGIN
+        ? [
+            { rel: "preconnect", href: SUPABASE_ORIGIN, crossOrigin: "anonymous" as const },
+            { rel: "dns-prefetch", href: SUPABASE_ORIGIN },
+          ]
+        : []),
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Lexend:wght@500;600&family=Manrope:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
@@ -135,32 +159,17 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-  const syncProfile = useServerFn(getProfile);
   useEffect(() => {
+    clearChunkReloadGuard();
     if (import.meta.env["VITE_ENABLE_WEB_VITALS"] === "true") void import("@/lib/client-metrics").then(m => m.startClientMetrics()).catch(() => undefined);
   }, []);
 
   // The one auth listener: re-run route guards when the signed-in identity changes.
+  // HealthProvider owns fetching/caching profile + records in parallel (no duplicate getProfile call here).
   useEffect(() => {
-    const pending = new Set<ReturnType<typeof setTimeout>>();
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      if (event === "SIGNED_IN") {
-        // Leave the auth callback before the server-function middleware reads the session.
-        const timer = setTimeout(() => {
-          pending.delete(timer);
-          void syncProfile().then((result) => {
-            if (!result.ok) toast.error("Your profile could not sync. Open Profile to try again.");
-          }).catch(() => {
-            toast.error("Your profile could not sync. Open Profile to try again.");
-          });
-        }, 0);
-        pending.add(timer);
-      }
-      if (event === "SIGNED_OUT") {
-        pending.forEach(clearTimeout);
-        pending.clear();
-      }
+      if (event === "SIGNED_OUT") clearHealthSwrCache();
       // The page guard remembers the confirmed user; a new identity must be confirmed again.
       forgetSignedInUser();
       void router.invalidate();
@@ -168,9 +177,8 @@ function RootComponent() {
     });
     return () => {
       data.subscription.unsubscribe();
-      pending.forEach(clearTimeout);
     };
-  }, [router, queryClient, syncProfile]);
+  }, [router, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>

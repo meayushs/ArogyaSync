@@ -12,6 +12,7 @@ import type { UploadPayload } from "./moderation";
 import { checkupFromEntry, entryFromCheckup } from "./rows";
 import { buildSeed } from "./seed";
 import { buildSnapshot, sortDesc, type Snapshot } from "./snapshot";
+import { readHealthSwrCache, writeHealthSwrCache } from "./swr-cache";
 import type { Entry, Profile } from "./types";
 
 interface HealthStore {
@@ -72,13 +73,19 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
 
   const entriesKey = useMemo(() => ["health-entries", userId] as const, [userId]);
   const profileKey = useMemo(() => ["profile", userId] as const, [userId]);
+  // Read cached snapshot once per mount (all authenticated routes are client-only ssr: false).
+  // Revalidates silently in the background via initialDataUpdatedAt: 0.
+  const [swr] = useState(() => readHealthSwrCache(userId));
   const entriesQuery = useQuery({
     queryKey: entriesKey,
     queryFn: async () => {
       const res = await fetchCheckups();
       if (!res.ok) throw new Error(`Records could not be loaded: ${res.reason}`);
-      return { entries: sortDesc(res.checkups.flatMap((c) => entryFromCheckup(c) ?? [])), cursor: res.nextCursor ?? null };
+      const page: EntryPage = { entries: sortDesc(res.checkups.flatMap((c) => entryFromCheckup(c) ?? [])), cursor: res.nextCursor ?? null };
+      writeHealthSwrCache(userId, { entries: page.entries, cursor: page.cursor });
+      return page;
     },
+    ...(swr?.entries ? { initialData: { entries: swr.entries, cursor: swr.cursor ?? null }, initialDataUpdatedAt: 0 } : {}),
     staleTime: 60_000,
     retry: 1,
   });
@@ -87,8 +94,10 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
     queryFn: async () => {
       const res = await fetchProfile();
       if (!res.ok) throw new Error(`The profile could not be loaded: ${res.reason}`);
+      writeHealthSwrCache(userId, { profile: res.profile });
       return res.profile;
     },
+    ...(swr?.profile ? { initialData: swr.profile, initialDataUpdatedAt: 0 } : {}),
     staleTime: 300_000,
     retry: 1,
   });
@@ -134,6 +143,7 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
         const res = await putProfile({ data: fields });
         if (!res.ok) throw new Error(res.reason);
         queryClient.setQueryData<Row>(profileKey, res.profile);
+        writeHealthSwrCache(userId, { profile: res.profile });
         confirm();
         return true;
       } catch (error) {
@@ -141,7 +151,7 @@ export function HealthProvider({ userId, email, fallbackName, children }: { user
         return false;
       }
     },
-    [putProfile, queryClient, profileKey],
+    [putProfile, queryClient, profileKey, userId],
   );
 
   const savePhoto = useCallback(

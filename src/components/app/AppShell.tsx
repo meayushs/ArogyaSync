@@ -16,6 +16,7 @@ import { ContentReveal } from "@/components/craft/ContentReveal";
 import { HoverPopover } from "@/components/craft/HoverPopover";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
+import { clearHealthSwrCache } from "@/lib/health/swr-cache";
 import { useHealth } from "@/lib/health/store";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
@@ -217,6 +218,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
   const signOut = async () => {
+    clearHealthSwrCache();
     await queryClient.cancelQueries();
     queryClient.clear();
     await supabase.auth.signOut();
@@ -224,10 +226,35 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
   const current = TABS.find((t) => shown === (t.to === "/" ? "/_authenticated/" : `/_authenticated${t.to}`))?.to;
 
-  // Warm only the four main pages immediately; the first tap must not wait for idle time.
+  // Idle-time route prefetching (hover/focus/touch already preload instantly via defaultPreload: "intent").
+  // Avoids pulling heavy routes like Recharts (/trends) on initial first paint or Data-Saver mobile links.
   useEffect(() => {
-    for (const tab of TABS) void router.preloadRoute({ to: tab.to }).catch(() => undefined);
-  }, [router]);
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData || conn?.effectiveType === "slow-2g" || conn?.effectiveType === "2g") return;
+    let cancelled = false;
+    const warm = () => {
+      if (cancelled) return;
+      for (const tab of TABS) {
+        if (tab.to !== current) void router.preloadRoute({ to: tab.to }).catch(() => undefined);
+      }
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(warm, { timeout: 3000 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(warm, 2000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [router, current]);
 
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">

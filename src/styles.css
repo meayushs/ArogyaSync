@@ -484,7 +484,7 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
   left: 32%;
   top: 49%;
   border-radius: 50%;
-  transform: rotate(-35deg);
+  transform: rotate(-35deg) translateZ(0);
   background: radial-gradient(ellipse, var(--auth-end) 49%, var(--auth-arc) 53%, var(--auth-wave-core) 57%, var(--auth-ice) 61%, var(--auth-crest) 63%, transparent 68%);
   filter: blur(16px);
   opacity: .85;
