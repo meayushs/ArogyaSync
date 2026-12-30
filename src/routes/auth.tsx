@@ -14,7 +14,6 @@ import {
   type FieldErrors,
 } from "@/lib/auth-rules";
 import { ContentReveal } from "@/components/craft/ContentReveal";
-import { enterDemoMode } from "@/lib/health/demo";
 import { LEGAL_CONSENT_VERSION, canSubmitAuthWithConsent } from "@/lib/legal";
 import { forgetSignedInUser } from "@/lib/session-user";
 
@@ -325,7 +324,7 @@ function AuthPage() {
               )}
             </form>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
+            <div className="mt-5 border-t pt-4 text-sm">
               {mode === "forgot" ? (
                 <button
                   type="button"
@@ -343,16 +342,6 @@ function AuthPage() {
                   Forgot your password?
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  enterDemoMode();
-                  void navigate({ to: "/", replace: true });
-                }}
-                className="inline-flex min-h-9 items-center rounded-full border border-border bg-secondary/60 px-3.5 text-xs font-medium text-foreground outline-hidden transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11"
-              >
-                Try Demo Mode
-              </button>
             </div>
           </ContentReveal>
         )}

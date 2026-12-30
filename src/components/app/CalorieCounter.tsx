@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Bone } from "@/components/craft/Handoff";
 import { RefinedModal } from "@/components/craft/RefinedModal";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { TactileRadio } from "@/components/craft/TactileRadio";
@@ -99,7 +100,7 @@ function ProgressRow({
   unit: string;
   barClass?: string;
 }) {
-  const pct = target > 0 ? Math.min(100, Math.round((value / target) * 100)) : 0;
+  const ratio = target > 0 ? Math.min(1, Math.max(0, value / target)) : 0;
   return (
     <div className="grid min-w-0 gap-1.5">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
@@ -109,7 +110,13 @@ function ProgressRow({
         </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-secondary">
-        <div className={cn("h-full rounded-full transition-all", barClass)} style={{ width: `${pct}%` }} />
+        <div
+          className={cn(
+            "h-full w-full origin-left rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+            barClass,
+          )}
+          style={{ transform: `scaleX(${ratio})` }}
+        />
       </div>
     </div>
   );
@@ -1063,13 +1070,29 @@ export function CalorieCounter() {
         {/* Macros + Calories */}
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
           <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
-            <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+            <div className="flex min-w-0 items-center justify-between gap-2">
               <span className="text-sm font-semibold">Energy &amp; Macronutrients</span>
-              <span className="num text-xl font-semibold">
-                {Math.round(activeTotals.calories)}{" "}
-                <span className="text-xs font-normal text-muted-foreground">/ {rda.calories} kcal</span>
-              </span>
+              {(() => {
+                const kcalRatio = rda.calories > 0 ? activeTotals.calories / rda.calories : 0;
+                const badge =
+                  activeTotals.calories <= 0
+                    ? { label: "No logs yet", cls: "bg-secondary text-muted-foreground" }
+                    : kcalRatio > 1.1
+                      ? { label: "Above target", cls: "bg-zone-borderline-tint text-zone-borderline" }
+                      : kcalRatio >= 0.65
+                        ? { label: "On track", cls: "bg-zone-normal-tint text-zone-normal" }
+                        : { label: "In progress", cls: "bg-secondary text-foreground" };
+                return (
+                  <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 font-brand text-[11px] font-medium", badge.cls)}>
+                    {badge.label}
+                  </span>
+                );
+              })()}
             </div>
+            <p className="num text-2xl font-semibold tracking-tight">
+              {Math.round(activeTotals.calories)}{" "}
+              <span className="text-xs font-normal text-muted-foreground">/ {rda.calories} kcal</span>
+            </p>
             <ProgressRow label="Calories" value={activeTotals.calories} target={rda.calories} unit="kcal" />
             <ProgressRow label="Protein" value={activeTotals.protein} target={rda.protein} unit="g" />
             <ProgressRow label="Carbohydrates" value={activeTotals.carbs} target={rda.carbs} unit="g" />
@@ -1080,7 +1103,7 @@ export function CalorieCounter() {
           {/* Meal-wise Breakdown: borderless grouped list with inset dividers on mobile, 2×2 cards on desktop */}
           <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
             <span className="break-words text-sm font-semibold">Meal-wise breakdown ({selectedDate})</span>
-            <dl className="grid min-w-0 grid-cols-1 divide-y divide-slate-200/60 dark:divide-white/[0.06] md:grid-cols-2 md:gap-3 md:divide-y-0">
+            <dl className="grid min-w-0 grid-cols-1 divide-y divide-border/70 md:grid-cols-2 md:gap-3 md:divide-y-0">
               {MEAL_TYPES.map((meal) => {
                 const entry = daySummary.byMeal[meal];
                 return (
@@ -1118,7 +1141,7 @@ export function CalorieCounter() {
             <h4 className="text-sm font-semibold">Diet Deficiency &amp; Nutrient Gap Insights</h4>
             <span className="text-[11px] text-muted-foreground">Benchmark: ICMR-NIN adult RDA</span>
           </div>
-          <div className="grid min-w-0 grid-cols-1 divide-y divide-slate-200/60 dark:divide-white/[0.06] md:grid-cols-2 md:gap-3 md:divide-y-0">
+          <div className="grid min-w-0 grid-cols-1 divide-y divide-border/70 md:grid-cols-2 md:gap-3 md:divide-y-0">
             {gaps.map((gap) => (
               <div
                 key={gap.key}
@@ -1168,7 +1191,10 @@ export function CalorieCounter() {
         </div>
 
         {logsQuery.isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading your calorie logs…</p>
+          <div aria-label="Loading calorie logs" className="grid gap-3">
+            <Bone className="h-24 rounded-2xl" />
+            <Bone className="h-24 rounded-2xl" />
+          </div>
         ) : logsQuery.isError ? (
           <p role="alert" className="text-sm text-zone-danger">
             Calorie logs could not be loaded. Check your database connection and try again.
@@ -1178,7 +1204,7 @@ export function CalorieCounter() {
             No meals logged yet. Search a food above or scan a meal photo to begin tracking.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-200/60 overflow-hidden rounded-2xl border-0 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:divide-white/[0.06] dark:bg-surface-mobile md:border md:shadow-none">
+          <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl border-0 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:shadow-none">
             {filteredHistory.map((log) => (
               <li key={log.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                 <div className="min-w-0">

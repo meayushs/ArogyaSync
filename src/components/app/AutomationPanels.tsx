@@ -1,7 +1,7 @@
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bell, CalendarClock, Check, Globe, Mail } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, Globe, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Bone } from "@/components/craft/Handoff";
@@ -114,19 +114,18 @@ export function AutomationPanels() {
     <Card title="Automation & weekly digest">
       <div className="space-y-5">
         {!isDemo && prefsQuery.data && prefsQuery.data.timezone !== browserTz && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-accent/55 p-3.5 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-secondary/75 px-4 py-3 text-sm">
             <div className="flex items-start gap-2.5">
               <Globe size={16} strokeWidth={1.85} className="mt-0.5 shrink-0 text-primary" />
-              <p className="text-xs leading-relaxed">
-                Device timezone is <strong>{browserTz}</strong>, while saved schedules use{" "}
-                <strong>{prefsQuery.data.timezone}</strong>. Fixed reminder times never shift
-                without your confirmation.
+              <p className="text-xs leading-relaxed text-foreground">
+                Device timezone is <strong className="num">{browserTz}</strong>, saved schedules use{" "}
+                <strong className="num">{prefsQuery.data.timezone}</strong>.
               </p>
             </div>
             <button
               type="button"
               disabled={busy}
-              className={btnQuiet}
+              className={`${btnQuiet} h-9 px-3.5 text-xs max-md:h-11`}
               onClick={() => void handleShiftTimezone()}
             >
               Shift schedules to {browserTz}
@@ -198,9 +197,29 @@ export function AutomationPanels() {
           </label>
         )}
 
+        <div className="space-y-2">
+          <p className="font-brand text-xs font-medium text-muted-foreground">Escalation Ladder</p>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-secondary/80 px-3 py-2 font-brand font-medium text-foreground">
+              <span className="num font-semibold text-primary">T+0</span>
+              Reminder
+            </span>
+            <ArrowRight size={14} strokeWidth={1.75} className="shrink-0 text-muted-foreground" aria-hidden />
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-secondary/80 px-3 py-2 font-brand font-medium text-foreground">
+              <span className="num font-semibold text-primary">T+15m</span>
+              Nudge
+            </span>
+            <ArrowRight size={14} strokeWidth={1.75} className="shrink-0 text-muted-foreground" aria-hidden />
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-secondary/80 px-3 py-2 font-brand font-medium text-foreground">
+              <span className="num font-semibold text-primary">T+45m</span>
+              Caregiver ping
+            </span>
+          </div>
+        </div>
+
         <label
           htmlFor="auto-digest-opt-in"
-          className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl bg-secondary/50 p-3.5 text-sm"
+          className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm"
         >
           <CheckboxPrimitive.Root
             id="auto-digest-opt-in"
@@ -219,23 +238,16 @@ export function AutomationPanels() {
               Automated Weekly Health Digest (Sundays, <span className="num">21:30</span> IST / <span className="num">16:00</span> UTC)
             </span>
             <span className="mt-0.5 block text-xs text-muted-foreground">
-              Sends only anonymized 7-day numeric totals to Groq for a 3-bullet recap (zero name,
-              email, or raw notes). Opt out anytime.
+              Anonymized 7-day numeric totals only (zero name, email, or raw notes). Opt out anytime.
             </span>
           </span>
         </label>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <Bell size={13} strokeWidth={1.75} className="shrink-0 text-primary" />
-            <span>
-              Escalation ladder: <span className="num">T+0</span> reminder · <span className="num">T+15m</span> nudge · <span className="num">T+45m</span> caregiver ping
-            </span>
-          </span>
+        <div className="flex justify-end">
           <button
             type="button"
             disabled={busy || isDemo}
-            className={btnPrimary}
+            className={`${btnPrimary} px-6`}
             onClick={() => void handleSave()}
           >
             Save automation
@@ -244,29 +256,29 @@ export function AutomationPanels() {
         </>
         )}
 
-        <div className="border-t pt-4">
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-            <CalendarClock size={15} strokeWidth={1.85} className="text-primary" />
+        <div className="border-t border-border/70 pt-5">
+          <h3 className="flex items-center gap-1.5 font-brand text-sm font-semibold">
+            <CalendarClock size={16} strokeWidth={1.85} className="text-primary" />
             Weekly digest archive
           </h3>
           {digestsQuery.isLoading && !isDemo ? (
-            <div aria-busy className="mt-3 grid gap-2">
-              <Bone className="h-20 rounded-2xl" />
+            <div aria-busy className="mt-3 grid gap-3">
+              <Bone className="h-24 rounded-2xl" />
             </div>
           ) : digestsQuery.data && digestsQuery.data.length > 0 ? (
             <ul className="mt-3 space-y-3">
               {digestsQuery.data.map((d) => (
-                <li key={d.id} className="rounded-2xl border bg-card p-3.5 text-xs">
+                <li key={d.id} className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="num font-semibold text-foreground">
-                      {d.weekStart} to {d.weekEnd}
+                    <span className="num text-sm font-semibold text-foreground">
+                      {d.weekStart} – {d.weekEnd}
                     </span>
-                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">
+                    <span className={`num rounded-full px-2.5 py-0.5 font-brand text-[11px] font-medium ${d.stats.adherencePercent !== null ? "bg-zone-normal-tint text-zone-normal" : "bg-secondary text-muted-foreground"}`}>
                       {d.source === "groq" ? "AI recap" : "Deterministic"} ·{" "}
                       {d.stats.adherencePercent !== null ? `${d.stats.adherencePercent}% adherence` : "No doses"}
                     </span>
                   </div>
-                  <ul className="mt-2 list-disc space-y-1 pl-4 text-muted-foreground">
+                  <ul className="mt-2.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground marker:text-muted-foreground/60">
                     {d.bullets.map((b, i) => (
                       <li key={i}>{b}</li>
                     ))}

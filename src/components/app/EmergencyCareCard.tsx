@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { DesktopTilt } from "@/components/craft/DesktopTilt";
 import { Bone } from "@/components/craft/Handoff";
 import { RefinedModal } from "@/components/craft/RefinedModal";
 import { SquashToggle } from "@/components/craft/SquashToggle";
@@ -324,7 +325,9 @@ export function EmergencyCareModal({
             <div className="grid justify-items-center gap-3">
               {shareUrl ? (
                 <>
-                  <QrCodeSvg value={shareUrl} size={156} label="Emergency Health Card QR code" />
+                  <DesktopTilt>
+                    <QrCodeSvg value={shareUrl} size={156} label="Emergency Health Card QR code" />
+                  </DesktopTilt>
                   <div className="flex flex-wrap justify-center gap-2">
                     <button
                       type="button"

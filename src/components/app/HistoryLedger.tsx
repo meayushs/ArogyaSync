@@ -251,7 +251,7 @@ function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
     }
   }
   return (
-    <div className="mx-4 mb-4 rounded-lg border bg-secondary px-4 py-3 sm:mx-6 sm:ml-[4.5rem]">
+    <div className="mx-4 mb-4 rounded-xl border border-border/70 bg-secondary/75 px-4 py-3 sm:mx-6 sm:ml-[4.5rem]">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
         {cells.map((c) => (
           <div key={c.label}>
