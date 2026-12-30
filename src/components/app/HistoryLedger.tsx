@@ -254,9 +254,9 @@ function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
     <div className="mx-4 mb-4 rounded-xl border border-border/70 bg-secondary/75 px-4 py-3 max-md:border-0 sm:mx-6 sm:ml-[4.5rem]">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
         {cells.map((c) => (
-          <div key={c.label}>
+          <div key={c.label} className="min-w-0">
             <dt className="text-[11px] text-muted-foreground">{c.label}</dt>
-            <dd className={`num text-sm ${c.zone && c.zone !== "normal" ? zoneText(c.zone) : ""}`}>{c.value}</dd>
+            <dd className={`num break-words text-sm ${c.zone && c.zone !== "normal" ? zoneText(c.zone) : ""}`}>{c.value}</dd>
           </div>
         ))}
       </dl>

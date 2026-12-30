@@ -252,7 +252,7 @@ function TrendsPage() {
           </div>
         </section>
       ) : (
-        <div className="grid gap-8 max-md:grid-cols-[minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
           <section className="surface min-w-0 p-5 sm:p-6" aria-labelledby="overall-health-title">
             <SectionHeader
               id="overall-health-title"
@@ -299,7 +299,7 @@ function TrendsPage() {
           {metricShown(filters, "bp") && (
             <dl className="surface grid grid-cols-2 overflow-hidden max-md:gap-px max-md:bg-border/60 md:grid-cols-5 md:divide-x md:divide-border/70">
               {stats.map((s) => (
-                <div key={s.label} className="bg-transparent px-5 py-5 max-md:bg-card dark:max-md:bg-surface-mobile max-md:last:col-span-2 md:bg-card">
+                <div key={s.label} className="min-w-0 bg-transparent px-5 py-5 max-md:bg-card max-md:last:col-span-2 dark:max-md:bg-surface-mobile md:bg-card md:max-lg:px-3">
                   <dt className="font-brand text-xs font-medium text-muted-foreground">{s.label}</dt>
                   <dd className="mt-2 flex flex-wrap items-baseline gap-2">
                     <span

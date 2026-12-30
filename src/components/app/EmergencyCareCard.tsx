@@ -564,7 +564,7 @@ export function EmergencyCareModal({
                       className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
                     >
                       <div className="min-w-0">
-                        <div className="font-medium">
+                        <div className="break-words font-medium [overflow-wrap:anywhere]">
                           {link.role === "patient"
                             ? link.caregiverLabel || "Pending caregiver"
                             : link.patientLabel || "Family member"}
@@ -641,7 +641,7 @@ export function EmergencyCareModal({
                       className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
                     >
                       <div className="min-w-0">
-                        <div className="font-medium">
+                        <div className="break-words font-medium [overflow-wrap:anywhere]">
                           {alert.medicationName} ·{" "}
                           <span className="capitalize text-zone-borderline">
                             {alert.alertType}

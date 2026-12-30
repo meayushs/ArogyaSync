@@ -28,13 +28,12 @@ export function RefinedModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "max-h-[90vh] w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0",
-          // Phones: a centred card that never outgrows the screen; only the middle part scrolls.
-          "max-md:flex max-md:max-h-[90dvh] max-md:w-[calc(100vw-1.5rem)] max-md:flex-col",
+          "flex max-h-[90dvh] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0",
+          "max-md:w-[calc(100vw-1.5rem)]",
           wide ? "max-w-2xl" : "max-w-md",
         )}
       >
-        <div className="grid justify-items-center gap-3 px-6 pb-5 pt-7 text-center max-md:shrink-0">
+        <div className="grid shrink-0 justify-items-center gap-3 px-6 pb-5 pt-7 text-center max-md:gap-2 max-md:px-5 max-md:pb-3 max-md:pt-5">
           <span className="grid size-11 place-items-center rounded-full border bg-secondary text-royal shadow-knob">
             {icon}
           </span>
@@ -43,8 +42,8 @@ export function RefinedModal({
             {description}
           </DialogDescription>
         </div>
-        <div className="max-h-[52vh] overflow-auto border-y bg-secondary/50 max-md:max-h-none max-md:min-h-0 max-md:flex-1 max-md:overscroll-contain">{children}</div>
-        <div className="px-6 py-5 max-md:shrink-0">
+        <div className="min-h-0 flex-1 overflow-auto overscroll-contain border-y bg-secondary/50">{children}</div>
+        <div className="shrink-0 px-6 py-5 max-md:px-5 max-md:py-3.5">
           <button
             type="button"
             onClick={onAction}

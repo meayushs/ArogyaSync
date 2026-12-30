@@ -202,7 +202,7 @@ export function LegalShell({
       {/* Subtle GPU-composited top reading-progress bar */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] bg-transparent"
+        className="no-print pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] bg-transparent"
       >
         <div
           className="h-full origin-left bg-primary transition-transform duration-100 ease-out motion-reduce:transition-none"
@@ -244,7 +244,7 @@ export function LegalShell({
               value={doc}
               onChange={switchDoc}
               className="max-sm:grid max-sm:w-full max-sm:grid-cols-2"
-              itemClassName="px-4 max-sm:px-2.5 max-md:h-11"
+              itemClassName="min-w-0 px-4 max-sm:px-2.5 max-md:h-11"
               options={[
                 {
                   value: "privacy",
@@ -481,10 +481,10 @@ export function PrivacyContent() {
             <span className="text-muted-foreground">Email:</span>
             <a
               href={`mailto:${LEGAL_EMAIL}`}
-              className={cn(emailLink, "inline-flex items-center gap-1")}
+              className={cn(emailLink, "inline-flex min-w-0 max-w-full items-center gap-1 [overflow-wrap:anywhere]")}
             >
-              <Mail size={14} strokeWidth={1.75} />
-              {LEGAL_EMAIL}
+              <Mail aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />
+              <span className="min-w-0">{LEGAL_EMAIL}</span>
             </a>
           </div>
           <div>
@@ -559,7 +559,7 @@ export function PrivacyContent() {
         </p>
 
         {/* Desktop table */}
-        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-border bg-card/85 dark:bg-card/70 md:block">
+        <div className="mt-4 hidden overflow-x-auto rounded-2xl border border-border bg-card/85 dark:bg-card/70 md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border/80 bg-secondary/35 text-xs font-semibold uppercase tracking-[0.04em] text-foreground">
               <tr>
@@ -624,7 +624,7 @@ export function PrivacyContent() {
         </p>
 
         {/* Desktop table */}
-        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-border bg-card/85 dark:bg-card/70 md:block">
+        <div className="mt-4 hidden overflow-x-auto rounded-2xl border border-border bg-card/85 dark:bg-card/70 md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border/80 bg-secondary/35 text-xs font-semibold uppercase tracking-[0.04em] text-foreground">
               <tr>

@@ -223,22 +223,24 @@ export function LabTrendWatcher() {
           </div>
           <ul className="max-h-64 divide-y divide-border/70 overflow-auto rounded-xl border border-border/80 bg-card max-md:border-0">
             {draftRows.map((row, idx) => (
-              <li key={`${row.metricKey}-${idx}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-xs sm:grid-cols-12">
+              <li key={`${row.metricKey}-${idx}`} className="grid grid-cols-1 items-center gap-2 px-4 py-3 text-xs sm:grid-cols-12 sm:gap-3 sm:py-2.5">
                 <div className="min-w-0 sm:col-span-4">
-                  <span className="block break-words font-brand font-medium text-foreground">{row.label}</span>
-                  <span className="mt-1 inline-flex sm:hidden">
-                    {row.converted ? (
-                      <span className="inline-flex items-center rounded-full bg-zone-borderline-tint px-2 py-0.5 font-brand text-[11px] font-medium text-zone-borderline">
-                        Converted ({row.rawUnit})
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center rounded-full bg-zone-normal-tint px-2 py-0.5 font-brand text-[11px] font-medium text-zone-normal">
-                        Matched
-                      </span>
-                    )}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="break-words font-brand font-medium text-foreground">{row.label}</span>
+                    <span className="inline-flex sm:hidden">
+                      {row.converted ? (
+                        <span className="inline-flex items-center rounded-full bg-zone-borderline-tint px-2 py-0.5 font-brand text-[11px] font-medium text-zone-borderline">
+                          Converted ({row.rawUnit})
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-zone-normal-tint px-2 py-0.5 font-brand text-[11px] font-medium text-zone-normal">
+                          Matched
+                        </span>
+                      )}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 sm:col-span-5">
+                <div className="flex items-center gap-2 sm:col-span-4">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -256,7 +258,7 @@ export function LabTrendWatcher() {
                   />
                   <span className="num text-muted-foreground">{row.normalizedUnit}</span>
                 </div>
-                <div className="hidden text-right sm:col-span-3 sm:block">
+                <div className="hidden text-right sm:col-span-4 sm:block">
                   {row.converted ? (
                     <span className="inline-flex items-center rounded-full bg-zone-borderline-tint px-2.5 py-0.5 font-brand text-[11px] font-medium text-zone-borderline">
                       Converted ({row.rawUnit})

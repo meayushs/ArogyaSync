@@ -73,19 +73,17 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                 )}
               >
                 <div>
-                  <div className="mb-5 flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-royal">
-                        <Icon size={18} strokeWidth={1.75} />
-                      </span>
-                      <h3 className="truncate text-[17px] font-semibold tracking-tight">{p.label}</h3>
-                    </div>
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-royal">
+                      <Icon size={18} strokeWidth={1.75} />
+                    </span>
                     {p.zone ? (
                       <ZoneBadge zone={p.zone} className="h-6 shrink-0 px-2.5 text-[11px]" />
                     ) : (
                       <span className="shrink-0 text-[11px] text-muted-foreground">Unlogged</span>
                     )}
                   </div>
+                  <h3 className="mb-4 text-[17px] font-semibold leading-snug tracking-tight">{p.label}</h3>
                   <dl className="divide-y divide-border/70">
                     {shown.map((r) => (
                       <div
@@ -310,7 +308,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
         <table className="w-full min-w-[34rem] text-left text-sm">
           <thead>
             <tr className="eyebrow border-b text-[11px]">
-              <th scope="col" className="px-4 py-2.5 font-normal sm:px-6 max-md:sticky max-md:left-0 max-md:z-[1] max-md:bg-card dark:max-md:bg-surface-mobile">
+              <th scope="col" className="px-4 py-2.5 font-normal sm:px-6 max-md:sticky max-md:left-0 max-md:z-[1] max-md:max-w-36 max-md:border-r max-md:border-border/60 max-md:bg-card dark:max-md:bg-surface-mobile">
                 Metric
               </th>
               <th scope="col" className="px-3 py-2.5 text-right font-normal">
@@ -330,7 +328,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
           <tbody>
             {panel.rows.map((r) => (
               <tr key={r.id} className="border-b last:border-b-0">
-                <th scope="row" className="px-4 py-3 font-normal sm:px-6 max-md:sticky max-md:left-0 max-md:z-[1] max-md:max-w-36 max-md:bg-card dark:max-md:bg-surface-mobile">
+                <th scope="row" className="px-4 py-3 font-normal sm:px-6 max-md:sticky max-md:left-0 max-md:z-[1] max-md:max-w-36 max-md:border-r max-md:border-border/60 max-md:bg-card dark:max-md:bg-surface-mobile">
                   {r.label}
                 </th>
                 <td className="whitespace-nowrap px-3 py-3 text-right">

@@ -105,7 +105,7 @@ export function HoverPopover({
                 exit={{ opacity: 0, scale: reduced ? 1 : 0.94 }}
                 transition={reduced ? { duration: 0 } : spring}
                 style={{ transformOrigin: "var(--radix-popover-content-transform-origin)" }}
-                className="z-50 w-64 rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-pop outline-hidden"
+                className="z-50 max-h-(--radix-popover-content-available-height) w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-pop outline-hidden"
               >
                 {children(close)}
                 <Popover.Arrow asChild>

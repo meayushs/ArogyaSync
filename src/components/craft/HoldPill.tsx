@@ -108,7 +108,7 @@ export function HoldPill({
       <span id={hintId} className="sr-only">
         Press and hold for {seconds} seconds to confirm.
       </span>
-      <span className="relative inline-flex items-center gap-2">
+      <span className="relative inline-flex min-w-0 items-center gap-2 [&>svg]:shrink-0">
         {icon}
         {label}
       </span>

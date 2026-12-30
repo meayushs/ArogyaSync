@@ -41,7 +41,7 @@ export function OriginPopover({
                 exit={{ opacity: 0, scale: reduced ? 1 : 0.94 }}
                 transition={reduced ? { duration: 0 } : { ...spring, damping: 35 }}
                 style={{ transformOrigin: "var(--radix-popover-content-transform-origin)" }}
-                className="z-50 w-64 rounded-2xl border bg-popover p-4 text-popover-foreground shadow-pop outline-hidden"
+                className="z-50 max-h-(--radix-popover-content-available-height) w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border bg-popover p-4 text-popover-foreground shadow-pop outline-hidden"
               >
                 {children(() => setOpen(false))}
                 <Popover.Arrow asChild>

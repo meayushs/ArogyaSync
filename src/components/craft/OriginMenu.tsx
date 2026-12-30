@@ -49,7 +49,7 @@ export function OriginMenu({
                 exit={{ opacity: 0, scale: reduced ? 1 : 0.94 }}
                 transition={reduced ? { duration: 0 } : spring}
                 style={{ transformOrigin: "var(--radix-dropdown-menu-content-transform-origin)" }}
-                className="z-50 min-w-52 rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-pop outline-hidden"
+                className="z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-52 max-w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-pop outline-hidden"
               >
                 {items.map((item) => (
                   <Menu.Item
@@ -60,14 +60,14 @@ export function OriginMenu({
                     )}
                   >
                     {selectable && (
-                      <span className="grid size-4 place-items-center">
+                      <span className="grid size-4 shrink-0 place-items-center">
                         {item.checked && <Check size={14} strokeWidth={1.5} />}
                       </span>
                     )}
                     {item.icon}
-                    <span className="flex-1">{item.label}</span>
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {item.hint && (
-                      <span className="num text-xs text-muted-foreground">{item.hint}</span>
+                      <span className="num shrink-0 text-xs text-muted-foreground">{item.hint}</span>
                     )}
                   </Menu.Item>
                 ))}

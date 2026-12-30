@@ -54,7 +54,7 @@ export function QrCodeSvg({
       width={size}
       height={size}
       alt={label}
-      className={`rounded-xl border border-border bg-white p-1.5 shadow-sm ${className}`}
+      className={`h-auto max-w-full rounded-xl border border-border bg-white p-1.5 shadow-sm ${className}`}
     />
   );
 }

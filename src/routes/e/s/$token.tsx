@@ -61,7 +61,7 @@ function SnapshotVerifyPage() {
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-zone-normal-tint text-zone-normal">
                 <FileCheck2 size={20} strokeWidth={1.85} />
               </span>
-              <div>
+              <div className="min-w-0">
                 <p className="font-brand text-[11px] font-medium uppercase tracking-[0.06em] text-zone-normal">Snapshot Verified</p>
                 <h1 className="heading mt-1 text-2xl">14-Day Doctor Summary</h1>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -74,25 +74,25 @@ function SnapshotVerifyPage() {
             </div>
 
             <dl className="grid grid-cols-1 gap-3 rounded-2xl bg-secondary p-4 text-sm sm:grid-cols-2">
-              <div>
+              <div className="min-w-0">
                 <dt className="font-brand text-xs text-muted-foreground">Period</dt>
-                <dd className="num mt-0.5 font-medium">
+                <dd className="num mt-0.5 break-words font-medium">
                   {res.snapshot.periodStart} to {res.snapshot.periodEnd}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="font-brand text-xs text-muted-foreground">Pill adherence</dt>
-                <dd className="num mt-0.5 font-medium">
+                <dd className="num mt-0.5 break-words font-medium">
                   {res.snapshot.summaryMeta.doseTaken} / {res.snapshot.summaryMeta.doseTotal} doses
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="font-brand text-xs text-muted-foreground">Active medicines</dt>
-                <dd className="num mt-0.5 font-medium">{res.snapshot.summaryMeta.medCount}</dd>
+                <dd className="num mt-0.5 break-words font-medium">{res.snapshot.summaryMeta.medCount}</dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="font-brand text-xs text-muted-foreground">Meal log days</dt>
-                <dd className="num mt-0.5 font-medium">
+                <dd className="num mt-0.5 break-words font-medium">
                   {res.snapshot.summaryMeta.mealDays} days ({Math.round(res.snapshot.summaryMeta.avgCalories)} kcal avg)
                 </dd>
               </div>

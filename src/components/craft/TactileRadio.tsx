@@ -60,7 +60,7 @@ export function TactileRadio<T extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => handleKeyNav(e, idx)}
             className={cn(
-              "group inline-flex h-9 items-center gap-2 rounded-full pl-2 pr-3 text-[13px] max-md:h-11 font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "group inline-flex h-9 items-center gap-2 rounded-full pl-2 pr-3 text-[13px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:h-11 max-sm:gap-1.5 max-sm:pl-1 max-sm:pr-2 max-sm:text-xs",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >

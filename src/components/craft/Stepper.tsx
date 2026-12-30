@@ -40,7 +40,7 @@ export function Stepper({
             <li
               aria-current={state === "active" ? "step" : undefined}
               data-state={state}
-              className="flex min-w-0 items-center gap-2 max-md:w-[4.5rem] max-md:flex-col max-md:gap-1.5 max-md:text-center"
+              className="flex min-w-0 items-center gap-2 max-md:min-w-0 max-md:flex-1 max-md:flex-col max-md:gap-1.5 max-md:text-center"
             >
               <span className="grid size-7 shrink-0 place-items-center rounded-full border border-knob-border bg-knob shadow-knob">
                 {state === "done" ? (
@@ -68,7 +68,7 @@ export function Stepper({
               </span>
               <span
                 className={cn(
-                  "truncate text-xs font-medium sm:text-[13px] max-md:max-w-full max-md:whitespace-normal max-md:text-[11px] max-md:leading-tight",
+                  "truncate text-xs font-medium sm:text-[13px] max-md:max-w-full max-md:overflow-visible max-md:whitespace-normal max-md:break-words max-md:text-[11px] max-md:leading-tight",
                   state === "upcoming" ? "text-muted-foreground" : "text-foreground",
                 )}
               >

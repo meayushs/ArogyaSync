@@ -126,7 +126,7 @@ function ChartTooltip({
   const stamp = format(new Date(row.t), ticksAs === "HH:mm" ? "d MMM, HH:mm" : "d MMM yyyy");
 
   return (
-    <div className="min-w-48 rounded-xl border bg-popover/95 px-3.5 py-2.5 text-popover-foreground shadow-pop backdrop-blur-sm">
+    <div className="min-w-48 rounded-xl border bg-popover/95 px-3.5 py-2.5 text-popover-foreground shadow-pop backdrop-blur-sm max-sm:min-w-40 max-sm:max-w-[calc(100vw-4rem)]">
       <div className="num text-[11px] font-medium text-muted-foreground">{stamp}</div>
 
       {!hasSelection && row.health !== undefined && (
@@ -304,10 +304,10 @@ export function HealthOverviewChart({
         data-health-overview-chart
         data-blurred-bg={hasSelection ? "true" : "false"}
         style={{ height: chartHeight }}
-        className="w-full [&_.recharts-surface]:overflow-visible [&_.recharts-wrapper]:outline-hidden"
+        className="w-full overflow-x-clip [&_.recharts-wrapper]:outline-hidden"
       >
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 10, right: secondaryMetric ? 4 : 10, bottom: 0, left: -8 }}>
+          <ComposedChart data={data} margin={{ top: 10, right: secondaryMetric ? 4 : phone ? 18 : 10, bottom: 0, left: -8 }}>
             <defs>
               <filter id={blurFilterId} x="-10%" y="-10%" width="120%" height="120%">
                 <feGaussianBlur stdDeviation="1.8" />

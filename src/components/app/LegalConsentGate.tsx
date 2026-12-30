@@ -49,14 +49,12 @@ export function LegalConsentGate({ onAccepted }: { onAccepted: () => void }) {
   return (
     <div className="auth-canvas relative isolate flex min-h-dvh w-full flex-col justify-center overflow-x-clip">
       <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
-      <header data-shell className="relative mx-auto flex w-full max-w-7xl items-center px-5 py-4 pr-16 sm:px-10 sm:py-6 sm:pr-20 lg:px-16 lg:py-3">
+      <header data-shell className="relative mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-10 sm:py-6 lg:px-16 lg:py-3">
         <span className="inline-flex min-h-11 items-center rounded-xl">
           <BrandLogo />
         </span>
-      </header>
-      <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6">
         <ThemeToggle />
-      </div>
+      </header>
 
       <main className="relative mx-auto flex w-full max-w-[540px] flex-1 flex-col justify-center px-4 py-6 sm:px-6">
         <motion.section

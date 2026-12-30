@@ -54,7 +54,7 @@ function Calendar({
           defaultClassNames.button_next,
         ),
         month_caption: cn(
-          "flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)",
+          "flex h-(--cell-size) w-full items-center justify-center px-(--cell-size) max-md:h-11 max-md:px-11",
           defaultClassNames.month_caption,
         ),
         dropdowns: cn(

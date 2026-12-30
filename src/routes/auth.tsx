@@ -200,7 +200,7 @@ function AuthPage() {
             <MailCheck size={24} strokeWidth={1.5} className="text-royal" />
             <h2 className="mt-4 heading text-2xl leading-tight">Check your inbox</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-              We sent a verification link to <span className="font-medium text-foreground">{email.trim()}</span>.
+              We sent a verification link to <span className="break-words font-medium text-foreground [overflow-wrap:anywhere]">{email.trim()}</span>.
               Open the link to confirm your email and sign in. Check spam if it has not arrived.
             </p>
             <p role={formError ? "alert" : "status"} className={`mt-4 min-h-5 text-sm ${formError ? "text-zone-danger" : "text-muted-foreground"}`}>
@@ -272,7 +272,7 @@ function AuthPage() {
                 />
               )}
 
-              <p role="alert" className="min-h-5 text-sm text-zone-danger">
+              <p role="alert" className="min-h-5 break-words text-sm text-zone-danger [overflow-wrap:anywhere]">
                 {formError}
               </p>
 
@@ -326,25 +326,27 @@ function AuthPage() {
               )}
             </form>
 
-            <div className="mt-5 border-t pt-4 text-sm">
-              {mode === "forgot" ? (
-                <button
-                  type="button"
-                  className="rounded-sm text-royal underline-offset-4 outline-hidden hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-11 max-md:items-center"
-                  onClick={() => switchMode("signin")}
-                >
-                  Back to sign in
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="rounded-sm text-muted-foreground underline-offset-4 outline-hidden hover:text-foreground hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-11 max-md:items-center"
-                  onClick={() => switchMode("forgot")}
-                >
-                  Forgot your password?
-                </button>
-              )}
-            </div>
+            {mode !== "signup" && (
+              <div className="mt-5 border-t pt-4 text-sm">
+                {mode === "forgot" ? (
+                  <button
+                    type="button"
+                    className="rounded-sm text-royal underline-offset-4 outline-hidden hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                    onClick={() => switchMode("signin")}
+                  >
+                    Back to sign in
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="rounded-sm text-muted-foreground underline-offset-4 outline-hidden hover:text-foreground hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                    onClick={() => switchMode("forgot")}
+                  >
+                    Forgot your password?
+                  </button>
+                )}
+              </div>
+            )}
           </ContentReveal>
         )}
     </AuthLayout>

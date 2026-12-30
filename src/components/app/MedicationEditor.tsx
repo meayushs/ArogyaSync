@@ -119,12 +119,12 @@ export function MedicationEditor({
           className="flex items-start gap-2.5 rounded-xl border border-zone-borderline/40 bg-zone-borderline-tint px-3.5 py-2.5 text-xs leading-relaxed text-foreground"
         >
           <AlertTriangle size={15} strokeWidth={1.85} className="mt-0.5 shrink-0 text-zone-borderline" />
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <div className="font-semibold text-zone-borderline">
               Non-blocking overlap notice (active ingredient)
             </div>
             {duplicateWarnings.map((w) => (
-              <p key={w.ingredientKey}>{w.message}</p>
+              <p key={w.ingredientKey} className="break-words [overflow-wrap:anywhere]">{w.message}</p>
             ))}
           </div>
         </div>

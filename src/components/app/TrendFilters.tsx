@@ -94,7 +94,7 @@ function FilterCheckbox({
       onCheckedChange={onCheckedChange}
       aria-label={label}
       className={cn(
-        "grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-[5px] border transition-colors duration-150",
+        "tap relative grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-[5px] border transition-colors duration-150",
         focusRing,
         checked === true || checked === "indeterminate"
           ? "border-primary bg-primary text-primary-foreground"
@@ -400,7 +400,7 @@ function CustomRange({ active, window, onApply }: { active: boolean; window: Tim
           {active ? `${format(window.start, "d MMM")} – ${format(window.end, "d MMM yy")}` : "Custom Range"}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={10} collisionPadding={12} data-focus-popover aria-label="Custom range" className={cn(popoverCls, "w-[min(20rem,calc(100vw-1.5rem))] p-4 max-h-(--radix-popover-content-available-height) overflow-y-auto")}>
+      <PopoverContent align="end" sideOffset={10} collisionPadding={12} data-focus-popover aria-label="Custom range" className={cn(popoverCls, "w-[min(22.5rem,calc(100vw-1rem))] p-4 max-md:p-3 max-h-(--radix-popover-content-available-height) overflow-y-auto")}>
         <form
           className="grid gap-3"
           onSubmit={(e) => {
@@ -411,8 +411,8 @@ function CustomRange({ active, window, onApply }: { active: boolean; window: Tim
             setOpen(false);
           }}
         >
-          <div className="grid grid-cols-2 gap-2">
-            <label className="grid gap-1 text-xs text-muted-foreground">
+          <div className="grid grid-cols-2 gap-2 max-sm:grid-cols-1">
+            <label className="grid min-w-0 gap-1 text-xs text-muted-foreground">
               From
               <input
                 type="date"
@@ -423,10 +423,10 @@ function CustomRange({ active, window, onApply }: { active: boolean; window: Tim
                   const day = parseDay(e.target.value);
                   if (day) setMonth(day);
                 }}
-                className={cn(inputCls, "num h-10 px-2.5 max-md:h-11")}
+                className={cn(inputCls, "num px-2.5 md:h-10")}
               />
             </label>
-            <label className="grid gap-1 text-xs text-muted-foreground">
+            <label className="grid min-w-0 gap-1 text-xs text-muted-foreground">
               To
               <input
                 type="date"
@@ -438,7 +438,7 @@ function CustomRange({ active, window, onApply }: { active: boolean; window: Tim
                   const day = parseDay(e.target.value);
                   if (day) setMonth(day);
                 }}
-                className={cn(inputCls, "num h-10 px-2.5 max-md:h-11")}
+                className={cn(inputCls, "num px-2.5 md:h-10")}
               />
             </label>
           </div>

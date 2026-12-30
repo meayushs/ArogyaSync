@@ -126,7 +126,7 @@ function EmergencyCardBody({ card }: { card: PublicEmergencyCard }) {
     <article className="space-y-5 rounded-3xl border bg-card p-5 shadow-pop sm:p-6">
       <header className="flex flex-col gap-3">
         <p className="flex items-center gap-1.5 font-brand text-[11px] font-medium uppercase tracking-[0.06em] text-primary">
-          <ShieldCheck size={15} strokeWidth={2} />
+          <ShieldCheck aria-hidden size={15} strokeWidth={2} className="shrink-0" />
           Read-only Emergency Health Card
         </p>
         <div>
@@ -178,7 +178,7 @@ function EmergencyCardBody({ card }: { card: PublicEmergencyCard }) {
                   {card.allergies.map((a) => (
                     <li
                       key={a}
-                      className="inline-flex items-center rounded-full border border-zone-danger/35 bg-zone-danger-tint px-3 py-1 font-brand text-xs font-medium text-foreground"
+                      className="inline-flex max-w-full items-center break-words rounded-full border border-zone-danger/35 bg-zone-danger-tint px-3 py-1 font-brand text-xs font-medium text-foreground [overflow-wrap:anywhere]"
                     >
                       {a}
                     </li>
@@ -221,7 +221,7 @@ function EmergencyCardBody({ card }: { card: PublicEmergencyCard }) {
               {card.sosContact ? (
                 <>
                   <div className="min-w-0 space-y-0.5">
-                    <div className="text-sm font-medium text-foreground">
+                    <div className="break-words text-sm font-medium text-foreground [overflow-wrap:anywhere]">
                       {card.sosContact.name || "Emergency contact"}
                       {card.sosContact.relation ? (
                         <span className="text-muted-foreground"> · {card.sosContact.relation}</span>

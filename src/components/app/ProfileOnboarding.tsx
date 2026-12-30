@@ -43,7 +43,7 @@ import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const tileBase =
-  "relative inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring";
+  "relative inline-flex min-h-[46px] min-w-0 items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring max-md:gap-1 max-md:px-2";
 const tileOff =
   "border-border/85 bg-card font-medium text-foreground hover:border-primary/45 hover:bg-secondary/50";
 const tileOn =
@@ -517,7 +517,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                                 <Check
                                   size={13}
                                   strokeWidth={2.75}
-                                  className="shrink-0 text-primary max-[399px]:hidden"
+                                  className="shrink-0 text-primary max-[460px]:hidden"
                                 />
                               )}
                             </button>
@@ -702,14 +702,14 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
             </AnimatePresence>
 
             {/* Footer navigation anchored steadily at the bottom */}
-            <div className="mt-auto flex items-center justify-between gap-3 border-t pt-5">
+            <div className="mt-auto flex items-center justify-between gap-3 border-t pt-5 max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-2.5">
               <div>
                 {!isFirst ? (
                   <button
                     type="button"
                     disabled={saving}
                     onClick={goBack}
-                    className={cn(btnQuiet, "h-11 px-4")}
+                    className={cn(btnQuiet, "h-11 px-4 max-sm:px-3")}
                   >
                     <ArrowLeft {...ic} />
                     Back
@@ -718,13 +718,13 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                   <span />
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 max-sm:ml-auto max-sm:flex-wrap max-sm:justify-end">
                 {step.optional && (
                   <button
                     type="button"
                     disabled={saving || photoBusy !== null}
                     onClick={() => goNext(true)}
-                    className="inline-flex h-11 items-center rounded-full px-3 text-sm font-medium text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45"
+                    className="inline-flex h-11 items-center rounded-full px-3 text-sm font-medium text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45 max-sm:px-2.5"
                   >
                     {isLast ? "Skip & finish" : "Skip"}
                   </button>
@@ -732,7 +732,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                 <button
                   type="submit"
                   disabled={!canContinue || saving || photoBusy !== null}
-                  className={cn(btnPrimary, "h-11 px-5")}
+                  className={cn(btnPrimary, "h-11 px-5 max-sm:px-4")}
                 >
                   {saving && <LoaderCircle {...ic} className="animate-spin motion-reduce:animate-none" />}
                   {saving ? "Saving" : isLast ? "Finish setup" : "Continue"}

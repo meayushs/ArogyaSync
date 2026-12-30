@@ -81,10 +81,10 @@ export function TrendChart({
       role="img"
       aria-label={`Trend chart showing ${data.length} recorded readings.`}
       style={{ height: chartHeight }}
-      className="w-full [&_.recharts-surface]:overflow-visible [&_.recharts-wrapper]:outline-hidden"
+      className="w-full overflow-x-clip [&_.recharts-wrapper]:outline-hidden"
     >
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+        <ComposedChart data={data} margin={{ top: 8, right: phone ? 18 : 8, bottom: 0, left: -8 }}>
           <XAxis
             dataKey="t"
             type="number"

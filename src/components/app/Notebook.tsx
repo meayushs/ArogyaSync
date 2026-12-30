@@ -568,7 +568,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
       <ol ref={list} className="divide-y max-md:flex max-md:flex-col-reverse max-md:divide-y-reverse">
         <AnimatePresence initial={false}>
           {notes.map((note) => (
-            <motion.li key={note.id} data-note={note.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={spring} className="grid gap-4 px-5 py-6 max-md:scroll-mb-44 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:px-7">
+            <motion.li key={note.id} data-note={note.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={spring} className="grid gap-4 px-5 py-6 max-md:scroll-mb-72 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:px-7">
               <div className="num text-[11px] leading-relaxed text-muted-foreground">
                 <div className="text-foreground">Entry {String(note.id).padStart(2, "0")}</div>
                 <div>{fmtStamp(note.at)}</div>
@@ -668,7 +668,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                   {note.refusal && (
                     <div role="alert" data-attachment-refusal className="flex items-start gap-2.5 rounded-lg border border-zone-borderline/30 bg-zone-borderline-tint px-4 py-3 text-sm leading-relaxed">
                       <ShieldAlert size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-zone-borderline" />
-                      <p className="min-w-0">{note.refusal}</p>
+                      <p className="min-w-0 break-words [overflow-wrap:anywhere]">{note.refusal}</p>
                     </div>
                   )}
                   {note.failure && (
@@ -714,12 +714,12 @@ function Reply({ text }: { text: string }) {
             {block.lines.map((line, j) => (
               <li key={j} className="flex items-start gap-3">
                 <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
-                <span className="min-w-0">{line}</span>
+                <span className="min-w-0 break-words [overflow-wrap:anywhere]">{line}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p key={i}>{block.lines[0]}</p>
+          <p key={i} className="break-words [overflow-wrap:anywhere]">{block.lines[0]}</p>
         ),
       )}
       <p className="text-xs text-muted-foreground">Written by KayaSaiyam AI. Not a diagnosis.</p>

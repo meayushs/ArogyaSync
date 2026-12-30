@@ -20,10 +20,10 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
     return (
       <div className="auth-canvas relative isolate flex min-h-dvh w-full flex-col justify-center overflow-x-clip">
         <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
-        <header data-shell className="relative mx-auto flex w-full max-w-7xl items-center px-5 py-4 pr-16 sm:px-10 sm:py-6 sm:pr-20 lg:px-16 lg:py-3">
+        <header data-shell className="relative mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-10 sm:py-6 lg:px-16 lg:py-3">
           <Link to="/" className="inline-flex min-h-11 items-center rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"><BrandLogo /></Link>
+          <ThemeToggle />
         </header>
-        <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6"><ThemeToggle /></div>
         <main className="auth-stage relative mx-auto grid w-full max-w-7xl flex-1 items-center gap-8 px-5 py-6 sm:px-10 sm:py-8 lg:grid-cols-2 lg:gap-14 lg:px-16 lg:py-4">
           <section className="auth-intro flex min-w-0 flex-col items-start">
             <div data-milestone-reveal>
@@ -45,7 +45,7 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
     );
   }
   return (
-    <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
+    <div className="flex min-h-dvh flex-col max-md:overflow-x-clip">
       <header data-shell>
         <div className="mx-auto flex h-18 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link
@@ -79,7 +79,7 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
             ))}
           </dl>
         </div>
-        <div className="w-full rounded-[28px] border bg-card p-6 shadow-card sm:p-8">
+        <div className="w-full min-w-0 rounded-[28px] border bg-card p-6 shadow-card sm:p-8">
           <ContentReveal page key={pathname}>{children}</ContentReveal>
         </div>
       </main>

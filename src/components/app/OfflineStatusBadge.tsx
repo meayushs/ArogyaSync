@@ -99,9 +99,9 @@ export function OfflineStatusBadge() {
       }
     >
       {syncing ? (
-        <RefreshCw aria-hidden size={12} strokeWidth={2} className="animate-spin motion-reduce:animate-none" />
+        <RefreshCw aria-hidden size={12} strokeWidth={2} className="shrink-0 animate-spin motion-reduce:animate-none" />
       ) : (
-        <CloudOff aria-hidden size={12} strokeWidth={2} />
+        <CloudOff aria-hidden size={12} strokeWidth={2} className="shrink-0" />
       )}
       <span>
         {syncing ? (
@@ -128,7 +128,7 @@ export function OfflineStatusBadge() {
         <button
           type="button"
           onClick={() => void flush()}
-          className="ml-1 rounded-full underline underline-offset-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="tap relative ml-1 rounded-full underline underline-offset-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           Retry
         </button>

@@ -133,7 +133,7 @@ export function AutomationPanels() {
             <button
               type="button"
               disabled={busy}
-              className={`${btnQuiet} h-9 px-3.5 text-xs max-md:h-11`}
+              className={`${btnQuiet} h-9 max-w-full px-3.5 text-xs max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:py-2 max-md:text-center`}
               onClick={() => void handleShiftTimezone()}
             >
               Shift schedules to {browserTz}
@@ -257,10 +257,12 @@ export function AutomationPanels() {
               <Check size={12} strokeWidth={2.75} />
             </CheckboxPrimitive.Indicator>
           </CheckboxPrimitive.Root>
-          <span>
-            <span className="flex items-center gap-1.5 font-medium">
-              <Mail {...ic} />
-              Automated Weekly Health Digest (Sundays, <span className="num">21:30</span> IST / <span className="num">16:00</span> UTC)
+          <span className="min-w-0">
+            <span className="flex min-w-0 items-start gap-1.5 font-medium">
+              <Mail aria-hidden size={15} strokeWidth={1.5} className="mt-0.5 shrink-0" />
+              <span className="min-w-0">
+                Automated Weekly Health Digest (Sundays, <span className="num">21:30</span> IST / <span className="num">16:00</span> UTC)
+              </span>
             </span>
             <span className="mt-0.5 block text-xs text-muted-foreground">
               Anonymized 7-day numeric totals only (zero name, email, or raw notes). Opt out anytime.

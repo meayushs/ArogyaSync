@@ -90,20 +90,22 @@ export function VitalsForm() {
       </fieldset>
 
       <fieldset className="grid gap-3">
-        <legend className="mb-3 flex w-full flex-wrap items-center justify-between gap-3">
-          <span className="text-sm font-medium">Blood glucose</span>
-          <span className="flex items-center gap-2">
-            {g !== undefined && g >= 20 && g <= 600 && <ZoneBadge zone={glucoseZone(g, glucoseType)} />}
-            <TactileRadio
-              label="Glucose timing"
-              value={glucoseType}
-              onChange={setGlucoseType}
-              options={[
-                { value: "fasting", label: "Fasting", icon: <Sunrise size={14} strokeWidth={1.5} /> },
-                { value: "post", label: "Post-Meal", icon: <Moon size={14} strokeWidth={1.5} /> },
-              ]}
-            />
-          </span>
+        <legend className="mb-3 w-full">
+          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            <span className="text-sm font-medium">Blood glucose</span>
+            <span className="flex flex-wrap items-center gap-2">
+              {g !== undefined && g >= 20 && g <= 600 && <ZoneBadge zone={glucoseZone(g, glucoseType)} />}
+              <TactileRadio
+                label="Glucose timing"
+                value={glucoseType}
+                onChange={setGlucoseType}
+                options={[
+                  { value: "fasting", label: "Fasting", icon: <Sunrise size={14} strokeWidth={1.5} /> },
+                  { value: "post", label: "Post-Meal", icon: <Moon size={14} strokeWidth={1.5} /> },
+                ]}
+              />
+            </span>
+          </div>
         </legend>
         <div className="grid gap-3">
           <Field id="glu" label={glucoseType === "fasting" ? "Fasting glucose" : "2 hours after meal"} unit="mg/dL" value={glucose} onChange={setGlucose} placeholder="100" min={20} max={600} />
@@ -171,7 +173,7 @@ function Field({ id, label, unit, value, onChange, placeholder, min, max, step =
             onChange(id === "spo2" ? e.target.value : e.target.value.replace(/[^\d.]/g, "").slice(0, 5))
           }
           placeholder={placeholder}
-          className={`${inputCls} num h-12 pr-14 text-lg`}
+          className={`${inputCls} num h-12 pr-14 text-lg md:text-lg`}
         />
         <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">{unit}</span>
       </div>

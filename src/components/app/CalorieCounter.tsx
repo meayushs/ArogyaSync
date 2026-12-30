@@ -295,7 +295,7 @@ function EditableItemsForm({
               <summary className="flex cursor-pointer select-none items-center rounded-lg text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
                 Edit micronutrients (Iron, Calcium, Vit D, B12, Vit C, Zinc)
               </summary>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-6">
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
                 {(["iron", "calcium", "vitaminD", "vitaminB12", "vitaminC", "zinc"] as const).map((k) => (
                   <label key={k} className="grid min-w-0 gap-0.5 text-[11px] text-muted-foreground">
                     <span>
@@ -306,7 +306,7 @@ function EditableItemsForm({
                       min="0"
                       step={k === "vitaminB12" ? "0.01" : "0.1"}
                       inputMode="decimal"
-                      className={cn(inputCls, "num h-8 bg-card text-base md:text-xs max-md:h-11")}
+                      className={cn(inputCls, "num h-8 bg-card text-base max-md:h-11 max-md:px-2 md:text-xs")}
                       value={item.nutrients[k]}
                       onChange={(e) => updateNutrient(idx, k, e.target.value)}
                     />
@@ -333,7 +333,7 @@ function EditableItemsForm({
           Add blank item
         </button>
         <input
-          className={cn(inputCls, "h-10 min-w-0 flex-1 sm:max-w-xs max-md:h-11")}
+          className={cn(inputCls, "min-w-0 flex-1 max-sm:w-full max-sm:flex-none max-sm:basis-full sm:max-w-xs md:h-10")}
           placeholder="Optional note (e.g. less oil, homemade)"
           maxLength={240}
           value={note}
@@ -1273,7 +1273,7 @@ export function CalorieCounter() {
                     {log.note ? ` · ${log.note}` : ""}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     aria-label={`Edit ${MEAL_LABEL[log.mealType]} log`}

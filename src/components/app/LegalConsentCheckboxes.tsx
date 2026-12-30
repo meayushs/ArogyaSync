@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
+  EMPTY_LEGAL_CONSENT,
   LEGAL_STORAGE_KEY,
   LEGAL_UPDATED_EVENT,
   canToggleLegalCheckbox,
@@ -49,7 +50,8 @@ export function LegalConsentCheckboxes({
   onTermsChange: (checked: boolean) => void;
 }) {
   const reduced = useReducedMotion();
-  const [consent, setConsent] = useState<LegalConsentState>(() => readLegalConsent());
+  // Start from the SSR-safe empty state and hydrate localStorage inside useEffect to prevent mismatches.
+  const [consent, setConsent] = useState<LegalConsentState>(() => ({ ...EMPTY_LEGAL_CONSENT }));
   const [lockedHint, setLockedHint] = useState<LegalDoc | null>(null);
   const [shakeKey, setShakeKey] = useState<{ doc: LegalDoc; n: number } | null>(null);
 
@@ -115,7 +117,7 @@ export function LegalConsentCheckboxes({
             }
             transition={reduced ? { duration: 0 } : { duration: 0.26, ease: "easeInOut" }}
             className={cn(
-              "flex min-h-9 items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors max-md:min-h-11",
+              "flex min-h-9 items-start gap-2.5 rounded-xl px-1.5 py-1.5 transition-colors max-md:min-h-11",
               highlighted && "bg-secondary/60",
             )}
           >
@@ -126,7 +128,7 @@ export function LegalConsentCheckboxes({
               aria-describedby={highlighted ? `auth-legal-hint-${doc}` : undefined}
               onCheckedChange={() => handleToggle(doc, checked, setChecked)}
               className={cn(
-                "tap relative grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+                "tap relative mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
                 checked
                   ? "border-[var(--auth-control)] bg-[var(--auth-control)] text-[var(--auth-control-ink)]"
                   : unlocked
@@ -139,7 +141,7 @@ export function LegalConsentCheckboxes({
               </CheckboxPrimitive.Indicator>
             </CheckboxPrimitive.Root>
 
-            <span className="font-brand text-[13px] font-normal leading-snug text-[var(--auth-ink)]">
+            <span className="min-w-0 flex-1 font-brand text-[13px] font-normal leading-snug text-[var(--auth-ink)]">
               <span
                 onClick={() => handleToggle(doc, checked, setChecked)}
                 className={cn("select-none", unlocked ? "cursor-pointer" : "cursor-not-allowed")}
@@ -152,7 +154,7 @@ export function LegalConsentCheckboxes({
                 rel="noopener noreferrer"
                 onClick={() => handleOpenLink(doc)}
                 className={cn(
-                  "auth-switch group inline-flex items-center gap-0.5 rounded-xs font-semibold underline underline-offset-4 outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11",
+                  "auth-switch group inline-flex items-center gap-0.5 rounded-xs py-0.5 font-semibold underline underline-offset-4 outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   highlighted && "text-[var(--auth-control)] ring-2 ring-[var(--auth-control)]/30",
                 )}
               >

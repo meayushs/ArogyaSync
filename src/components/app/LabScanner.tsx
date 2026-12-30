@@ -274,6 +274,7 @@ export function LabScanner() {
           }}
           className={cn(
             "relative grid h-72 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-secondary transition-colors max-md:grid-cols-[minmax(0,1fr)]",
+            !hasReport && "max-md:h-auto max-md:min-h-72 max-md:py-6",
             dragging && "border-primary bg-accent",
           )}
         >
@@ -477,7 +478,7 @@ export function LabScanner() {
                         type="button"
                         aria-label={`Remove ${info.label}`}
                         onClick={() => setRows((list) => list.filter((x) => x.id !== r.id))}
-                        className="grid size-9 place-items-center justify-self-end rounded-full text-muted-foreground max-sm:col-start-3 max-sm:row-start-1 max-md:size-11 outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="tap relative grid size-9 place-items-center justify-self-end rounded-full text-muted-foreground max-sm:col-start-3 max-sm:row-start-1 outline-hidden transition-colors hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <X size={14} strokeWidth={1.5} />
                       </button>
@@ -499,7 +500,7 @@ export function LabScanner() {
                       <SelectValue placeholder="Add a missed value" />
                     </div>
                   </SelectTrigger>
-                  <SelectContent className="max-h-80">
+                  <SelectContent className="max-h-[min(20rem,var(--radix-select-content-available-height))]">
                     {GROUPS.map((g) => {
                       const keys: FieldKey[] = [...(g.key === "vitals" ? VITAL_FIELDS : []), ...GROUP_METRICS[g.key]].filter((k) => !used.has(k));
                       if (!keys.length) return null;

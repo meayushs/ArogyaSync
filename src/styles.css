@@ -300,7 +300,7 @@
 
   body {
     overflow-x: clip;
-    min-height: 100vh;
+    min-height: 100dvh;
     background-color: var(--color-background);
     background-image: linear-gradient(to bottom, var(--canvas-top), var(--canvas-bottom));
     background-attachment: fixed;
@@ -428,11 +428,13 @@
   }
 }
 
-.dark .surface {
-  @media (width < 48rem) {
-    background-color: var(--surface-mobile);
-    border-width: 0;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+@layer components {
+  .dark .surface {
+    @media (width < 48rem) {
+      background-color: var(--surface-mobile);
+      border-width: 0;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
   }
 }
 
@@ -551,23 +553,25 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
     opacity: 0.14;
   }
 }
-.auth-form label, .auth-form #auth-sex-label { color: var(--auth-ink); font-weight: 600; }
-.auth-form input { height: 44px; border-radius: 12px; color: var(--auth-ink); }
-.auth-form input::placeholder { color: var(--auth-muted); }
-.auth-form button[type="submit"], .auth-form button.bg-primary {
-  border-radius: 12px;
-  background: var(--auth-control);
-  color: var(--auth-control-ink);
-}
-.auth-form button[type="submit"]:hover, .auth-form button.bg-primary:hover { background: var(--auth-control-hover); }
-.auth-form input:focus { background: var(--auth-field); }
-.auth-canvas:not(:is(.dark *)) .auth-form input:focus { background: var(--auth-white); }
-.auth-form form { margin-top: 16px; gap: 12px; }
-.auth-form form > [role="alert"]:empty { display: none; }
-.auth-form [data-content-reveal] > .border-t { margin-top: 12px; padding-top: 8px; }
-.auth-form [role="radio"] { min-height: 44px; }
-@media (width >= 64rem) and (height <= 780px) {
-  .auth-form form { gap: 10px; }
+@layer components {
+  .auth-form label, .auth-form #auth-sex-label { color: var(--auth-ink); font-weight: 600; }
+  .auth-form input { height: 44px; border-radius: 12px; color: var(--auth-ink); }
+  .auth-form input::placeholder { color: var(--auth-muted); }
+  .auth-form button[type="submit"], .auth-form button.bg-primary {
+    border-radius: 12px;
+    background: var(--auth-control);
+    color: var(--auth-control-ink);
+  }
+  .auth-form button[type="submit"]:hover:not(:disabled), .auth-form button.bg-primary:hover:not(:disabled) { background: var(--auth-control-hover); }
+  .auth-form input:focus { background: var(--auth-field); }
+  .auth-canvas:not(:is(.dark *)) .auth-form input:focus { background: var(--auth-white); }
+  .auth-form form { margin-top: 16px; gap: 12px; }
+  .auth-form form > [role="alert"]:empty { display: none; }
+  .auth-form [data-content-reveal] > .border-t { margin-top: 12px; padding-top: 8px; }
+  .auth-form [role="radio"] { min-height: 44px; }
+  @media (width >= 64rem) and (height <= 780px) {
+    .auth-form form { gap: 10px; }
+  }
 }
 @media (width < 64rem) {
   .auth-wave::before { left: -10%; top: 24%; width: 190%; height: 95%; }
@@ -678,6 +682,9 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
 .filter-accordion > div {
   overflow: hidden;
 }
+.filter-accordion[data-open="true"] > div {
+  overflow: visible;
+}
 
 .wave-front {
   animation: wave-left 4.8s linear infinite;
@@ -690,7 +697,7 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
 /* Between 601px and the desktop breakpoint the phone dock is still showing, so notices sit above it. */
 @media (min-width: 601px) and (max-width: 767.98px) {
   [data-sonner-toaster] {
-    --offset-bottom: 6rem !important;
+    --offset-bottom: calc(6rem + env(safe-area-inset-bottom)) !important;
   }
 }
 
@@ -763,18 +770,36 @@ body:has([data-focus-popover][data-state="open"])::after {
   :root,
   html,
   html.dark,
-  body {
+  body,
+  .auth-canvas,
+  .dark .auth-canvas,
+  .auth-form,
+  .dark .auth-form {
     --background: #ffffff;
     --card: #ffffff;
     --surface-mobile: #ffffff;
     --secondary: #f1f5f9;
     --muted: #f1f5f9;
     --foreground: #141824;
+    --card-foreground: #141824;
     --muted-foreground: #475569;
     --border: #d8dee9;
     --input: #cbd5e1;
     --primary: #394988;
     --primary-foreground: #ffffff;
+    --royal: #394988;
+    --auth-base: #ffffff;
+    --auth-end: #ffffff;
+    --auth-heading: #141824;
+    --auth-ink: #141824;
+    --auth-muted: #475569;
+    --auth-soft: #475569;
+    --auth-surface: #ffffff;
+    --auth-field: #ffffff;
+    --auth-border: #d8dee9;
+    --auth-card-border: #d8dee9;
+    --auth-control: #394988;
+    --auth-control-ink: #ffffff;
     --zone-normal: #047857;
     --zone-normal-tint: #ecfdf5;
     --zone-borderline: #b45309;
@@ -806,11 +831,15 @@ body:has([data-focus-popover][data-state="open"])::after {
   }
   .surface,
   section,
-  article {
+  article,
+  .legal-article dl,
+  .legal-article div {
     background: #ffffff !important;
     color: #141824 !important;
     border-color: #d8dee9 !important;
     box-shadow: none !important;
+  }
+  .surface {
     break-inside: avoid;
   }
 }

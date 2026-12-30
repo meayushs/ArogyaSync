@@ -89,13 +89,13 @@ export function TrendInsightCard({
           <span className="font-brand text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
             KayaSaiyam AI Insight
           </span>
-          <span aria-hidden className="h-3.5 w-px bg-border" />
+          <span aria-hidden className="h-3.5 w-px bg-border max-sm:hidden" />
           {payload?.latestReading && (
-            <span className="num rounded-full border border-border/70 bg-secondary/75 px-2.5 py-0.5 font-brand text-[11px] font-medium text-primary">
+            <span className="num max-w-full break-words rounded-full border border-border/70 bg-secondary/75 px-2.5 py-0.5 font-brand text-[11px] font-medium text-primary">
               {payload.latestReading}
             </span>
           )}
-          <span className="rounded-full border border-border/70 bg-secondary/75 px-2.5 py-0.5 font-brand text-[11px] text-muted-foreground">
+          <span className="max-w-full break-words rounded-full border border-border/70 bg-secondary/75 px-2.5 py-0.5 font-brand text-[11px] text-muted-foreground">
             {eyebrowLabel}
           </span>
           {!waiting && result?.ok && (

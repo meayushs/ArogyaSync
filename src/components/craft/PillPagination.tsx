@@ -1,7 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId } from "react";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -46,8 +45,41 @@ export function PillPagination({
 }) {
   const reduced = useReducedMotion();
   const id = useId();
-  const phone = useIsMobile();
   if (pages <= 1) return null;
+  const renderItems = (nums: number[], scope: string) =>
+    nums.map((n, i) =>
+      n === 0 ? (
+        <li
+          key={`gap-${i}`}
+          aria-hidden
+          className="num w-5 text-center text-xs text-muted-foreground"
+        >
+          …
+        </li>
+      ) : (
+        <li key={n}>
+          <button
+            type="button"
+            aria-label={`Page ${n}`}
+            aria-current={n === page ? "page" : undefined}
+            onClick={() => onPage(n)}
+            className={cn(
+              "num relative grid size-8 place-items-center rounded-full text-[13px] font-semibold max-md:size-11 outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              n === page ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {n === page && (
+              <motion.span
+                layoutId={`page-${scope}-${id}`}
+                transition={reduced ? { duration: 0 } : spring}
+                className="absolute inset-0 rounded-full bg-primary max-md:inset-1"
+              />
+            )}
+            <span className="relative">{n}</span>
+          </button>
+        </li>
+      ),
+    );
   return (
     <nav
       aria-label={label}
@@ -66,42 +98,11 @@ export function PillPagination({
         <ChevronLeft size={16} strokeWidth={1.5} />
       </button>
       <span aria-hidden className="h-5 w-px bg-border" />
-      <ul className="flex items-center gap-0.5 px-0.5">
-        {(phone ? compactWindow(page, pages) : pageWindow(page, pages)).map((n, i) =>
-          n === 0 ? (
-            <li
-              key={`gap-${i}`}
-              aria-hidden
-              className="num w-5 text-center text-xs text-muted-foreground"
-            >
-              …
-            </li>
-          ) : (
-            <li key={n}>
-              <button
-                type="button"
-                aria-label={`Page ${n}`}
-                aria-current={n === page ? "page" : undefined}
-                onClick={() => onPage(n)}
-                className={cn(
-                  "num relative grid size-8 place-items-center rounded-full text-[13px] font-semibold max-md:size-11 outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                  n === page
-                    ? "text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {n === page && (
-                  <motion.span
-                    layoutId={`page-${id}`}
-                    transition={reduced ? { duration: 0 } : spring}
-                    className="absolute inset-0 rounded-full bg-primary max-md:inset-1"
-                  />
-                )}
-                <span className="relative">{n}</span>
-              </button>
-            </li>
-          ),
-        )}
+      <ul className="hidden items-center gap-0.5 px-0.5 md:flex">
+        {renderItems(pageWindow(page, pages), "d")}
+      </ul>
+      <ul className="flex items-center gap-0.5 px-0.5 md:hidden">
+        {renderItems(compactWindow(page, pages), "m")}
       </ul>
       <span aria-hidden className="h-5 w-px bg-border" />
       <button

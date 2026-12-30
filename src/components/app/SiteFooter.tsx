@@ -36,7 +36,7 @@ export function SiteFooter() {
             aria-label="Footer"
             className="mt-10 grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-3 lg:col-span-3 lg:mt-0 lg:gap-x-12"
           >
-            <div>
+            <div className="min-w-0">
               <div className={heading}>Platform</div>
               <ul className="mt-4 grid gap-2.5 max-md:mt-2 max-md:gap-0">
                 <li><Link to="/" className={item}>Overview</Link></li>
@@ -46,7 +46,7 @@ export function SiteFooter() {
                 <li><Link to="/kaya" className={item}>KayaSaiyam AI</Link></li>
               </ul>
             </div>
-            <div>
+            <div className="min-w-0">
               <div className={heading}>Care</div>
               <ul className="mt-4 grid gap-2.5 max-md:mt-2 max-md:gap-0">
                 <li><Link to="/profile" className={item}>Health Profile</Link></li>
@@ -54,7 +54,7 @@ export function SiteFooter() {
                 <li><Link to="/kaya" hash="diet-plans" className={item}>Diet Plans</Link></li>
               </ul>
             </div>
-            <div>
+            <div className="min-w-0">
               <div className={heading}>Support</div>
               <ul className="mt-4 grid gap-2.5 max-md:mt-2 max-md:gap-0">
                 <li><Link to="/privacy" search={{ from: "overview" }} className={item}>Privacy</Link></li>
@@ -66,7 +66,7 @@ export function SiteFooter() {
 
           <div className="mt-10 border-t border-foreground/10 pt-6 sm:max-lg:ml-72 sm:max-lg:min-h-32 lg:col-span-3 lg:col-start-2 lg:mt-0">
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-              <p className="whitespace-nowrap text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 © <span className="num">2026</span> ArogyaSync. All rights reserved.
               </p>
               <ul aria-label="Social" className="flex items-center gap-1 text-muted-foreground">
@@ -91,7 +91,7 @@ export function SiteFooter() {
             </p>
           </div>
 
-          <FloralDoodle className="absolute bottom-0 left-0 w-40 sm:w-64 lg:w-80" />
+          <FloralDoodle className="absolute bottom-0 left-0 w-40 sm:w-64 lg:w-64 xl:w-80" />
         </div>
       </footer>
     </div>

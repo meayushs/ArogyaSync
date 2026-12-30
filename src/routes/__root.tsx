@@ -62,7 +62,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error, staleChunk]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="heading text-2xl text-foreground">
           {staleChunk ? "A new version is available" : "This page didn't load"}
@@ -106,7 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "ArogyaSync — full-body health record for Indian households" },
       { name: "description", content: "Keep a full-body checkup record against WHO and clinical ranges, read lab report PDFs, and get Indian home-diet guidance from KayaSaiyam AI." },
       { name: "author", content: "ByteForce" },

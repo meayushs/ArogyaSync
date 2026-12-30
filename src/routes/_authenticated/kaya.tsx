@@ -38,7 +38,7 @@ function KayaPage() {
         title="KayaSaiyam AI"
         lead="A care companion that reads your own log before it answers. It explains, suggests and tells you when a doctor should be involved."
       />
-      <div className="grid items-start gap-8 max-md:grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <Notebook initialPrompt={prompt ?? ""} />
         <div id="lab-explainer" className="min-w-0 scroll-mt-24">
           <LabExplainer />

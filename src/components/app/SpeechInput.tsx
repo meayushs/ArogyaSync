@@ -164,11 +164,11 @@ export function SpeechInput({
 
   return (
     <div
-      className={`grid gap-4 min-w-0 ${listening && scrim ? "relative z-50 rounded-2xl bg-card p-4" : ""}`}
+      className={`grid gap-4 min-w-0 ${listening && scrim ? "relative z-[60] rounded-2xl bg-card p-4" : ""}`}
     >
       {listening && scrim && typeof document !== "undefined" &&
         createPortal(
-          <span aria-hidden="true" className="task-scrim pointer-events-none fixed inset-0 z-40 bg-scrim" />,
+          <span aria-hidden="true" className="task-scrim pointer-events-none fixed inset-0 z-[55] bg-scrim" />,
           document.body,
         )}
       <TactileRadio

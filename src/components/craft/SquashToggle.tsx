@@ -165,7 +165,7 @@ export function SquashToggle<T extends string>({
             {...(reduced ? {} : { whileTap: { scaleX: 1.04, scaleY: 0.94 } })}
             transition={reduced ? { duration: 0 } : springSnappy}
             className={cn(
-              "tap relative inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "tap relative inline-flex min-w-0 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:shrink",
               size === "sm"
                 ? "h-8 px-3 text-xs max-md:h-9"
                 : "h-10 px-4 text-sm max-md:h-11",
@@ -177,15 +177,15 @@ export function SquashToggle<T extends string>({
               itemClassName,
             )}
           >
-            <span className="relative inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="relative inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap">
               {option.icon}
               {option.shortLabel ? (
                 <>
-                  <span className="max-[420px]:hidden">{option.label}</span>
-                  <span className="hidden max-[420px]:inline">{option.shortLabel}</span>
+                  <span className="max-sm:hidden">{option.label}</span>
+                  <span className="hidden truncate max-sm:inline">{option.shortLabel}</span>
                 </>
               ) : (
-                option.label
+                <span className="truncate">{option.label}</span>
               )}
             </span>
           </motion.button>

@@ -376,7 +376,7 @@ export function ProfileForm() {
                   onClick={() => setBloodGroup(bloodGroup === g ? null : g)}
                   className={cn(
                     chip,
-                    "num w-full justify-center px-2",
+                    "num w-full justify-center px-2 max-md:px-2",
                     bloodGroup === g ? chipOn : chipOff,
                   )}
                 >
