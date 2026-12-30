@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import type { Zone } from "@/lib/health/types";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -12,15 +12,17 @@ export const BAR_FILL: Record<BarTone, string> = {
   danger: "bg-zone-danger",
 };
 
-/** The filled end of a ticked track: rounded, with a white dot riding its leading edge. */
+/** The filled end of a ticked track: rounded, GPU-translated with an undistorted white leading dot. */
 export function TickedFill({ pct, tone = "primary" }: { pct: number; tone?: BarTone }) {
+  const reduced = useReducedMotion();
+  const safe = Math.max(0, Math.min(100, pct));
   return (
     <motion.span
       aria-hidden
-      className={cn("ticks-fill absolute inset-y-0 left-0 min-w-4 rounded-full", BAR_FILL[tone])}
+      className={cn("ticks-fill absolute inset-0 rounded-full", BAR_FILL[tone])}
       initial={false}
-      animate={{ width: `${pct}%`, opacity: pct > 0 ? 1 : 0 }}
-      transition={spring}
+      animate={{ x: `${safe - 100}%`, opacity: safe > 0 ? 1 : 0 }}
+      transition={reduced ? { duration: 0 } : spring}
     >
       <span className="absolute right-1 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary-foreground" />
     </motion.span>

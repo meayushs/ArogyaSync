@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Eraser, Moon, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { Download, Eraser, LoaderCircle, Moon, Sun, Trash2, TriangleAlert } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { HoldPill } from "@/components/craft/HoldPill";
@@ -155,17 +155,19 @@ function PasswordForm() {
         id="set-password"
         label="New password"
         type="password"
+        revealPassword
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         maxLength={72}
         autoComplete="new-password"
         error={errors.password}
-        hint="At least 8 characters."
+        hint="12+ characters, uppercase, lowercase and a number."
       />
       <AuthField
         id="set-password-again"
         label="Repeat new password"
         type="password"
+        revealPassword
         value={again}
         onChange={(e) => setAgain(e.target.value)}
         maxLength={72}
@@ -174,11 +176,12 @@ function PasswordForm() {
       />
       <p
         role="status"
-        className={cn("min-h-5 text-sm", note?.ok ? "text-zone-normal" : "text-zone-danger")}
+        className={cn(note?.text ? "text-sm" : "sr-only", note?.ok ? "text-zone-normal" : "text-zone-danger")}
       >
         {note?.text}
       </p>
       <button type="submit" disabled={busy} className={cn(btnPrimary, "justify-self-start")}>
+        {busy && <LoaderCircle aria-hidden {...ic} className="animate-spin motion-reduce:animate-none" />}
         {busy ? "One moment" : "Change password"}
       </button>
     </form>
@@ -356,7 +359,7 @@ function DangerZone() {
   };
 
   return (
-    <section className="rounded-2xl border border-zone-danger/40 bg-zone-danger-tint p-5 sm:p-7">
+    <section className="rounded-2xl border border-zone-danger/40 bg-zone-danger-tint p-5 max-md:border-0 max-md:shadow-mobile sm:p-7">
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-6">
         <div className="min-w-0">
           <div className="eyebrow text-zone-danger">Danger zone</div>
@@ -393,7 +396,7 @@ function DangerZone() {
         <div className="grid gap-4 px-6 py-5">
           <div className="grid gap-1.5">
             <label htmlFor="delete-confirm" className="text-xs text-muted-foreground">
-              Type <span className="num font-semibold text-foreground">DELETE</span> to continue
+              Type <span className="font-semibold tracking-wide text-foreground">DELETE</span> to continue
             </label>
             <input
               id="delete-confirm"

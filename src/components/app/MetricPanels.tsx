@@ -68,8 +68,8 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                 aria-label={`${p.label}, open panel`}
                 onClick={() => setOpenGroup(p.group)}
                 className={cn(
-                  "surface group relative flex h-full flex-col justify-between p-5 outline-hidden transition-all hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-6",
-                  active === p.group && "border-primary/60",
+                  "surface group relative flex h-full flex-col justify-between p-5 outline-hidden transition-[border-color,box-shadow] hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-6",
+                  active === p.group && "border-primary/60 max-md:ring-1 max-md:ring-primary/50",
                 )}
               >
                 <div>
@@ -121,9 +121,15 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                 <div className="mt-6 border-t border-border/70 pt-4 text-xs text-muted-foreground">
                   <div className="mb-1.5 flex items-center justify-between gap-2 font-brand text-[11px]">
                     <span>
-                      {p.measured
-                        ? `${p.inRange} of ${p.measured} in range`
-                        : `${p.rows.length} values to record`}
+                      {p.measured ? (
+                        <>
+                          <span className="num">{p.inRange}</span> of <span className="num">{p.measured}</span> in range
+                        </>
+                      ) : (
+                        <>
+                          <span className="num">{p.rows.length}</span> values to record
+                        </>
+                      )}
                     </span>
                     <span className="num font-semibold text-foreground">
                       {p.measured ? `${Math.round((p.inRange / p.measured) * 100)}%` : "0%"}
@@ -131,8 +137,8 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                   </div>
                   <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                     <div
-                      className="h-full rounded-full bg-royal transition-all duration-300"
-                      style={{ width: `${p.measured ? Math.round((p.inRange / p.measured) * 100) : 0}%` }}
+                      className="h-full w-full origin-left rounded-full bg-royal transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                      style={{ transform: `scaleX(${p.measured ? p.inRange / p.measured : 0})` }}
                     />
                     <div aria-hidden className="pointer-events-none absolute inset-0 grid grid-cols-4">
                       <span className="border-r border-card/80" />
@@ -147,7 +153,7 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
           );
         })}
         <li>
-          <Link to="/kaya" aria-label="Health summary, open KayaSaiyam AI" className="surface group relative flex h-full flex-col justify-between p-5 outline-hidden transition-all hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-6">
+          <Link to="/kaya" aria-label="Health summary, open KayaSaiyam AI" className="surface group relative flex h-full flex-col justify-between p-5 outline-hidden transition-[border-color,box-shadow] hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-6">
             <div>
               <div className="mb-5 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-3">
@@ -181,8 +187,8 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
               </div>
               <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                 <div
-                  className="h-full rounded-full bg-primary transition-all duration-300"
-                  style={{ width: `${measured ? Math.round((inRange / measured) * 100) : 0}%` }}
+                  className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  style={{ transform: `scaleX(${measured ? inRange / measured : 0})` }}
                 />
                 <div aria-hidden className="pointer-events-none absolute inset-0 grid grid-cols-4">
                   <span className="border-r border-card/80" />
@@ -303,8 +309,8 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
       <div className="overflow-x-auto">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <thead>
-            <tr className="eyebrow border-b text-[10px]">
-              <th scope="col" className="px-4 py-2.5 font-normal sm:px-6 max-md:sticky max-md:left-0 max-md:z-[1] max-md:bg-card">
+            <tr className="eyebrow border-b text-[11px]">
+              <th scope="col" className="px-4 py-2.5 font-normal sm:px-6 max-md:sticky max-md:left-0 max-md:z-[1] max-md:bg-card dark:max-md:bg-surface-mobile">
                 Metric
               </th>
               <th scope="col" className="px-3 py-2.5 text-right font-normal">
@@ -324,7 +330,7 @@ export function PanelTable({ panels, active }: { panels: PanelSummary[]; active:
           <tbody>
             {panel.rows.map((r) => (
               <tr key={r.id} className="border-b last:border-b-0">
-                <th scope="row" className="px-4 py-3 font-normal sm:px-6 max-md:sticky max-md:left-0 max-md:z-[1] max-md:max-w-36 max-md:bg-card">
+                <th scope="row" className="px-4 py-3 font-normal sm:px-6 max-md:sticky max-md:left-0 max-md:z-[1] max-md:max-w-36 max-md:bg-card dark:max-md:bg-surface-mobile">
                   {r.label}
                 </th>
                 <td className="whitespace-nowrap px-3 py-3 text-right">

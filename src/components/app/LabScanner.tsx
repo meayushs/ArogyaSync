@@ -306,7 +306,7 @@ export function LabScanner() {
             </div>
           )}
           {source?.type === "sample" && (
-            <pre className="h-full font-mono w-full overflow-auto bg-card p-4 text-[9.5px] leading-[1.55] text-foreground/80" aria-label="Sample lab report">
+            <pre className="h-full font-mono w-full overflow-auto bg-card p-4 text-[11px] leading-[1.55] text-foreground/80" aria-label="Sample lab report">
               {SAMPLE_LAB_TEXT}
             </pre>
           )}
@@ -377,11 +377,11 @@ export function LabScanner() {
       </div>
 
       <div className="grid min-w-0 content-start gap-5">
-        {kind === "prescription" && (medications.length > 0 || scheduleMessage) && <section className="rounded-xl border p-4">
+        {kind === "prescription" && (medications.length > 0 || scheduleMessage) && <section className="rounded-xl border p-4 max-md:border-0 max-md:bg-card max-md:shadow-mobile dark:max-md:bg-surface-mobile">
           <h2 className="font-semibold">Draft Pill Schedule (Review Required)</h2>
           <p className="mt-2 text-sm text-muted-foreground">Check every field against the prescription or tablet strip. Nothing is saved until you click Confirm &amp; Save.</p>
           {scheduleMessage && <p role="status" className="mt-3 text-sm text-zone-borderline">{scheduleMessage}</p>}
-          <ul className="mt-3 grid gap-2">{medications.map((m,i)=><li key={i} className="rounded-xl border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium">{m.name ?? "Unreadable medicine"} · {m.dosage ?? "Check dosage"}</p>{m.confidence&&<span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium capitalize text-muted-foreground">{m.confidence} read</span>}</div><button type="button" className={`${btnQuiet} mt-2`} onClick={()=>setMedEdit(i)}>Review draft {i+1}</button></li>)}</ul>
+          <ul className="mt-3 grid gap-2 max-md:gap-0 max-md:divide-y max-md:divide-border/70">{medications.map((m,i)=><li key={i} className="rounded-xl border p-3 max-md:rounded-none max-md:border-0 max-md:px-0"><div className="flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 break-words text-sm font-medium">{m.name ?? "Unreadable medicine"} · <span className="num">{m.dosage ?? "Check dosage"}</span></p>{m.confidence&&<span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium capitalize text-muted-foreground">{m.confidence} read</span>}</div><button type="button" className={`${btnQuiet} mt-2`} onClick={()=>setMedEdit(i)}>Review draft {i+1}</button></li>)}</ul>
           {medEdit !== null && medications[medEdit] && <div className="mt-4"><MedicationEditor key={medEdit} initial={medications[medEdit]} existingMedications={careData?.medications ?? []} busy={careMutation.isPending} onCancel={()=>setMedEdit(null)} onSave={m=>careMutation.mutate({kind:"save",medication:m},{onSuccess:()=>{setMedications(list=>list.filter((_,i)=>i!==medEdit));setMedEdit(null);toast("Pill schedule confirmed and saved");}})}/></div>}
         </section>}
 
@@ -415,7 +415,7 @@ export function LabScanner() {
             <div className="rounded-xl border border-dashed px-5 py-12 text-center text-sm text-muted-foreground">Choose a report and extract it, or enter values by hand.</div>
           ) : (
             <div className="overflow-hidden rounded-xl border">
-              <div className="eyebrow hidden grid-cols-[minmax(0,1fr)_7.5rem_5rem_7.5rem_2.25rem] gap-3 border-b bg-secondary/50 px-4 py-2.5 text-[10px] sm:grid">
+              <div className="eyebrow hidden grid-cols-[minmax(0,1fr)_7.5rem_5rem_7.5rem_2.25rem] gap-3 border-b bg-secondary/50 px-4 py-2.5 text-[11px] sm:grid">
                 <span>Metric name</span>
                 <span>Detected value</span>
                 <span>Unit</span>

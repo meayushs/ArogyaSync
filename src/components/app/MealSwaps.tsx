@@ -69,8 +69,8 @@ export function MealSwaps() {
                   <span className="num truncate rounded-full border border-border/70 bg-secondary/75 px-2.5 py-0.5 font-brand text-[11px] font-medium text-primary">{swap.reason}</span>
                 </div>
                 <p className="mt-4 text-sm text-muted-foreground line-through decoration-border decoration-1">{swap.from}</p>
-                <ArrowDown size={14} strokeWidth={1.75} className="my-2 text-primary/70" />
-                <h3 className="heading text-[20px] leading-snug text-zone-normal">{swap.to}</h3>
+                <ArrowDown aria-hidden size={14} strokeWidth={1.75} className="my-2 text-primary/70" />
+                <h3 className="heading break-words text-[20px] leading-snug text-zone-normal">{swap.to}</h3>
                 <p className="mt-3 border-t border-border/70 pt-3 text-sm leading-relaxed text-muted-foreground">{swap.how}</p>
               </article>
             </li>

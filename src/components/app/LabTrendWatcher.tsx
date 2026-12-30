@@ -170,6 +170,8 @@ export function LabTrendWatcher() {
             ref={fileRef}
             type="file"
             accept={UPLOAD_ACCEPT}
+            aria-label="Upload lab report PDF or photo"
+            tabIndex={-1}
             className="sr-only"
             onChange={(e) => {
               void handleFile(e.target.files?.[0]);
@@ -182,7 +184,7 @@ export function LabTrendWatcher() {
             className={btnQuiet}
             onClick={() => fileRef.current?.click()}
           >
-            {busy ? <LoaderCircle size={15} className="animate-spin" /> : <FileUp {...ic} />}
+            {busy ? <LoaderCircle aria-hidden size={15} className="animate-spin motion-reduce:animate-none" /> : <FileUp aria-hidden {...ic} />}
             Upload lab report
           </button>
         </div>
@@ -195,7 +197,7 @@ export function LabTrendWatcher() {
       )}
 
       {draftRows.length > 0 && (
-        <div className="mt-5 space-y-4 rounded-xl border border-border/80 bg-secondary/70 p-4 sm:p-5">
+        <div className="mt-5 space-y-4 rounded-xl border border-border/80 bg-secondary/70 p-4 max-md:border-0 max-md:p-3.5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="size-2 rounded-full bg-primary" aria-hidden />
@@ -219,19 +221,34 @@ export function LabTrendWatcher() {
               <input type="date" max={localDate()} className={`${inputCls} num rounded-xl bg-card`} value={draftDate} onChange={(e) => setDraftDate(e.target.value)} />
             </label>
           </div>
-          <ul className="max-h-64 divide-y divide-border/70 overflow-auto rounded-xl border border-border/80 bg-card">
+          <ul className="max-h-64 divide-y divide-border/70 overflow-auto rounded-xl border border-border/80 bg-card max-md:border-0">
             {draftRows.map((row, idx) => (
               <li key={`${row.metricKey}-${idx}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-xs sm:grid-cols-12">
-                <span className="font-brand font-medium text-foreground sm:col-span-4">{row.label}</span>
+                <div className="min-w-0 sm:col-span-4">
+                  <span className="block break-words font-brand font-medium text-foreground">{row.label}</span>
+                  <span className="mt-1 inline-flex sm:hidden">
+                    {row.converted ? (
+                      <span className="inline-flex items-center rounded-full bg-zone-borderline-tint px-2 py-0.5 font-brand text-[11px] font-medium text-zone-borderline">
+                        Converted ({row.rawUnit})
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-zone-normal-tint px-2 py-0.5 font-brand text-[11px] font-medium text-zone-normal">
+                        Matched
+                      </span>
+                    )}
+                  </span>
+                </div>
                 <div className="flex items-center gap-2 sm:col-span-5">
                   <input
-                    type="number"
-                    step="0.01"
-                    className={`${inputCls} num h-9 w-24 rounded-lg bg-card`}
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={`${row.label} value`}
+                    className={`${inputCls} num h-9 w-24 rounded-lg bg-card max-md:h-11`}
                     value={row.normalizedValue}
                     onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (!Number.isFinite(val)) return;
+                      const cleaned = e.target.value.replace(/[^\d.]/g, "");
+                      const val = Number(cleaned);
+                      if (!cleaned || !Number.isFinite(val)) return;
                       setDraftRows((list) =>
                         list.map((r, i) => (i === idx ? { ...r, normalizedValue: val } : r)),
                       );
@@ -285,7 +302,7 @@ export function LabTrendWatcher() {
               <article key={d.metricKey} className="flex flex-col justify-between gap-4 border-0 bg-transparent px-0 py-4 first:pt-1 last:pb-1 sm:rounded-2xl sm:border sm:border-border/80 sm:bg-card sm:p-5 sm:transition-shadow sm:hover:shadow-card">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="font-brand text-sm font-medium text-foreground">{d.label}</h3>
+                    <h3 className="break-words font-brand text-sm font-medium text-foreground">{d.label}</h3>
                     <p className="num mt-0.5 text-xs text-muted-foreground">
                       {d.latestDate} · {d.series.length} {d.series.length === 1 ? "point" : "points"}
                     </p>
@@ -326,8 +343,8 @@ export function LabTrendWatcher() {
                           <div
                             key={`${pt.date}-${i}`}
                             title={`${pt.date}: ${pt.value} ${d.latestUnit}`}
-                            className={`flex-1 rounded-t transition-all ${isLast ? "bg-primary/80" : "bg-primary/35"}`}
-                            style={{ height: `${pct}%` }}
+                            className={`h-full flex-1 origin-bottom rounded-t transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${isLast ? "bg-primary/80" : "bg-primary/35"}`}
+                            style={{ transform: `scaleY(${pct / 100})` }}
                           />
                         );
                       })}

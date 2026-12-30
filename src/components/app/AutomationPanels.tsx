@@ -1,7 +1,7 @@
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, CalendarClock, Check, Globe, Mail } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, Globe, LoaderCircle, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Bone } from "@/components/craft/Handoff";
@@ -60,6 +60,7 @@ export function AutomationPanels() {
   const [digestOptIn, setDigestOptIn] = useState(false);
   const [alertChannel, setAlertChannel] = useState<AlertChannel>("in_app");
   const [alertTarget, setAlertTarget] = useState("");
+  const [tzError, setTzError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const browserTz = typeof window !== "undefined" ? detectBrowserTimezone() : "Asia/Kolkata";
@@ -78,10 +79,17 @@ export function AutomationPanels() {
       toast("Demo Mode does not send automated alerts or digests.");
       return;
     }
+    try {
+      Intl.DateTimeFormat("en-US", { timeZone: timezone.trim() });
+      setTzError(null);
+    } catch {
+      setTzError("Enter a valid IANA timezone (for example Asia/Kolkata or Europe/London).");
+      return;
+    }
     setBusy(true);
     try {
       const res = await savePrefs({
-        data: { timezone, digestOptIn, alertChannel, alertTarget },
+        data: { timezone: timezone.trim(), digestOptIn, alertChannel, alertTarget },
       });
       if (!res.ok) throw new Error(res.reason);
       queryClient.setQueryData(["automation-prefs", userId], res.prefs);
@@ -133,7 +141,14 @@ export function AutomationPanels() {
           </div>
         )}
 
-        {prefsQuery.isLoading && !isDemo ? (
+        {prefsQuery.isError && !isDemo ? (
+          <div role="alert" className="grid gap-2 rounded-xl border border-zone-danger/30 bg-zone-danger-tint p-4 text-sm">
+            <p>Could not load automation preferences.</p>
+            <button type="button" className={`${btnQuiet} justify-self-start`} onClick={() => void prefsQuery.refetch()}>
+              Try again
+            </button>
+          </div>
+        ) : prefsQuery.isLoading && !isDemo ? (
           <div aria-busy className="grid gap-4">
             <div className="grid gap-4 md:grid-cols-2">
               <Bone className="h-11 rounded-2xl" />
@@ -150,9 +165,19 @@ export function AutomationPanels() {
               className={inputCls}
               value={timezone}
               disabled={isDemo}
-              onChange={(e) => setTimezone(e.target.value)}
+              aria-invalid={tzError ? true : undefined}
+              aria-describedby={tzError ? "auto-tz-error" : undefined}
+              onChange={(e) => {
+                setTimezone(e.target.value);
+                if (tzError) setTzError(null);
+              }}
               placeholder="Asia/Kolkata"
             />
+            {tzError && (
+              <span id="auto-tz-error" role="alert" className="text-xs text-zone-danger">
+                {tzError}
+              </span>
+            )}
           </label>
           <div className="grid gap-1.5 text-xs text-muted-foreground">
             <span id="auto-channel-label">Escalation &amp; digest delivery channel</span>
@@ -250,7 +275,8 @@ export function AutomationPanels() {
             className={`${btnPrimary} px-6`}
             onClick={() => void handleSave()}
           >
-            Save automation
+            {busy && <LoaderCircle aria-hidden {...ic} className="animate-spin motion-reduce:animate-none" />}
+            {busy ? "Saving" : "Save automation"}
           </button>
         </div>
         </>
@@ -261,21 +287,34 @@ export function AutomationPanels() {
             <CalendarClock size={16} strokeWidth={1.85} className="text-primary" />
             Weekly digest archive
           </h3>
-          {digestsQuery.isLoading && !isDemo ? (
+          {digestsQuery.isError && !isDemo ? (
+            <div role="alert" className="mt-3 grid gap-2 rounded-xl border border-zone-danger/30 bg-zone-danger-tint p-3.5 text-sm">
+              <p>Could not load archived weekly digests.</p>
+              <button type="button" className={`${btnQuiet} justify-self-start`} onClick={() => void digestsQuery.refetch()}>
+                Try again
+              </button>
+            </div>
+          ) : digestsQuery.isLoading && !isDemo ? (
             <div aria-busy className="mt-3 grid gap-3">
               <Bone className="h-24 rounded-2xl" />
             </div>
           ) : digestsQuery.data && digestsQuery.data.length > 0 ? (
             <ul className="mt-3 space-y-3">
               {digestsQuery.data.map((d) => (
-                <li key={d.id} className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5">
+                <li key={d.id} className="rounded-2xl border-0 bg-secondary/60 p-4 sm:p-5 md:border md:border-border/80 md:bg-card">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="num text-sm font-semibold text-foreground">
                       {d.weekStart} – {d.weekEnd}
                     </span>
-                    <span className={`num rounded-full px-2.5 py-0.5 font-brand text-[11px] font-medium ${d.stats.adherencePercent !== null ? "bg-zone-normal-tint text-zone-normal" : "bg-secondary text-muted-foreground"}`}>
+                    <span className={`rounded-full px-2.5 py-0.5 font-brand text-[11px] font-medium ${d.stats.adherencePercent !== null ? "bg-zone-normal-tint text-zone-normal" : "bg-secondary text-muted-foreground"}`}>
                       {d.source === "groq" ? "AI recap" : "Deterministic"} ·{" "}
-                      {d.stats.adherencePercent !== null ? `${d.stats.adherencePercent}% adherence` : "No doses"}
+                      {d.stats.adherencePercent !== null ? (
+                        <>
+                          <span className="num">{d.stats.adherencePercent}%</span> adherence
+                        </>
+                      ) : (
+                        "No doses"
+                      )}
                     </span>
                   </div>
                   <ul className="mt-2.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground marker:text-muted-foreground/60">

@@ -94,7 +94,7 @@ function FilterCheckbox({
       onCheckedChange={onCheckedChange}
       aria-label={label}
       className={cn(
-        "grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-[5px] border transition-all duration-150",
+        "grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-[5px] border transition-colors duration-150",
         focusRing,
         checked === true || checked === "indeterminate"
           ? "border-primary bg-primary text-primary-foreground"
@@ -159,7 +159,7 @@ function FacetPane({
               type="button"
               onClick={() => onChange({ ...filters, metrics: [] })}
               className={cn(
-                "shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10",
+                "tap relative shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10",
                 focusRing,
               )}
             >
@@ -213,7 +213,7 @@ function FacetPane({
                   aria-expanded={open}
                   onClick={() => onToggleExpand(category.id)}
                   className={cn(
-                    "grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-card/80 hover:text-foreground max-md:size-9",
+                    "grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-card/80 hover:text-foreground max-md:size-11",
                     focusRing,
                   )}
                 >
@@ -544,7 +544,7 @@ export function TrendFilterBar({
 
   const triggerCls = (open: boolean) =>
     cn(
-      "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border bg-card px-3 text-[13px] font-semibold text-foreground transition-all max-md:h-11 max-md:px-3.5",
+      "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border bg-card px-3 text-[13px] font-semibold text-foreground transition-colors max-md:h-11 max-md:px-3.5",
       focusRing,
       open || hasFilters
         ? "border-primary/60 ring-2 ring-primary/20 hover:border-primary"
@@ -562,7 +562,7 @@ export function TrendFilterBar({
             value={choice === "custom" ? "" : choice}
             onChange={onRange}
             className="num shrink-0"
-            itemClassName="min-w-11 text-[13px] font-semibold max-md:h-10 max-md:min-w-12"
+            itemClassName="min-w-11 text-[13px] font-semibold max-md:h-11 max-md:min-w-12"
             options={RANGE_KEYS.map((key) => ({ value: key, label: RANGE_LABEL[key] }))}
           />
           <CustomRange active={choice === "custom"} window={window} onApply={onCustom} />
@@ -655,6 +655,8 @@ export function TrendFilterBar({
       <div className="mt-2.5 flex items-center justify-between gap-2 border-t pt-2.5 md:hidden">
         <button
           type="button"
+          aria-haspopup="dialog"
+          aria-expanded={mobileOpen}
           onClick={() => {
             setDraft(filters);
             setActiveFacet("metrics");

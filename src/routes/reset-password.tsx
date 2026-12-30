@@ -1,4 +1,5 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AuthField, AuthLayout } from "@/components/app/AuthLayout";
@@ -65,12 +66,13 @@ function ResetPasswordPage() {
       )}
       {state === "ready" && (
         <form onSubmit={(e) => void submit(e)} noValidate className="mt-6 grid gap-4">
-          <AuthField id="new-password" label="New password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} autoComplete="new-password" error={errors.password} hint="At least 8 characters." />
-          <AuthField id="confirm-password" label="Repeat new password" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} maxLength={72} autoComplete="new-password" error={errors.confirm} />
-          <p role="alert" className="min-h-5 text-sm text-zone-danger">
+          <AuthField id="new-password" label="New password" type="password" revealPassword value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} autoComplete="new-password" error={errors.password} hint="12+ characters, uppercase, lowercase and a number." />
+          <AuthField id="confirm-password" label="Repeat new password" type="password" revealPassword value={confirm} onChange={(e) => setConfirm(e.target.value)} maxLength={72} autoComplete="new-password" error={errors.confirm} />
+          <p role="alert" className={formError ? "text-sm text-zone-danger" : "sr-only"}>
             {formError}
           </p>
           <button type="submit" disabled={busy} className={`${btnPrimary} h-12 w-full`}>
+            {busy && <LoaderCircle aria-hidden size={16} className="animate-spin motion-reduce:animate-none" />}
             {busy ? "One moment" : "Save new password"}
           </button>
         </form>

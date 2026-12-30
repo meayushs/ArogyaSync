@@ -12,6 +12,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { toast } from "sonner";
 import { HoverPopover } from "@/components/craft/HoverPopover";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,11 +27,11 @@ import { SiteFooter } from "./SiteFooter";
 import { ic } from "./styles";
 
 const TABS = [
-  { to: "/", label: "Overview", short: "Overview", icon: LayoutGrid },
-  { to: "/log", label: "Scan & Log", short: "Scan", icon: ScanLine },
-  { to: "/daily-care", label: "Daily Care Tools", short: "Daily Care", icon: CalendarCheck2 },
-  { to: "/trends", label: "Vitals Trends", short: "Trends", icon: Activity },
-  { to: "/kaya", label: "KayaSaiyam AI", short: "Kaya AI", icon: MessageSquareText },
+  { to: "/", label: "Overview", short: "Overview", compact: "Overview", icon: LayoutGrid },
+  { to: "/log", label: "Scan & Log", short: "Scan", compact: "Scan", icon: ScanLine },
+  { to: "/daily-care", label: "Daily Care Tools", short: "Daily Care", compact: "Care", icon: CalendarCheck2 },
+  { to: "/trends", label: "Vitals Trends", short: "Trends", compact: "Trends", icon: Activity },
+  { to: "/kaya", label: "KayaSaiyam AI", short: "Kaya AI", compact: "Kaya AI", icon: MessageSquareText },
 ] as const;
 
 const menuItem =
@@ -219,18 +220,28 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children: R
   const navigate = useNavigate();
 
   const signOut = async () => {
-    clearHealthSwrCache();
-    await clearAllOfflineData();
     try {
-      navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_PRIVATE_CACHES" });
+      clearHealthSwrCache();
+      await clearAllOfflineData();
+      try {
+        navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_PRIVATE_CACHES" });
+      } catch {
+        // Ignore SW messaging failures.
+      }
+      if (isDemo) exitDemoMode();
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      if (!isDemo) {
+        const { error } = await supabase.auth.signOut();
+        if (error) {
+          toast.error("Could not sign out. Please try again.");
+          return;
+        }
+      }
+      void navigate({ to: "/auth", replace: true });
     } catch {
-      // Ignore SW messaging failures.
+      toast.error("Could not sign out. Check your connection and try again.");
     }
-    if (isDemo) exitDemoMode();
-    await queryClient.cancelQueries();
-    queryClient.clear();
-    if (!isDemo) await supabase.auth.signOut();
-    void navigate({ to: "/auth", replace: true });
   };
   const current = TABS.find((t) => shown === (t.to === "/" ? "/_authenticated/" : `/_authenticated${t.to}`))?.to;
 
@@ -266,7 +277,10 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children: R
 
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
-      <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6 lg:px-8 max-md:border-b max-md:border-border/60 max-md:bg-canvas-top/90 max-md:px-0 max-md:pt-0 max-md:backdrop-blur-md dark:max-md:border-white/[0.05]">
+      <header
+        data-shell
+        className="sticky top-0 z-40 px-4 pt-3 sm:px-6 lg:px-8 max-md:border-b max-md:border-border/60 max-md:bg-canvas-top/90 max-md:px-0 max-md:pt-[env(safe-area-inset-top)] max-md:backdrop-blur-md dark:max-md:border-white/[0.05]"
+      >
         <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:h-14 md:grid-cols-[auto_minmax(0,1fr)_auto] md:rounded-full md:border md:border-border/80 md:bg-card/95 md:px-5 md:shadow-card md:backdrop-blur-md md:max-lg:gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-6">
           <Link
             to="/"
@@ -320,7 +334,22 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children: R
               }
             >
               {(close) => (
-                <div role="menu" aria-label="Account">
+                <div
+                  role="menu"
+                  aria-label="Account"
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+                    if (!items.length) return;
+                    e.preventDefault();
+                    const idx = items.indexOf(document.activeElement as HTMLElement);
+                    const next =
+                      e.key === "ArrowDown"
+                        ? items[(idx + 1) % items.length]
+                        : items[(idx - 1 + items.length) % items.length];
+                    next?.focus();
+                  }}
+                >
                   <div className="px-3 pb-2.5 pt-2">
                     <div className="truncate text-sm font-medium">{profile.name}</div>
                     <div className="truncate text-xs text-muted-foreground">{profile.email}</div>
@@ -380,16 +409,18 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children: R
                 aria-label={tab.label}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex min-w-0 flex-col items-center gap-0.5 rounded-full px-0.5 py-1.5 text-[11px] max-[380px]:text-[10px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "relative flex min-w-0 flex-col items-center gap-0.5 rounded-full px-0.5 py-1.5 text-[11px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   active ? "text-nav-pill-foreground" : "text-muted-foreground",
                 )}
               >
                 <tab.icon
+                  aria-hidden
                   size={18}
                   strokeWidth={active ? 2 : 1.75}
                   className="relative shrink-0"
                 />
-                <span className="relative max-w-full truncate">{tab.short}</span>
+                <span className="relative max-w-full truncate max-[380px]:hidden">{tab.short}</span>
+                <span className="relative hidden max-w-full truncate max-[380px]:inline">{tab.compact}</span>
               </Link>
             );
           })}
@@ -429,7 +460,7 @@ export function PageSkeleton() {
     <div aria-busy className="space-y-8">
       <div className="shimmer h-4 w-32" />
       <div className="shimmer h-12 w-full max-w-md" />
-      <div className="shimmer h-56 w-full rounded-[28px]" />
+      <div className="shimmer h-56 w-full rounded-2xl" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="shimmer h-32 rounded-xl" />

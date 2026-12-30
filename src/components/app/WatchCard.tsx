@@ -24,9 +24,9 @@ function StatusPill({ connected, loading }: { connected: boolean; loading: boole
 
 function Tile({ icon, label, value, unit }: { icon: ReactNode; label: string; value: string | undefined; unit: string }) {
   return (
-    <div className="min-w-0 rounded-2xl border-0 bg-card p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:p-4 md:shadow-none">
+    <div className="min-w-0 rounded-2xl border-0 bg-card p-3.5 shadow-mobile dark:bg-surface-mobile md:border md:p-4 md:shadow-none">
       <dt className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="shrink-0 text-royal">{icon}</span>
+        <span aria-hidden className="shrink-0 text-royal">{icon}</span>
         <span className="truncate">{label}</span>
       </dt>
       <dd className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
@@ -37,7 +37,7 @@ function Tile({ icon, label, value, unit }: { icon: ReactNode; label: string; va
   );
 }
 
-const spin = <LoaderCircle {...ic} className="animate-spin motion-reduce:animate-none" />;
+const spin = <LoaderCircle aria-hidden {...ic} className="animate-spin motion-reduce:animate-none" />;
 
 /** Smartwatch card on Scan & Log: connection status, the latest watch day and the connect, sync and sample actions. */
 export function WatchCard() {
@@ -123,9 +123,23 @@ export function WatchPill() {
   const w = useWatch();
   return (
     <div className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-border/80 bg-secondary/75 px-2.5 text-[11px] font-medium">
-      <span className={cn("size-1.5 shrink-0 rounded-full", w.connected ? "bg-zone-normal" : "bg-muted-foreground/60")} />
+      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", w.connected ? "bg-zone-normal" : "bg-muted-foreground/60")} />
       <span className="min-w-0 truncate text-muted-foreground">
-        {w.loading ? "Checking" : w.connected ? (w.lastSyncedAt ? `Synced ${fmtStamp(w.lastSyncedAt)}` : "Connected") : w.sampleShown ? "Sample data" : "Not Connected"}
+        {w.loading ? (
+          "Checking"
+        ) : w.connected ? (
+          w.lastSyncedAt ? (
+            <>
+              Synced <span className="num">{fmtStamp(w.lastSyncedAt)}</span>
+            </>
+          ) : (
+            "Connected"
+          )
+        ) : w.sampleShown ? (
+          "Sample data"
+        ) : (
+          "Not Connected"
+        )}
       </span>
       <span aria-hidden className="text-muted-foreground/50">·</span>
       {w.connected ? (
@@ -136,7 +150,7 @@ export function WatchPill() {
           aria-busy={w.syncing}
           className="tap relative inline-flex shrink-0 items-center gap-1 rounded-full font-medium text-primary outline-hidden transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45"
         >
-          {w.syncing && <LoaderCircle size={11} strokeWidth={2} className="animate-spin motion-reduce:animate-none" />}
+          {w.syncing && <LoaderCircle aria-hidden size={11} strokeWidth={2} className="animate-spin motion-reduce:animate-none" />}
           {w.syncing ? "Syncing" : "Sync"}
         </button>
       ) : (

@@ -1,9 +1,11 @@
 import { format } from "date-fns";
 import { ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { useReducedMotion } from "framer-motion";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { axisTicks, type TickFormat, type TimeWindow } from "@/lib/health/trends";
 import type { Zone } from "@/lib/health/types";
 import { ZONE_COLOR, ZONE_LABEL, ZONE_TINT } from "@/lib/health/zones";
+import { zoneText } from "./ZoneBadge";
 
 export interface TrendPoint {
   id: string;
@@ -55,6 +57,7 @@ export function TrendChart({
 }) {
   // Phones get a shorter chart, at most four date labels so they never collide, and a finger-sized area around each point.
   const phone = useIsMobile();
+  const reducedMotion = useReducedMotion();
   const chartHeight = phone ? Math.min(height, 260) : height;
   // Month-and-year labels are the widest, so a phone shows three of them.
   const ticks = axisTicks(window, ticksAs, phone ? (ticksAs === "MMM yyyy" ? 3 : 4) : 7);
@@ -74,7 +77,12 @@ export function TrendChart({
   }
 
   return (
-    <div style={{ height: chartHeight }} className="w-full [&_.recharts-surface]:overflow-visible [&_.recharts-wrapper]:outline-hidden">
+    <div
+      role="img"
+      aria-label={`Trend chart showing ${data.length} recorded readings.`}
+      style={{ height: chartHeight }}
+      className="w-full [&_.recharts-surface]:overflow-visible [&_.recharts-wrapper]:outline-hidden"
+    >
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
           <XAxis
@@ -113,6 +121,7 @@ export function TrendChart({
             stroke="var(--foreground)"
             strokeWidth={1.25}
             activeDot={false}
+            isAnimationActive={!reducedMotion}
             animationDuration={500}
             dot={(raw: unknown) => {
               const { cx, cy, payload } = raw as DotProps;
@@ -152,7 +161,7 @@ export function BandLegend({ items }: { items: { zone: Zone; range: string }[] }
       {items.map((item) => (
         <li key={item.zone} className="flex items-center gap-2">
           <span className="h-0 w-4 border-t border-dashed" style={{ borderColor: ZONE_COLOR[item.zone] }} />
-          <span style={{ color: ZONE_COLOR[item.zone] }} className="font-medium">
+          <span className={`${zoneText(item.zone)} font-medium`}>
             {ZONE_LABEL[item.zone]}
           </span>
           <span className="num">{item.range}</span>

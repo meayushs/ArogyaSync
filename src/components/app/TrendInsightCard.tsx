@@ -126,7 +126,7 @@ export function TrendInsightCard({
         <div aria-busy className="mt-4 grid gap-3">
           <div className="flex flex-wrap items-center gap-3 pb-4 border-b border-border/70">
             <Bone className="h-5 w-2/5 max-w-sm" />
-            <ArrowRight size={16} strokeWidth={1.5} className="text-muted-foreground/40" />
+            <ArrowRight aria-hidden size={16} strokeWidth={1.5} className="text-muted-foreground/40" />
             <Bone className="h-5 w-2/5 max-w-md" />
           </div>
           <div className="mt-1 grid gap-5 md:grid-cols-2 md:gap-8">
@@ -146,7 +146,10 @@ export function TrendInsightCard({
 
       {/* Provider error fallback inside the same calm card */}
       {payload && !waiting && result && !result.ok && (
-        <div className="mt-4 grid gap-3">
+        <div
+        role="alert"
+        className="mt-4 grid gap-3"
+      >
           <FailureLines reason={result.reason} detail={result.detail} />
           <button
             type="button"

@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  LoaderCircle,
   QrCode,
   RefreshCw,
   ShieldAlert,
@@ -142,6 +143,7 @@ export function EmergencyCareModal({
   const [sosRelation, setSosRelation] = useState("");
   const [sosPhone, setSosPhone] = useState("");
   const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const [pairCodeInput, setPairCodeInput] = useState("");
   const [caregiverLabelInput, setCaregiverLabelInput] = useState("");
@@ -257,11 +259,13 @@ export function EmergencyCareModal({
     );
   };
 
+  const unreadAlerts = cgQuery.data?.alerts.filter((a) => !a.acknowledged).length ?? 0;
+
   return (
     <RefinedModal
       open={open}
       onOpenChange={onOpenChange}
-      icon={<QrCode size={18} strokeWidth={1.75} className="text-primary" />}
+      icon={<QrCode aria-hidden size={18} strokeWidth={1.75} className="text-primary" />}
       title="Emergency QR & Caregiver Sync"
       description="Share only what you consent to in an emergency, and link a family caregiver for live missed-dose alerts."
       action="Close"
@@ -279,21 +283,30 @@ export function EmergencyCareModal({
           className="max-sm:grid max-sm:w-full max-sm:grid-cols-2"
           itemClassName="px-4 max-sm:px-2.5"
           options={[
-            { value: "qr", label: "Emergency QR Card", shortLabel: "QR Card", icon: <QrCode size={14} strokeWidth={1.75} /> },
+            { value: "qr", label: "Emergency QR Card", shortLabel: "QR Card", icon: <QrCode aria-hidden size={14} strokeWidth={1.75} /> },
             {
               value: "caregiver",
               label: (
                 <>
                   <span>Caregiver Live Sync</span>
-                  {(cgQuery.data?.alerts.filter((a) => !a.acknowledged).length ?? 0) > 0 && (
+                  {unreadAlerts > 0 && (
                     <span className="num ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-zone-danger-solid px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">
-                      {cgQuery.data?.alerts.filter((a) => !a.acknowledged).length}
+                      {unreadAlerts}
                     </span>
                   )}
                 </>
               ),
-              shortLabel: "Caregiver",
-              icon: <Bell size={14} strokeWidth={1.75} />,
+              shortLabel: (
+                <>
+                  <span>Caregiver</span>
+                  {unreadAlerts > 0 && (
+                    <span className="num ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-zone-danger-solid px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">
+                      {unreadAlerts}
+                    </span>
+                  )}
+                </>
+              ),
+              icon: <Bell aria-hidden size={14} strokeWidth={1.75} />,
             },
           ]}
         />
@@ -309,7 +322,14 @@ export function EmergencyCareModal({
         )}
 
         {tab === "qr" ? (
-          cardQuery.isLoading && !isDemo ? (
+          cardQuery.isError && !isDemo ? (
+            <div role="alert" className="grid gap-3 rounded-xl border border-zone-danger/30 bg-zone-danger-tint p-4 text-sm">
+              <p>Could not load your Emergency QR card right now.</p>
+              <button type="button" className={`${btnQuiet} justify-self-start`} onClick={() => void cardQuery.refetch()}>
+                Try again
+              </button>
+            </div>
+          ) : cardQuery.isLoading && !isDemo ? (
             <div aria-busy className="grid gap-5 md:grid-cols-[auto_minmax(0,1fr)]">
               <Bone className="mx-auto size-[168px] rounded-2xl" />
               <div className="grid gap-3">
@@ -456,9 +476,13 @@ export function EmergencyCareModal({
                   type="button"
                   disabled={busy || isDemo}
                   className={btnPrimary}
-                  onClick={() => void handleSaveCard()}
+                  onClick={() => {
+                    setBusyAction("save");
+                    void handleSaveCard().finally(() => setBusyAction(null));
+                  }}
                 >
-                  Save card
+                  {busyAction === "save" && <LoaderCircle aria-hidden {...ic} className="animate-spin motion-reduce:animate-none" />}
+                  {busyAction === "save" ? "Saving" : "Save card"}
                 </button>
               </div>
             </div>
@@ -467,7 +491,7 @@ export function EmergencyCareModal({
         ) : (
           <div className="space-y-5">
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl bg-card p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:border">
+              <div className="rounded-2xl bg-card p-4 shadow-mobile md:border md:shadow-none">
                 <h3 className="text-sm font-semibold">Share an invite code</h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   Create a one-time code for a trusted caregiver. When you skip a dose, their
@@ -477,38 +501,54 @@ export function EmergencyCareModal({
                   type="button"
                   disabled={busy || isDemo}
                   className={`${btnPrimary} mt-3`}
-                  onClick={() => void handleCreateInvite()}
+                  onClick={() => {
+                    setBusyAction("invite");
+                    void handleCreateInvite().finally(() => setBusyAction(null));
+                  }}
                 >
-                  <UserPlus {...ic} />
-                  Generate 6-char code
+                  {busyAction === "invite" ? <LoaderCircle aria-hidden {...ic} className="animate-spin motion-reduce:animate-none" /> : <UserPlus aria-hidden {...ic} />}
+                  {busyAction === "invite" ? "Generating" : "Generate 6-char code"}
                 </button>
               </div>
 
-              <form onSubmit={(e) => void handleAcceptInvite(e)} className="rounded-2xl bg-card p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:border">
+              <form
+                onSubmit={(e) => {
+                  setBusyAction("pair");
+                  void handleAcceptInvite(e).finally(() => setBusyAction(null));
+                }}
+                className="rounded-2xl bg-card p-4 shadow-mobile md:border md:shadow-none"
+              >
                 <h3 className="text-sm font-semibold">Pair as a caregiver</h3>
                 <div className="mt-2 grid gap-2">
-                  <input
-                    className={`${inputCls} num uppercase`}
-                    placeholder="Enter 6-char code"
-                    value={pairCodeInput}
-                    maxLength={10}
-                    disabled={isDemo}
-                    onChange={(e) => setPairCodeInput(e.target.value.toUpperCase())}
-                  />
-                  <input
-                    className={inputCls}
-                    placeholder="Your label (e.g. Daughter)"
-                    value={caregiverLabelInput}
-                    maxLength={60}
-                    disabled={isDemo}
-                    onChange={(e) => setCaregiverLabelInput(e.target.value)}
-                  />
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    Invite code
+                    <input
+                      className={`${inputCls} num uppercase`}
+                      placeholder="Enter 6-char code"
+                      value={pairCodeInput}
+                      maxLength={10}
+                      disabled={isDemo}
+                      onChange={(e) => setPairCodeInput(e.target.value.toUpperCase())}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    Your label (optional)
+                    <input
+                      className={inputCls}
+                      placeholder="e.g. Daughter"
+                      value={caregiverLabelInput}
+                      maxLength={60}
+                      disabled={isDemo}
+                      onChange={(e) => setCaregiverLabelInput(e.target.value)}
+                    />
+                  </label>
                   <button
                     type="submit"
                     disabled={busy || isDemo || pairCodeInput.trim().length < 6}
                     className={btnQuiet}
                   >
-                    Pair live
+                    {busyAction === "pair" && <LoaderCircle aria-hidden {...ic} className="animate-spin motion-reduce:animate-none" />}
+                    {busyAction === "pair" ? "Pairing" : "Pair live"}
                   </button>
                 </div>
               </form>
@@ -559,10 +599,15 @@ export function EmergencyCareModal({
                           disabled={busy}
                           className={`${btnQuiet} text-zone-danger`}
                           onClick={() => {
-                            void unlinkCg({ data: { linkId: link.id } }).then(() => {
-                              void queryClient.invalidateQueries({ queryKey: ["caregiver-state", userId] });
-                              toast("Caregiver link removed");
-                            });
+                            setBusy(true);
+                            void unlinkCg({ data: { linkId: link.id } })
+                              .then((res) => {
+                                if (!res.ok) throw new Error(res.reason);
+                                void queryClient.invalidateQueries({ queryKey: ["caregiver-state", userId] });
+                                toast("Caregiver link removed");
+                              })
+                              .catch(() => toast.error("Could not remove caregiver link."))
+                              .finally(() => setBusy(false));
                           }}
                         >
                           <Unlink {...ic} />
@@ -577,7 +622,14 @@ export function EmergencyCareModal({
 
             <div className="space-y-2">
               <h3 className="text-sm font-semibold">Live missed &amp; skipped dose alerts</h3>
-              {cgQuery.isLoading && !isDemo ? (
+              {cgQuery.isError && !isDemo ? (
+                <div role="alert" className="grid gap-2 rounded-xl border border-zone-danger/30 bg-zone-danger-tint p-3.5 text-sm">
+                  <p>Could not load caregiver connections and alerts.</p>
+                  <button type="button" className={`${btnQuiet} justify-self-start`} onClick={() => void cgQuery.refetch()}>
+                    Try again
+                  </button>
+                </div>
+              ) : cgQuery.isLoading && !isDemo ? (
                 <div aria-busy className="grid gap-2">
                   <Bone className="h-14 rounded-2xl" />
                 </div>
@@ -606,11 +658,17 @@ export function EmergencyCareModal({
                       ) : (
                         <button
                           type="button"
+                          disabled={busy}
                           className={btnQuiet}
                           onClick={() => {
-                            void ackAlert({ data: { alertId: alert.id } }).then(() => {
-                              void queryClient.invalidateQueries({ queryKey: ["caregiver-state", userId] });
-                            });
+                            setBusy(true);
+                            void ackAlert({ data: { alertId: alert.id } })
+                              .then((res) => {
+                                if (!res.ok) throw new Error(res.reason);
+                                void queryClient.invalidateQueries({ queryKey: ["caregiver-state", userId] });
+                              })
+                              .catch(() => toast.error("Could not acknowledge alert."))
+                              .finally(() => setBusy(false));
                           }}
                         >
                           Acknowledge

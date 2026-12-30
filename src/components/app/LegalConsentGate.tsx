@@ -49,7 +49,7 @@ export function LegalConsentGate({ onAccepted }: { onAccepted: () => void }) {
   return (
     <div className="auth-canvas relative isolate flex min-h-dvh w-full flex-col justify-center overflow-x-clip">
       <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
-      <header className="relative mx-auto flex w-full max-w-7xl items-center px-5 py-4 sm:px-10 sm:py-6 lg:px-16 lg:py-3">
+      <header data-shell className="relative mx-auto flex w-full max-w-7xl items-center px-5 py-4 pr-16 sm:px-10 sm:py-6 sm:pr-20 lg:px-16 lg:py-3">
         <span className="inline-flex min-h-11 items-center rounded-xl">
           <BrandLogo />
         </span>
@@ -66,8 +66,8 @@ export function LegalConsentGate({ onAccepted }: { onAccepted: () => void }) {
           transition={reduced ? { duration: 0 } : { duration: 0.32, ease: EASE }}
           className="auth-form rounded-2xl border p-6 sm:p-8"
         >
-          <div className="inline-flex size-10 items-center justify-center rounded-2xl border border-border bg-card/80 text-primary">
-            <ShieldCheck size={20} strokeWidth={1.75} />
+          <div className="inline-flex size-10 items-center justify-center rounded-2xl border border-border bg-card/80 text-primary max-md:border-0 max-md:bg-secondary">
+            <ShieldCheck aria-hidden size={20} strokeWidth={1.75} />
           </div>
           <h1 className="mt-4 font-brand text-2xl font-semibold leading-tight tracking-tight text-foreground">
             Review &amp; accept legal policies

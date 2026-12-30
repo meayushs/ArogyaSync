@@ -21,9 +21,10 @@ const ProfileOnboarding = lazy(() =>
 
 function GateFallback() {
   return (
-    <div className="auth-canvas relative isolate flex min-h-dvh w-full items-center justify-center">
+    <div role="status" className="auth-canvas relative isolate flex min-h-dvh w-full items-center justify-center">
       <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
-      <LoaderCircle size={24} className="animate-spin text-primary motion-reduce:animate-none" />
+      <LoaderCircle aria-hidden size={24} className="animate-spin text-primary motion-reduce:animate-none" />
+      <span className="sr-only">Loading ArogyaSync…</span>
     </div>
   );
 }

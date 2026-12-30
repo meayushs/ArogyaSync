@@ -1,5 +1,5 @@
 import * as Popover from "@radix-ui/react-popover";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { spring } from "@/lib/motion";
 import { caretCls } from "./Caret";
@@ -20,6 +20,7 @@ export function HoverPopover({
   label: string;
   children: (close: () => void) => ReactNode;
 }) {
+  const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
   // Read by the handlers below: a hover and a click can arrive before the card has re-rendered.
   const isOpen = useRef(false);
@@ -99,10 +100,10 @@ export function HoverPopover({
               }}
             >
               <motion.div
-                initial={{ opacity: 0, scale: 0.92 }}
+                initial={reduced ? false : { opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.92 }}
-                transition={spring}
+                exit={{ opacity: 0, scale: reduced ? 1 : 0.94 }}
+                transition={reduced ? { duration: 0 } : spring}
                 style={{ transformOrigin: "var(--radix-popover-content-transform-origin)" }}
                 className="z-50 w-64 rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-pop outline-hidden"
               >

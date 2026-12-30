@@ -274,7 +274,7 @@ function TrendsPage() {
                     onClick={() =>
                       go({ ...rangeSearch, ...filterSearch({ ...filters, metrics: [] }) })
                     }
-                    className={`${btnQuiet} h-8 px-3 text-xs max-md:h-10`}
+                    className={`${btnQuiet} h-8 px-3 text-xs`}
                   >
                     Back to Overall
                   </button>
@@ -297,16 +297,16 @@ function TrendsPage() {
           />
 
           {metricShown(filters, "bp") && (
-            <dl className="surface grid grid-cols-2 divide-y divide-border/70 overflow-hidden md:grid-cols-5 md:divide-x md:divide-y-0">
+            <dl className="surface grid grid-cols-2 overflow-hidden max-md:gap-px max-md:bg-border/60 md:grid-cols-5 md:divide-x md:divide-border/70">
               {stats.map((s) => (
-                <div key={s.label} className="bg-card px-5 py-5 max-md:last:col-span-2">
+                <div key={s.label} className="bg-transparent px-5 py-5 max-md:bg-card dark:max-md:bg-surface-mobile max-md:last:col-span-2 md:bg-card">
                   <dt className="font-brand text-xs font-medium text-muted-foreground">{s.label}</dt>
                   <dd className="mt-2 flex flex-wrap items-baseline gap-2">
                     <span
                       className={`num text-[1.75rem] font-bold leading-none ${
                         s.zone && Number(s.value) > 0
                           ? zoneText(s.zone)
-                          : s.zone === "danger"
+                          : s.zone && Number(s.value) === 0
                             ? "text-muted-foreground"
                             : "text-foreground"
                       }`}

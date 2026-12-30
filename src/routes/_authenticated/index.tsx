@@ -120,7 +120,7 @@ function Overview() {
     <div className="space-y-6 md:space-y-8">
       <section
         aria-label="Your record at a glance"
-        className="rounded-[28px] border border-border/80 bg-card p-5 shadow-card dark:bg-surface-mobile max-md:border-0 max-md:p-4 max-md:shadow-[0_1px_3px_rgba(15,23,42,0.05)] md:p-7 lg:p-8"
+        className="rounded-[28px] border border-border/80 bg-card p-5 shadow-card dark:bg-surface-mobile max-md:border-0 max-md:p-4 max-md:shadow-mobile md:p-7 lg:p-8"
       >
         {/* Top row: eyebrow + compact WatchPill + title on left, single-line Health Score pill + CTA on right */}
         <div className="flex flex-col gap-5 border-b border-border/70 pb-6 lg:flex-row lg:items-center lg:justify-between">
@@ -174,7 +174,7 @@ function Overview() {
                 </span>
               )}
             </div>
-            <Link to="/log" className={`${btnPrimary} h-11 shrink-0 px-5`}>
+            <Link to="/log" className={`${btnPrimary} no-print h-11 shrink-0 px-5`}>
               Add a record
               <ArrowRight {...ic} />
             </Link>
@@ -189,7 +189,7 @@ function Overview() {
               {measured}
             </dd>
             <dd className="mt-2 text-xs text-muted-foreground">
-              across {recorded} of {panels.length} panels
+              across <span className="num">{recorded}</span> of <span className="num">{panels.length}</span> panels
             </dd>
           </div>
           <div className="min-w-0 px-1 py-3.5 md:rounded-2xl md:border md:border-border/80 md:bg-card md:p-5">
@@ -197,7 +197,7 @@ function Overview() {
               <span>Outside range</span>
               {measured > inRange && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-zone-borderline-tint px-2.5 py-0.5 text-[11px] font-medium text-zone-borderline">
-                  <span aria-hidden className="size-1.5 rounded-full bg-chart-2" />
+                  <span aria-hidden className="size-1.5 rounded-full bg-zone-borderline" />
                   Review
                 </span>
               )}
@@ -206,18 +206,28 @@ function Overview() {
               {measured - inRange}
             </dd>
             <dd className="mt-2 text-xs text-muted-foreground">
-              {attention.length
-                ? `in ${attention.length} ${attention.length === 1 ? "panel" : "panels"}`
-                : "nothing to review"}
+              {attention.length ? (
+                <>
+                  in <span className="num">{attention.length}</span> {attention.length === 1 ? "panel" : "panels"}
+                </>
+              ) : (
+                "nothing to review"
+              )}
             </dd>
           </div>
           <div className="min-w-0 px-1 py-3.5 last:pb-0 md:rounded-2xl md:border md:border-border/80 md:bg-card md:p-5">
             <dt className="font-brand text-xs font-medium text-muted-foreground">Last updated</dt>
-            <dd className="num mt-2 truncate text-[1.6rem] font-bold leading-tight text-foreground">
+            <dd className="num mt-2 truncate text-[1.6rem] font-bold leading-tight text-foreground md:text-[1.35rem] lg:text-[1.6rem]">
               {latest ? fmtStamp(latest) : "None yet"}
             </dd>
             <dd className="mt-2 text-xs text-muted-foreground">
-              {measured ? `${inRange} of ${measured} in normal range` : "Ready for your first log"}
+              {measured ? (
+                <>
+                  <span className="num">{inRange}</span> of <span className="num">{measured}</span> in normal range
+                </>
+              ) : (
+                "Ready for your first log"
+              )}
             </dd>
           </div>
         </dl>
@@ -250,7 +260,7 @@ function Overview() {
                 type="submit"
                 aria-label="Send question to KayaSaiyam AI"
                 disabled={!questionDraft(question)}
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 max-md:size-10"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 max-md:size-11"
               >
                 <ArrowRight {...ic} />
               </button>
@@ -268,7 +278,7 @@ function Overview() {
                   <EmergencyQrTrigger onClick={() => setQrOpen(true)} />
                   <Link
                     to="/trends"
-                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-full px-3 font-brand text-[13px] font-medium text-primary outline-hidden transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:h-11"
+                    className="no-print inline-flex h-10 shrink-0 items-center gap-1 rounded-full px-3 font-brand text-[13px] font-medium text-primary outline-hidden transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:h-11"
                   >
                     View trends
                     <ArrowRight size={15} strokeWidth={1.75} aria-hidden />
@@ -313,7 +323,7 @@ function Overview() {
         <SectionHeader
           id="panel-cards-title"
           title="Your checkup, panel by panel"
-          subtitle="Seven panels with their latest values and a health summary"
+          subtitle={`${panels.length === 8 ? "Eight" : panels.length} panels with their latest values and a health summary`}
           className="mb-5"
         />
         <PanelCards panels={panels} active={active} />
@@ -338,7 +348,7 @@ function Overview() {
             title="Aligned with World Health Organization guidelines"
             subtitle="How systolic blood pressure readings are categorized"
           />
-          <dl className="mt-4 grid divide-y divide-slate-200/60 text-sm dark:divide-white/[0.06] md:gap-px md:divide-y-0 md:overflow-hidden md:rounded-lg md:border md:bg-border">
+          <dl className="mt-4 grid divide-y divide-border/70 text-sm md:gap-px md:divide-y-0 md:overflow-hidden md:rounded-lg md:border md:bg-border">
             {(
               [
                 ["normal", "< 125 mmHg"],

@@ -179,8 +179,8 @@ function EditableItemsForm({
   };
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3 dark:border-white/[0.06]">
+    <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border-0 bg-card p-4 shadow-mobile dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
         <div>
           <h3 className="text-sm font-semibold">
             {source === "photo_ai" ? "Review detected meal before saving" : "Review meal before saving"}
@@ -222,7 +222,7 @@ function EditableItemsForm({
         </label>
       </div>
 
-      <ul className="grid min-w-0 grid-cols-1 divide-y divide-slate-200/60 dark:divide-white/[0.06] md:gap-3 md:divide-y-0">
+      <ul className="grid min-w-0 grid-cols-1 divide-y divide-border/70 md:gap-3 md:divide-y-0">
         {items.map((item, idx) => (
           <li key={`${item.foodId ?? "ai"}-${idx}`} className="grid min-w-0 gap-3 border-0 bg-transparent px-0 py-3 first:pt-1 last:pb-1 md:rounded-xl md:border md:bg-secondary/35 md:p-3">
             <div className="flex items-start justify-between gap-2">
@@ -292,7 +292,7 @@ function EditableItemsForm({
             </div>
 
             <details className="text-xs">
-              <summary className="cursor-pointer select-none text-muted-foreground hover:text-foreground">
+              <summary className="flex cursor-pointer select-none items-center rounded-lg text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
                 Edit micronutrients (Iron, Calcium, Vit D, B12, Vit C, Zinc)
               </summary>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-6">
@@ -401,8 +401,30 @@ export function CalorieCounter() {
   const [amountMode, setAmountMode] = useState<"servings" | "grams">("servings");
   const [amount, setAmount] = useState<number>(1);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [dropdownOpen]);
+
+  useEffect(() => {
+    if (!confirmDeleteId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setConfirmDeleteId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmDeleteId]);
 
   // Pre-save review state (never auto-saved)
   const [draftItems, setDraftItems] = useState<CalorieItem[]>([]);
@@ -745,10 +767,10 @@ export function CalorieCounter() {
         </div>
 
         {inputMode === "manual" ? (
-          <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:bg-secondary/25 md:p-5 md:shadow-none">
+          <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border-0 bg-card p-4 shadow-mobile dark:bg-surface-mobile md:border md:bg-secondary/25 md:p-5 md:shadow-none">
             <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
               {/* Searchable Food Autocomplete */}
-              <div className="relative grid min-w-0 grid-cols-1 gap-1.5">
+              <div ref={searchBoxRef} className="relative grid min-w-0 grid-cols-1 gap-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="food-search" className="text-xs font-medium text-muted-foreground">
                     Search any food (vada pav, samosa, chaat, dal, roti, pizza…)
@@ -773,9 +795,16 @@ export function CalorieCounter() {
                   <Search size={15} strokeWidth={1.5} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <input
                     id="food-search"
+                    role="combobox"
+                    aria-expanded={dropdownOpen && !pickedFood}
+                    aria-controls="food-listbox"
+                    aria-autocomplete="list"
                     value={foodQuery}
                     placeholder="Type e.g. Vada pav, Samosa, Chaat, Biryani, Pizza, Dal…"
                     onFocus={() => setDropdownOpen(true)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setDropdownOpen(false);
+                    }}
                     onChange={(e) => {
                       setFoodQuery(e.target.value);
                       setPickedFood(null);
@@ -800,6 +829,7 @@ export function CalorieCounter() {
                 </div>
                 {dropdownOpen && !pickedFood && (
                   <ul
+                    id="food-listbox"
                     role="listbox"
                     aria-label="Matching foods"
                     className="absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-72 overflow-y-auto rounded-xl border bg-card p-1 shadow-lg"
@@ -810,7 +840,7 @@ export function CalorieCounter() {
                       </li>
                     ) : (
                       foodOptions.map((food) => (
-                        <li key={food.id}>
+                        <li key={food.id} role="option" aria-selected={false}>
                           <button
                             type="button"
                             onClick={() => {
@@ -984,6 +1014,8 @@ export function CalorieCounter() {
               ref={fileRef}
               type="file"
               accept={FOOD_ACCEPT}
+              aria-label="Upload meal photo"
+              tabIndex={-1}
               className="sr-only"
               onChange={(e) => {
                 void handlePhotoPick(e.target.files?.[0]);
@@ -995,6 +1027,8 @@ export function CalorieCounter() {
               type="file"
               accept={FOOD_ACCEPT}
               capture="environment"
+              aria-label="Capture meal photo with camera"
+              tabIndex={-1}
               className="sr-only"
               onChange={(e) => {
                 void handlePhotoPick(e.target.files?.[0]);
@@ -1039,9 +1073,17 @@ export function CalorieCounter() {
           <div className="min-w-0">
             <h3 className="break-words text-lg font-semibold tracking-tight">Nutrition Summary &amp; Diet Gap Analyzer</h3>
             <p className="break-words text-xs leading-relaxed text-muted-foreground">
-              {summaryWindow === "daily"
-                ? `Logged intake on ${selectedDate} vs ICMR-NIN adult RDA`
-                : `7-day rolling average across ${weekSummary.loggedDays} of 7 days ending ${selectedDate}`}
+              {summaryWindow === "daily" ? (
+                <>
+                  Logged intake on <span className="num">{selectedDate}</span> vs ICMR-NIN adult RDA
+                </>
+              ) : (
+                <>
+                  <span className="num">7</span>-day rolling average across{" "}
+                  <span className="num">{weekSummary.loggedDays}</span> of <span className="num">7</span> days ending{" "}
+                  <span className="num">{selectedDate}</span>
+                </>
+              )}
             </p>
           </div>
           <div className="flex w-full min-w-0 flex-col items-stretch gap-2 min-[460px]:flex-row min-[460px]:items-center sm:w-auto">
@@ -1069,7 +1111,7 @@ export function CalorieCounter() {
 
         {/* Macros + Calories */}
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
+          <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-mobile dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
             <div className="flex min-w-0 items-center justify-between gap-2">
               <span className="text-sm font-semibold">Energy &amp; Macronutrients</span>
               {(() => {
@@ -1101,15 +1143,17 @@ export function CalorieCounter() {
           </div>
 
           {/* Meal-wise Breakdown: borderless grouped list with inset dividers on mobile, 2×2 cards on desktop */}
-          <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
-            <span className="break-words text-sm font-semibold">Meal-wise breakdown ({selectedDate})</span>
+          <div className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 shadow-mobile dark:bg-surface-mobile md:border md:p-5 md:shadow-none">
+            <span className="break-words text-sm font-semibold">
+              Meal-wise breakdown (<span className="num">{selectedDate}</span>)
+            </span>
             <dl className="grid min-w-0 grid-cols-1 divide-y divide-border/70 md:grid-cols-2 md:gap-3 md:divide-y-0">
               {MEAL_TYPES.map((meal) => {
                 const entry = daySummary.byMeal[meal];
                 return (
                   <div
                     key={meal}
-                    className="flex min-w-0 items-center justify-between gap-3 border-0 bg-transparent px-0 py-3 first:pt-1 last:pb-1 transition-colors active:bg-slate-100/70 dark:active:bg-white/[0.04] md:block md:rounded-xl md:border md:bg-secondary/35 md:p-3 md:active:bg-transparent"
+                    className="flex min-w-0 items-center justify-between gap-3 border-0 bg-transparent px-0 py-3 first:pt-1 last:pb-1 md:block md:rounded-xl md:border md:bg-secondary/35 md:p-3"
                   >
                     <div className="min-w-0">
                       <dt className="font-brand text-sm font-medium text-foreground md:font-sans md:text-xs md:font-normal md:text-muted-foreground">
@@ -1196,15 +1240,20 @@ export function CalorieCounter() {
             <Bone className="h-24 rounded-2xl" />
           </div>
         ) : logsQuery.isError ? (
-          <p role="alert" className="text-sm text-zone-danger">
-            Calorie logs could not be loaded. Check your database connection and try again.
-          </p>
+          <div role="alert" className="grid gap-3 rounded-xl border border-zone-danger/30 bg-zone-danger-tint p-4 text-sm">
+            <p className="text-foreground">
+              Calorie logs could not be loaded. Check your connection and try again.
+            </p>
+            <button type="button" className={`${btnQuiet} justify-self-start`} onClick={() => void logsQuery.refetch()}>
+              Try again
+            </button>
+          </div>
         ) : filteredHistory.length === 0 ? (
           <p className="rounded-xl border border-dashed px-5 py-8 text-center text-sm text-muted-foreground">
             No meals logged yet. Search a food above or scan a meal photo to begin tracking.
           </p>
         ) : (
-          <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl border-0 bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:shadow-none">
+          <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl border-0 bg-card shadow-mobile dark:bg-surface-mobile md:border md:shadow-none">
             {filteredHistory.map((log) => (
               <li key={log.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                 <div className="min-w-0">
@@ -1237,12 +1286,24 @@ export function CalorieCounter() {
                   <button
                     type="button"
                     aria-label={`Delete ${MEAL_LABEL[log.mealType]} log`}
-                    onClick={() => void deleteLog(log.id)}
+                    onClick={() => setConfirmDeleteId(log.id)}
                     className={cn(btnQuiet, "h-9 px-3 text-zone-danger hover:text-zone-danger max-md:h-11")}
                   >
-                    <Trash2 size={14} strokeWidth={1.5} />
+                    <Trash2 aria-hidden size={14} strokeWidth={1.5} />
                     Delete
                   </button>
+                  {confirmDeleteId === log.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDeleteId(null);
+                        void deleteLog(log.id);
+                      }}
+                      className={cn(btnQuiet, "h-9 border-zone-danger/50 bg-zone-danger-tint px-3 text-zone-danger hover:text-zone-danger max-md:h-11")}
+                    >
+                      Confirm
+                    </button>
+                  )}
                 </div>
               </li>
             ))}

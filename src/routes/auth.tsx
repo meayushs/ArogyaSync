@@ -173,20 +173,22 @@ function AuthPage() {
   if (sent) {
     return (
       <AuthLayout mode={mode} onSwitch={() => switchMode(mode === "signup" ? "signin" : "signup")}>
-        <MailCheck size={24} strokeWidth={1.5} className="text-royal" />
-        <h2 className="mt-4 heading text-2xl leading-tight">Check your email</h2>
-        <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-          If an account exists, a password reset link is on its way to{" "}
-          <span className="num text-foreground">{email.trim()}</span>. Open it to choose a new
-          password.
-        </p>
-        <button
-          type="button"
-          className={`${btnPrimary} mt-6 w-full`}
-          onClick={() => switchMode("signin")}
-        >
-          Back to sign in
-        </button>
+        <ContentReveal key="sent">
+          <MailCheck aria-hidden size={24} strokeWidth={1.5} className="text-royal" />
+          <h2 className="mt-4 heading text-2xl leading-tight">Check your email</h2>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+            If an account exists, a password reset link is on its way to{" "}
+            <span className="break-words text-foreground">{email.trim()}</span>. Open it to choose a
+            new password.
+          </p>
+          <button
+            type="button"
+            className={`${btnPrimary} mt-6 h-12 w-full`}
+            onClick={() => switchMode("signin")}
+          >
+            Back to sign in
+          </button>
+        </ContentReveal>
       </AuthLayout>
     );
   }
@@ -213,8 +215,8 @@ function AuthPage() {
             </p>}
             <div className="mt-5 border-t pt-4 text-sm">
               <button type="button" disabled={busy || resending}
-                className="text-royal underline-offset-4 outline-hidden hover:underline focus-visible:underline disabled:opacity-60 max-md:inline-flex max-md:min-h-11 max-md:items-center"
-                onClick={() => switchMode("signin")}>Back to Login</button>
+                className="rounded-sm text-royal underline-offset-4 outline-hidden hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                onClick={() => switchMode("signin")}>Back to sign in</button>
             </div>
           </ContentReveal>
         ) : (
@@ -295,7 +297,7 @@ function AuthPage() {
                     href="/privacy?from=signin"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group inline-flex items-center gap-0.5 rounded-xs underline underline-offset-4 outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group inline-flex items-center gap-0.5 rounded-xs underline underline-offset-4 outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11"
                   >
                     Privacy Policy
                     <ArrowUpRight
@@ -310,7 +312,7 @@ function AuthPage() {
                     href="/terms?from=signin"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group inline-flex items-center gap-0.5 rounded-xs underline underline-offset-4 outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group inline-flex items-center gap-0.5 rounded-xs underline underline-offset-4 outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11"
                   >
                     Terms of Service
                     <ArrowUpRight
@@ -328,7 +330,7 @@ function AuthPage() {
               {mode === "forgot" ? (
                 <button
                   type="button"
-                  className="text-royal underline-offset-4 outline-hidden hover:underline focus-visible:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                  className="rounded-sm text-royal underline-offset-4 outline-hidden hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-11 max-md:items-center"
                   onClick={() => switchMode("signin")}
                 >
                   Back to sign in
@@ -336,7 +338,7 @@ function AuthPage() {
               ) : (
                 <button
                   type="button"
-                  className="text-muted-foreground underline-offset-4 outline-hidden hover:text-foreground hover:underline focus-visible:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                  className="rounded-sm text-muted-foreground underline-offset-4 outline-hidden hover:text-foreground hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-11 max-md:items-center"
                   onClick={() => switchMode("forgot")}
                 >
                   Forgot your password?

@@ -20,7 +20,7 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
     return (
       <div className="auth-canvas relative isolate flex min-h-dvh w-full flex-col justify-center overflow-x-clip">
         <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
-        <header className="relative mx-auto flex w-full max-w-7xl items-center px-5 py-4 sm:px-10 sm:py-6 lg:px-16 lg:py-3">
+        <header data-shell className="relative mx-auto flex w-full max-w-7xl items-center px-5 py-4 pr-16 sm:px-10 sm:py-6 sm:pr-20 lg:px-16 lg:py-3">
           <Link to="/" className="inline-flex min-h-11 items-center rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"><BrandLogo /></Link>
         </header>
         <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6"><ThemeToggle /></div>
@@ -46,7 +46,7 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
   }
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
-      <header>
+      <header data-shell>
         <div className="mx-auto flex h-18 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link
             to="/"
@@ -83,7 +83,7 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
           <ContentReveal page key={pathname}>{children}</ContentReveal>
         </div>
       </main>
-      <footer className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <footer data-shell className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <p className="border-t border-foreground/10 py-6 text-xs leading-relaxed text-muted-foreground">
           Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports
           conversations with your doctor and does not diagnose.
@@ -128,7 +128,7 @@ export function AuthField({
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={`h-12 w-full min-w-0 rounded-2xl border bg-card px-3.5 text-base outline-hidden md:text-[15px] transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-ring/20 ${error ? "border-zone-danger" : "border-input"} ${revealPassword ? "pr-12" : ""} ${className ?? ""}`}
+        className={`h-12 w-full min-w-0 rounded-2xl border bg-card px-3.5 text-base outline-hidden md:text-[15px] transition-colors placeholder:text-muted-foreground/85 focus:border-primary focus:ring-2 focus:ring-ring/20 ${error ? "border-zone-danger" : "border-input"} ${revealPassword ? "pr-12" : ""} ${className ?? ""}`}
         {...input}
         type={revealPassword && visible ? "text" : input.type}
       />

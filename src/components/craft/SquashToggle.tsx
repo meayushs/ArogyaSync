@@ -15,15 +15,15 @@ export interface SquashToggleOption<T extends string> {
 }
 
 interface IndicatorRect {
-  x: number;
-  width: number;
+  left: number;
+  right: number;
 }
 
 /**
  * Unified sliding segmented control used across ArogyaSync:
  * - `tone="neutral"` (Tier 2 default): recessed track + elevated neutral card thumb matching Scan & Log's `Lab report | Prescription`.
  * - `tone="theme"` (Tier 1 only): solid theme-colored pill (`#394988` Light / `#AED5F5` Dark) for page sub-section navigation.
- * Measures the active item via ResizeObserver so sliding stays accurate on click, resize, and breakpoint changes.
+ * Animates GPU-composited `clip-path` so corners stay razor-sharp with zero layout reflow.
  */
 export function SquashToggle<T extends string>({
   options,
@@ -56,15 +56,18 @@ export function SquashToggle<T extends string>({
   const prevValueRef = useRef<string>(value);
 
   const measure = useCallback(() => {
+    const track = trackRef.current;
     const btn = value ? itemRefs.current.get(value) : null;
-    if (!btn || !btn.offsetWidth) {
+    if (!track || !btn || !btn.offsetWidth || !track.offsetWidth) {
       setRect(null);
       return;
     }
+    const left = Math.max(0, btn.offsetLeft);
+    const right = Math.max(0, track.offsetWidth - (btn.offsetLeft + btn.offsetWidth));
     setRect((old) =>
-      old && Math.abs(old.x - btn.offsetLeft) < 0.25 && Math.abs(old.width - btn.offsetWidth) < 0.25
+      old && Math.abs(old.left - left) < 0.25 && Math.abs(old.right - right) < 0.25
         ? old
-        : { x: btn.offsetLeft, width: btn.offsetWidth },
+        : { left, right },
     );
   }, [value]);
 
@@ -94,6 +97,24 @@ export function SquashToggle<T extends string>({
   const isTheme = tone === "theme";
   const isTablist = role === "tablist";
 
+  const handleKeyNav = (e: React.KeyboardEvent, idx: number) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End") return;
+    if (!options.length) return;
+    e.preventDefault();
+    const nextIdx =
+      e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? options.length - 1
+          : e.key === "ArrowRight"
+            ? (idx + 1) % options.length
+            : (idx - 1 + options.length) % options.length;
+    const next = options[nextIdx];
+    if (!next) return;
+    onChange(next.value);
+    itemRefs.current.get(next.value)?.focus();
+  };
+
   return (
     <div
       ref={trackRef}
@@ -109,28 +130,23 @@ export function SquashToggle<T extends string>({
         <motion.span
           aria-hidden="true"
           initial={false}
-          animate={{ x: rect.x, width: rect.width }}
+          animate={{
+            clipPath: `inset(0 ${rect.right.toFixed(1)}px 0 ${rect.left.toFixed(1)}px round 9999px)`,
+          }}
           transition={animateSlide && !reduced ? springSnappy : { duration: 0 }}
-          className="pointer-events-none absolute inset-y-1 left-0"
-          style={{ willChange: "transform, width" }}
-        >
-          <motion.span
-            key={value}
-            initial={animateSlide && !reduced ? { scaleX: 1.12, scaleY: 0.86 } : false}
-            animate={{ scaleX: 1, scaleY: 1 }}
-            transition={reduced ? { duration: 0 } : springSnappy}
-            className={cn(
-              "block h-full w-full rounded-full",
-              isTheme
-                ? "bg-nav-pill ring-1 ring-nav-pill-border/60"
-                : "border-0 bg-card shadow-card md:border",
-            )}
-          />
-        </motion.span>
+          className={cn(
+            "pointer-events-none absolute inset-x-0 inset-y-1 rounded-full",
+            isTheme
+              ? "bg-nav-pill ring-1 ring-inset ring-nav-pill-border/60"
+              : "border-0 bg-card shadow-card md:border",
+          )}
+          style={{ willChange: "clip-path" }}
+        />
       )}
 
-      {options.map((option) => {
+      {options.map((option, idx) => {
         const active = option.value === value;
+        const focusable = active || (!value && idx === 0);
         return (
           <motion.button
             key={option.value}
@@ -140,11 +156,13 @@ export function SquashToggle<T extends string>({
             {...(idPrefix ? { id: `${idPrefix}-${option.value}` } : {})}
             type="button"
             role={isTablist ? "tab" : "radio"}
+            tabIndex={focusable ? 0 : -1}
             {...(isTablist ? { "aria-selected": active } : { "aria-checked": active })}
             {...(option.controls ? { "aria-controls": option.controls } : {})}
             {...(option.ariaLabel ? { "aria-label": option.ariaLabel } : {})}
             onClick={() => onChange(option.value)}
-            {...(reduced ? {} : { whileTap: { scaleX: 1.05, scaleY: 0.92 } })}
+            onKeyDown={(e) => handleKeyNav(e, idx)}
+            {...(reduced ? {} : { whileTap: { scaleX: 1.04, scaleY: 0.94 } })}
             transition={reduced ? { duration: 0 } : springSnappy}
             className={cn(
               "tap relative inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",

@@ -539,7 +539,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
             subtitle="A running conversation that knows your record and remembers what you asked before"
           />
           {profile.name && (
-            <span className="shrink-0 rounded-full border border-border/70 bg-secondary/75 px-3 py-1 font-brand text-[11px] font-medium text-muted-foreground">
+            <span className="max-w-full truncate rounded-full border border-border/70 bg-secondary/75 px-3 py-1 font-brand text-[11px] font-medium text-muted-foreground">
               Active member: {profile.name}
             </span>
           )}
@@ -574,7 +574,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                 <div>{fmtStamp(note.at)}</div>
               </div>
               <div className="min-w-0">
-                <p className="heading text-xl leading-snug">{note.question}</p>
+                <p className="heading break-words text-xl leading-snug">{note.question}</p>
                 {note.attachment && (
                   <span data-attachment-badge className="mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full border bg-secondary/60 py-1 pl-2 pr-2.5 text-xs text-muted-foreground">
                     {note.attachment.pdf ? <FileText size={13} strokeWidth={1.5} className="shrink-0" /> : <ImageIcon size={13} strokeWidth={1.5} className="shrink-0" />}
@@ -592,12 +592,16 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                   }
                   className="mt-4"
                 >
-                  {note.answer && <Reply text={note.answer} />}
+                  {note.answer && (
+                    <div aria-live="polite">
+                      <Reply text={note.answer} />
+                    </div>
+                  )}
                   {note.actions && note.actions.length > 0 && (
-                    <div className="mt-4 space-y-3 rounded-2xl border border-border/80 bg-secondary/50 p-4">
+                    <div className="mt-4 space-y-3 rounded-2xl border border-border/80 bg-secondary/50 p-4 max-md:border-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-brand text-[11px] font-medium uppercase tracking-[0.05em] text-primary">
-                          <Check size={13} strokeWidth={2.25} className="text-zone-normal" />
+                          <Check aria-hidden size={13} strokeWidth={2.25} className="text-zone-normal" />
                           Logged actions
                         </span>
                         <span className="font-brand text-[11px] text-muted-foreground">
@@ -608,14 +612,14 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                         {note.actions.map((act) => (
                           <li
                             key={act.id}
-                            className="flex items-start gap-2.5 text-sm"
+                            className="flex min-w-0 items-start gap-2.5 text-sm"
                           >
                             {act.kind === "meal" ? (
-                              <Utensils size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-primary" />
+                              <Utensils aria-hidden size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-primary" />
                             ) : (
-                              <Pill size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-primary" />
+                              <Pill aria-hidden size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-primary" />
                             )}
-                            <span className={act.undone ? "line-through text-muted-foreground" : "text-foreground"}>
+                            <span className={act.undone ? "min-w-0 break-words line-through text-muted-foreground" : "min-w-0 break-words text-foreground"}>
                               <span className="font-medium capitalize text-muted-foreground">{act.kind}:</span>{" "}
                               {act.label}
                               {act.ambiguousTime && !act.undone && (
@@ -682,7 +686,7 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
           ))}
         </AnimatePresence>
       </ol>
-      <div className="pointer-events-none sticky bottom-[calc(5.1rem+env(safe-area-inset-bottom))] z-10 bg-gradient-to-t from-card via-card/85 to-transparent px-3 pb-3 pt-6 md:hidden">
+      <div className="pointer-events-none sticky bottom-[calc(5.1rem+env(safe-area-inset-bottom))] z-10 bg-gradient-to-t from-card via-card/85 to-transparent px-3 pb-3 pt-6 dark:max-md:from-surface-mobile dark:max-md:via-surface-mobile/85 md:hidden">
         <div className="pointer-events-auto">{composer("kaya-question-phone", true)}</div>
       </div>
     </section>

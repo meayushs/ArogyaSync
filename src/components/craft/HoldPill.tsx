@@ -2,10 +2,10 @@ import {
   animate,
   motion,
   useMotionValue,
-  useTransform,
+  useReducedMotion,
   type AnimationPlaybackControls,
 } from "framer-motion";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -25,8 +25,9 @@ export function HoldPill({
   seconds?: number;
   className?: string;
 }) {
+  const reduced = useReducedMotion();
+  const hintId = useId();
   const progress = useMotionValue(0);
-  const width = useTransform(progress, (v) => `${v * 100}%`);
   const run = useRef<AnimationPlaybackControls | null>(null);
   const holding = useRef(false);
 
@@ -36,6 +37,21 @@ export function HoldPill({
     if (disabled || holding.current) return;
     holding.current = true;
     run.current?.stop();
+    if (reduced) {
+      progress.set(1);
+      run.current = animate(progress, 1, {
+        duration: seconds,
+        ease: "linear",
+        onComplete: () => {
+          if (holding.current) {
+            holding.current = false;
+            onConfirm();
+            progress.set(0);
+          }
+        },
+      });
+      return;
+    }
     run.current = animate(progress, 1, {
       duration: seconds * (1 - progress.get()),
       ease: "linear",
@@ -53,7 +69,8 @@ export function HoldPill({
     if (!holding.current) return;
     holding.current = false;
     run.current?.stop();
-    run.current = animate(progress, 0, spring);
+    if (reduced) progress.set(0);
+    else run.current = animate(progress, 0, spring);
   };
 
   return (
@@ -61,6 +78,7 @@ export function HoldPill({
       type="button"
       disabled={disabled}
       title="Press and hold"
+      aria-describedby={hintId}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         start();
@@ -84,9 +102,12 @@ export function HoldPill({
     >
       <motion.span
         aria-hidden
-        style={{ width }}
-        className="absolute inset-y-0 left-0 bg-zone-danger/20"
+        style={{ scaleX: progress, transformOrigin: "left" }}
+        className="absolute inset-0 bg-zone-danger/20"
       />
+      <span id={hintId} className="sr-only">
+        Press and hold for {seconds} seconds to confirm.
+      </span>
       <span className="relative inline-flex items-center gap-2">
         {icon}
         {label}

@@ -103,7 +103,7 @@ export function HistoryLedger({
         <OriginMenu
           label="Filter records"
           trigger={
-            <button type="button" className={btnQuiet}>
+            <button type="button" aria-label={`Filter records: ${active?.label ?? "All records"}`} className={btnQuiet}>
               <ListFilter {...ic} />
               <span className="hidden sm:inline">{active?.label}</span>
               <ChevronDown size={14} strokeWidth={1.5} className="text-muted-foreground" />
@@ -122,7 +122,7 @@ export function HistoryLedger({
       {rows.length === 0 ? (
         <div className="px-6 py-14 text-center text-sm text-muted-foreground">
           {entries.length === 0 ? "No records yet. Log a reading or scan a report above." : "No records match this search."}
-          {entries.length > 0 && <button type="button" className={`${btnQuiet} mt-3 min-h-11`} onClick={() => { onQuery(""); onFilter("all"); }}>Reset search and filters</button>}
+          {entries.length > 0 && <button type="button" className={`${btnQuiet} mx-auto mt-3 flex min-h-11`} onClick={() => { onQuery(""); onFilter("all"); }}>Reset search and filters</button>}
         </div>
       ) : (
         <ul>
@@ -251,7 +251,7 @@ function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
     }
   }
   return (
-    <div className="mx-4 mb-4 rounded-xl border border-border/70 bg-secondary/75 px-4 py-3 sm:mx-6 sm:ml-[4.5rem]">
+    <div className="mx-4 mb-4 rounded-xl border border-border/70 bg-secondary/75 px-4 py-3 max-md:border-0 sm:mx-6 sm:ml-[4.5rem]">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
         {cells.map((c) => (
           <div key={c.label}>
@@ -260,7 +260,7 @@ function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
           </div>
         ))}
       </dl>
-      {entry.kind === "vitals" && entry.note && <p className="mt-3 border-t pt-3 text-sm text-muted-foreground">{entry.note}</p>}
+      {entry.kind === "vitals" && entry.note && <p className="mt-3 break-words border-t pt-3 text-sm text-muted-foreground">{entry.note}</p>}
     </div>
   );
 }

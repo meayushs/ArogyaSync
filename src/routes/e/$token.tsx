@@ -7,6 +7,20 @@ import type { PublicEmergencyCard } from "@/lib/health/emergency";
 
 export const Route = createFileRoute("/e/$token")({
   loader: ({ params }) => fetchPublicEmergencyCard({ data: params.token }),
+  pendingComponent: () => (
+    <div className="flex min-h-dvh w-full items-center justify-center bg-background p-4">
+      <div aria-busy className="h-80 w-full max-w-[440px] shimmer rounded-3xl" />
+    </div>
+  ),
+  errorComponent: () => (
+    <div className="flex min-h-dvh w-full items-center justify-center bg-background p-4 text-center">
+      <div role="alert" className="w-full max-w-[440px] rounded-3xl border bg-card p-6 shadow-pop">
+        <ShieldAlert aria-hidden size={28} strokeWidth={1.75} className="mx-auto text-zone-danger" />
+        <h1 className="heading mt-3 text-xl">Temporarily unavailable</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Could not load this emergency card right now. In an emergency, call <strong className="num text-foreground">112</strong>.</p>
+      </div>
+    </div>
+  ),
   head: () => ({
     meta: [
       { title: "Emergency Health Card — ArogyaSync" },
@@ -25,7 +39,7 @@ function EmergencyPublicPage() {
 
   return (
     <div className="flex min-h-dvh w-full flex-col bg-background text-foreground">
-      <header className="mx-auto flex w-full max-w-[440px] items-center justify-between px-4 py-3.5">
+      <header data-shell className="mx-auto flex w-full max-w-[440px] items-center justify-between px-4 py-3.5">
         <Link
           to="/auth"
           className="inline-flex min-h-11 items-center rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -70,19 +84,28 @@ function EmergencyPublicPage() {
         )}
       </main>
 
-      <footer className="mx-auto flex w-full max-w-[440px] flex-col items-center gap-2 px-4 pb-6 pt-2 text-center text-xs text-muted-foreground">
+      <footer data-shell className="mx-auto flex w-full max-w-[440px] flex-col items-center gap-2 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-center text-xs text-muted-foreground">
         <p className="leading-relaxed">
-          Assistive care coordination record · Mumbai (ap-south-1). Verify directly with patient or
-          clinician.
+          Assistive care coordination record ·{" "}
+          <span className="whitespace-nowrap">Mumbai (ap-south-1)</span>. Verify directly with
+          patient or clinician.
         </p>
         <p className="text-[11px] opacity-85">
           ArogyaSync Emergency Health Card. Read-only public view for emergency responders.
         </p>
-        <div className="flex items-center gap-4 pt-0.5 font-brand text-[11px] font-medium">
-          <Link to="/privacy" search={{ from: "auth" }} className="hover:text-primary">
+        <div className="flex items-center gap-2 pt-0.5 font-brand text-[11px] font-medium">
+          <Link
+            to="/privacy"
+            search={{ from: "auth" }}
+            className="inline-flex min-h-11 items-center rounded-full px-3 outline-hidden transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          >
             Privacy
           </Link>
-          <Link to="/terms" search={{ from: "auth" }} className="hover:text-primary">
+          <Link
+            to="/terms"
+            search={{ from: "auth" }}
+            className="inline-flex min-h-11 items-center rounded-full px-3 outline-hidden transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          >
             Terms
           </Link>
         </div>
@@ -175,11 +198,11 @@ function EmergencyCardBody({ card }: { card: PublicEmergencyCard }) {
               {card.medications && card.medications.length > 0 ? (
                 <ul className="divide-y divide-border/80">
                   {card.medications.map((m, idx) => (
-                    <li key={`${m.name}-${idx}`} className="py-2 text-sm first:pt-0 last:pb-0">
+                    <li key={`${m.name}-${idx}`} className="py-2 text-sm break-words first:pt-0 last:pb-0">
                       <span className="font-medium text-foreground">{m.name}</span>
                       <span className="text-muted-foreground">
                         {" · "}
-                        {m.dosage} · {m.mealTiming}
+                        <span className="num">{m.dosage}</span> · {m.mealTiming}
                       </span>
                     </li>
                   ))}

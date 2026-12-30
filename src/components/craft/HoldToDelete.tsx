@@ -1,6 +1,6 @@
-import { animate, motion, useMotionValue, useTransform, type AnimationPlaybackControls } from "framer-motion";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls } from "framer-motion";
 import { Trash2 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { spring } from "@/lib/motion";
 
 const HOLD_SECONDS = 1.2;
@@ -9,6 +9,8 @@ const C = 2 * Math.PI * R;
 
 /** Deletes only after a full 1.2s press; releasing early springs the ring back to empty. */
 export function HoldToDelete({ onConfirm, label }: { onConfirm: () => void; label: string }) {
+  const reduced = useReducedMotion();
+  const hintId = useId();
   const progress = useMotionValue(0);
   const offset = useTransform(progress, (v) => C * (1 - v));
   const tint = useTransform(progress, [0, 1], [0, 1]);
@@ -37,13 +39,15 @@ export function HoldToDelete({ onConfirm, label }: { onConfirm: () => void; labe
     if (!holding.current) return;
     holding.current = false;
     run.current?.stop();
-    run.current = animate(progress, 0, spring);
+    if (reduced) progress.set(0);
+    else run.current = animate(progress, 0, spring);
   };
 
   return (
     <button
       type="button"
       aria-label={`Hold to delete ${label}`}
+      aria-describedby={hintId}
       title="Press and hold to delete"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -77,7 +81,10 @@ export function HoldToDelete({ onConfirm, label }: { onConfirm: () => void; labe
           style={{ strokeDashoffset: offset }}
         />
       </svg>
-      <Trash2 size={15} strokeWidth={1.5} className="relative" />
+      <span id={hintId} className="sr-only">
+        Press and hold for {HOLD_SECONDS} seconds to delete.
+      </span>
+      <Trash2 aria-hidden size={15} strokeWidth={1.5} className="relative" />
     </button>
   );
 }

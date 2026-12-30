@@ -1,5 +1,5 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { spring } from "@/lib/motion";
@@ -26,6 +26,7 @@ export function OriginMenu({
   align?: "start" | "center" | "end";
   label: string;
 }) {
+  const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
   const selectable = items.some((i) => i.checked !== undefined);
   return (
@@ -43,10 +44,10 @@ export function OriginMenu({
               aria-label={label}
             >
               <motion.div
-                initial={{ opacity: 0, scale: 0.92 }}
+                initial={reduced ? false : { opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.92 }}
-                transition={spring}
+                exit={{ opacity: 0, scale: reduced ? 1 : 0.94 }}
+                transition={reduced ? { duration: 0 } : spring}
                 style={{ transformOrigin: "var(--radix-dropdown-menu-content-transform-origin)" }}
                 className="z-50 min-w-52 rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-pop outline-hidden"
               >

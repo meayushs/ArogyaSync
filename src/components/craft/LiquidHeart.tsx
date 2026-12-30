@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { useId } from "react";
 import type { Zone } from "@/lib/health/types";
 import { ZONE_COLOR, ZONE_LABEL, ZONE_TINT } from "@/lib/health/zones";
@@ -35,6 +35,7 @@ export function LiquidHeart({
   /** Calm empty/no-data outline with zero colored fill. */
   neutral?: boolean;
 }) {
+  const reduced = useReducedMotion();
   const clipId = useId();
   const color = neutral ? "var(--muted-foreground)" : ZONE_COLOR[zone];
   const clamped = neutral ? 0 : Math.min(1, Math.max(0, level));
@@ -66,7 +67,11 @@ export function LiquidHeart({
           }}
         />
         {!neutral && (
-          <motion.g initial={false} animate={{ y }} transition={springSoft}>
+          <motion.g
+            initial={false}
+            animate={{ y }}
+            transition={reduced ? { duration: 0 } : springSoft}
+          >
             <path
               className="wave-back"
               d={wave100(3.5)}

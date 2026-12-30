@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Mic, Square } from "lucide-react";
 import { IconMorph } from "@/components/craft/IconMorph";
 import { TactileRadio } from "@/components/craft/TactileRadio";
@@ -75,6 +76,23 @@ export function SpeechInput({
     return () => abortCurrent();
   }, []);
 
+  useEffect(() => {
+    if (!listening) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      clearTimer();
+      setListening(false);
+      setInterim("");
+      try {
+        recognition.current?.stop();
+      } catch {
+        // Ignore stop error on unmounted/ended recognition instance.
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [listening]);
+
   const stop = () => {
     clearTimer();
     setListening(false);
@@ -148,9 +166,11 @@ export function SpeechInput({
     <div
       className={`grid gap-4 min-w-0 ${listening && scrim ? "relative z-50 rounded-2xl bg-card p-4" : ""}`}
     >
-      {listening && scrim && (
-        <span aria-hidden="true" className="task-scrim pointer-events-none fixed inset-0 -z-10 bg-scrim" />
-      )}
+      {listening && scrim && typeof document !== "undefined" &&
+        createPortal(
+          <span aria-hidden="true" className="task-scrim pointer-events-none fixed inset-0 z-40 bg-scrim" />,
+          document.body,
+        )}
       <TactileRadio
         label="Voice language"
         value={language}
@@ -175,7 +195,7 @@ export function SpeechInput({
           className={`${btnQuiet} min-h-12 shrink-0 max-sm:w-full max-sm:justify-center ${listening ? "ring-2 ring-primary/20" : ""}`}
         >
           <IconMorph state={listening ? "listening" : "idle"}>
-            {listening ? <Square size={18} /> : <Mic size={18} />}
+            {listening ? <Square aria-hidden size={18} /> : <Mic aria-hidden size={18} />}
           </IconMorph>{" "}
           {listening ? "Stop listening" : "Start listening"}
         </button>

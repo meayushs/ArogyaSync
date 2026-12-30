@@ -126,23 +126,21 @@ export function LegalConsentCheckboxes({
               aria-describedby={highlighted ? `auth-legal-hint-${doc}` : undefined}
               onCheckedChange={() => handleToggle(doc, checked, setChecked)}
               className={cn(
-                "grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+                "tap relative grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
                 checked
                   ? "border-[var(--auth-control)] bg-[var(--auth-control)] text-[var(--auth-control-ink)]"
                   : unlocked
-                    ? "border-[#394988]/40 bg-card hover:border-[var(--auth-control)] dark:border-slate-500"
-                    : "cursor-not-allowed border-[#394988]/25 bg-card/60 dark:border-slate-600",
+                    ? "border-[var(--auth-control)]/45 bg-card hover:border-[var(--auth-control)]"
+                    : "cursor-not-allowed border-border bg-card/60",
               )}
             >
               <CheckboxPrimitive.Indicator className="grid place-items-center text-current">
-                <Check size={12} strokeWidth={2.75} />
+                <Check aria-hidden size={12} strokeWidth={2.75} />
               </CheckboxPrimitive.Indicator>
             </CheckboxPrimitive.Root>
 
             <span className="font-brand text-[13px] font-normal leading-snug text-[var(--auth-ink)]">
               <span
-                role="button"
-                tabIndex={-1}
                 onClick={() => handleToggle(doc, checked, setChecked)}
                 className={cn("select-none", unlocked ? "cursor-pointer" : "cursor-not-allowed")}
               >
@@ -154,7 +152,7 @@ export function LegalConsentCheckboxes({
                 rel="noopener noreferrer"
                 onClick={() => handleOpenLink(doc)}
                 className={cn(
-                  "auth-switch group inline-flex items-center gap-0.5 rounded-xs font-semibold underline underline-offset-4 outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "auth-switch group inline-flex items-center gap-0.5 rounded-xs font-semibold underline underline-offset-4 outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11",
                   highlighted && "text-[var(--auth-control)] ring-2 ring-[var(--auth-control)]/30",
                 )}
               >

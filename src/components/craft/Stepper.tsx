@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Fragment } from "react";
 import { springSnappy } from "@/lib/motion";
@@ -17,6 +17,7 @@ export function Stepper({
   label: string;
   className?: string;
 }) {
+  const reduced = useReducedMotion();
   return (
     <ol aria-label={label} className={cn("flex items-center gap-2 sm:gap-3 max-md:items-start max-md:justify-center", className)}>
       {steps.map((step, i) => {
@@ -32,7 +33,7 @@ export function Stepper({
                   className="block h-full origin-left bg-zone-normal"
                   initial={false}
                   animate={{ scaleX: i <= current ? 1 : 0 }}
-                  transition={springSnappy}
+                  transition={reduced ? { duration: 0 } : springSnappy}
                 />
               </li>
             )}
@@ -45,19 +46,19 @@ export function Stepper({
                 {state === "done" ? (
                   <motion.span
                     key="done"
-                    initial={{ scale: 0.4, opacity: 0 }}
+                    initial={reduced ? false : { scale: 0.4, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
-                    transition={springSnappy}
+                    transition={reduced ? { duration: 0 } : springSnappy}
                     className="text-zone-normal"
                   >
-                    <Check size={15} strokeWidth={2.5} />
+                    <Check aria-hidden size={15} strokeWidth={2.5} />
                   </motion.span>
                 ) : (
                   <motion.span
                     key="dot"
                     initial={false}
                     animate={{ scale: state === "active" ? 1 : 0.85 }}
-                    transition={springSnappy}
+                    transition={reduced ? { duration: 0 } : springSnappy}
                     className={cn(
                       "block size-3.5 rounded-full",
                       state === "active" ? "bg-primary" : "border-2 border-input",

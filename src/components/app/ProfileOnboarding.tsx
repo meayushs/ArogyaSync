@@ -43,7 +43,7 @@ import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const tileBase =
-  "relative inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm outline-hidden transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring";
+  "relative inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring";
 const tileOff =
   "border-border/85 bg-card font-medium text-foreground hover:border-primary/45 hover:bg-secondary/50";
 const tileOn =
@@ -290,7 +290,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
   return (
     <div className="auth-canvas relative isolate flex min-h-dvh w-full flex-col justify-center overflow-x-clip">
       <div aria-hidden="true" className="auth-wave pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
-      <header className="relative mx-auto flex w-full max-w-7xl items-center px-5 py-4 sm:px-10 sm:py-6 lg:px-16 lg:py-3">
+      <header data-shell className="relative mx-auto flex w-full max-w-7xl items-center px-5 py-4 pr-16 sm:px-10 sm:py-6 sm:pr-20 lg:px-16 lg:py-3">
         <span className="inline-flex min-h-11 items-center rounded-xl">
           <BrandLogo />
         </span>
@@ -326,8 +326,8 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
               className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
             >
               <div
-                className="h-full rounded-full bg-primary transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                style={{ width: `${pct}%` }}
+                className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                style={{ transform: `scaleX(${pct / 100})` }}
               />
             </div>
           </div>
@@ -544,8 +544,8 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                               }
                               className={cn(tileBase, "justify-between px-3 text-left text-[13px]", on ? tileOn : tileOff)}
                             >
-                              <span className="truncate">{c}</span>
-                              {on && <Check size={14} strokeWidth={2.5} className="shrink-0 text-primary" />}
+                              <span className="min-w-0 break-words leading-snug">{c}</span>
+                              {on && <Check aria-hidden size={14} strokeWidth={2.5} className="shrink-0 text-primary" />}
                             </button>
                           );
                         })}
@@ -665,10 +665,18 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
                         )}
                       </div>
                       {photoProblem && (
-                        <p role="alert" className="flex items-start gap-2 rounded-xl border border-zone-danger/30 bg-zone-danger-tint px-3 py-2 text-xs leading-relaxed text-foreground">
-                          <ShieldAlert size={15} strokeWidth={1.5} className="mt-0.5 shrink-0 text-zone-danger" />
-                          <span>{photoProblem}</span>
-                        </p>
+                        <div role="alert" className="flex items-start gap-2 rounded-xl border border-zone-danger/30 bg-zone-danger-tint px-3 py-2 text-xs leading-relaxed text-foreground">
+                          <ShieldAlert aria-hidden size={15} strokeWidth={1.5} className="mt-0.5 shrink-0 text-zone-danger" />
+                          <span className="min-w-0 flex-1">{photoProblem}</span>
+                          <button
+                            type="button"
+                            aria-label="Dismiss photo message"
+                            onClick={() => setPhotoProblem(null)}
+                            className="tap relative -mr-1 grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <X aria-hidden size={13} strokeWidth={1.75} />
+                          </button>
+                        </div>
                       )}
                       <input
                         ref={fileInput}
@@ -746,16 +754,17 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
 
 /** Reserved fixed-height slot so dynamic 1-line contextual notes fade in with zero layout shift. */
 function ContextNote({ text }: { text: string | null }) {
+  const reduced = useReducedMotion();
   return (
     <div className="min-h-[2.75rem] flex items-start">
       <AnimatePresence mode="wait" initial={false}>
         {text && (
           <motion.p
             key={text}
-            initial={{ opacity: 0, y: 4 }}
+            initial={reduced ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -2 }}
-            transition={{ duration: 0.18, ease: EASE }}
+            exit={{ opacity: 0, y: reduced ? 0 : -2 }}
+            transition={{ duration: reduced ? 0 : 0.18, ease: EASE }}
             className="w-full rounded-xl border border-primary/20 bg-secondary/70 px-3.5 py-2 text-xs leading-relaxed text-foreground dark:bg-secondary/50"
           >
             {text}
@@ -798,16 +807,16 @@ function OnboardingTagInput({
           {values.map((v) => (
             <li
               key={v}
-              className="inline-flex h-9 items-center gap-1 rounded-full bg-secondary pl-3.5 pr-1 text-[13px] font-medium"
+              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-secondary py-1 pl-3.5 pr-1 text-[13px] font-medium"
             >
-              {v}
+              <span className="min-w-0 break-words">{v}</span>
               <button
                 type="button"
                 aria-label={`Remove ${v}`}
                 onClick={() => onRemove(v)}
-                className="tap relative grid size-7 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-card hover:text-zone-danger focus-visible:ring-2 focus-visible:ring-ring"
+                className="tap relative grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-card hover:text-zone-danger focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X size={14} strokeWidth={1.5} />
+                <X aria-hidden size={14} strokeWidth={1.5} />
               </button>
             </li>
           ))}

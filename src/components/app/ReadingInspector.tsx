@@ -9,7 +9,7 @@ import { ZoneBadge } from "./ZoneBadge";
 export function ReadingInspector({ entry, focus }: { entry: VitalsEntry | undefined; focus: "bp" | "glucose" }) {
   const glu = useGlucose();
   return (
-    <aside aria-live="polite" className="rounded-xl border bg-secondary p-5">
+    <aside aria-live="polite" className="rounded-xl border bg-secondary p-5 max-md:border-0">
       <div className="eyebrow">Selected reading</div>
         {entry ? (
           <ContentReveal key={entry.id}>
@@ -48,7 +48,7 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
   return (
     <div className="grid gap-0.5">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className={mono ? "num" : "leading-snug"}>{value}</dd>
+      <dd className={mono ? "num" : "break-words leading-snug"}>{value}</dd>
     </div>
   );
 }

@@ -18,6 +18,7 @@ import type { GlucoseType, Zone } from "@/lib/health/types";
 import { sleepText } from "@/lib/health/watch";
 import { ZONE_COLOR, ZONE_LABEL, isRiskLabelMetric, zoneBadgeLabel } from "@/lib/health/zones";
 import { cn } from "@/lib/utils";
+import { zoneText } from "./ZoneBadge";
 
 const NUM = "var(--font-num)";
 const TICK = { fontSize: 11, fontWeight: 500, fontFamily: NUM, fill: "var(--muted-foreground)" } as const;
@@ -87,7 +88,7 @@ function formatMetricValue(metric: TrendMetric, value: number, row: MergedRow, g
   }
   if (metric === "heartRate") return `${value} bpm`;
   if (metric === "spo2") return `${value}%`;
-  if (metric === "steps") return `${value.toLocaleString()} steps`;
+  if (metric === "steps") return `${value.toLocaleString("en-IN")} steps`;
   return sleepText(Math.round(value * 60));
 }
 
@@ -145,7 +146,7 @@ function ChartTooltip({
               {row.healthCount ?? 1} {(row.healthCount ?? 1) === 1 ? "reading" : "readings"}
             </span>
             {row.healthZone && (
-              <span className="font-medium" style={{ color: ZONE_COLOR[row.healthZone] }}>
+              <span className={cn("font-medium", zoneText(row.healthZone))}>
                 {ZONE_LABEL[row.healthZone]}
               </span>
             )}
@@ -169,7 +170,7 @@ function ChartTooltip({
                   <span className="num text-xs font-semibold">{formatMetricValue(metric, val, row, glu)}</span>
                 </div>
                 {zone && (
-                  <span className="pl-3.5 text-[11px] font-medium" style={{ color: ZONE_COLOR[zone] }}>
+                  <span className={cn("pl-3.5 text-[11px] font-medium", zoneText(zone))}>
                     {isRiskLabelMetric(metric) ? zoneBadgeLabel(zone, metric) : ZONE_LABEL[zone]}
                   </span>
                 )}
@@ -294,6 +295,12 @@ export function HealthOverviewChart({
   return (
     <div className="grid gap-4">
       <div
+        role="img"
+        aria-label={
+          hasSelection
+            ? `Trend chart comparing ${selectedMetrics.map((m) => TREND_METRIC_LABEL[m]).join(", ")} against Overall Health Points baseline (${data.length} points).`
+            : `Overall Health Points trend chart showing ${data.length} recorded points from 0 to 100.`
+        }
         data-health-overview-chart
         data-blurred-bg={hasSelection ? "true" : "false"}
         style={{ height: chartHeight }}
@@ -350,7 +357,7 @@ export function HealthOverviewChart({
                   tickFormatter={(v: number) => formatAxisTick(metric, v)}
                   axisLine={false}
                   tickLine={false}
-                  tick={{ ...TICK, fill: isRight ? TREND_METRIC_COLOR[metric] : "var(--muted-foreground)" }}
+                  tick={TICK}
                   width={isLeft || isRight ? 44 : 0}
                 />
               );
@@ -374,7 +381,7 @@ export function HealthOverviewChart({
               strokeWidth={hasSelection ? 2 : 2.5}
               style={{
                 filter: hasSelection ? `url(#${blurFilterId})` : "none",
-                transition: "filter 260ms cubic-bezier(0.22, 1, 0.36, 1)",
+                transition: reducedMotion ? "none" : "filter 260ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
               isAnimationActive={!reducedMotion}
               animationDuration={380}

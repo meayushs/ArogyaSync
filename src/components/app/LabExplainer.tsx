@@ -97,10 +97,10 @@ export function LabExplainer() {
         <ul className="flex flex-wrap gap-2">
           {flagged.length === 0 && <li className="text-sm text-muted-foreground">All values on this report are within range.</li>}
           {flagged.slice(0, 8).map((f) => (
-            <li key={f.label} className="flex items-center gap-2 rounded-full border bg-secondary py-1 pl-3 pr-1 text-xs">
-              <span className="text-muted-foreground">{f.label}</span>
-              <span className="num">{f.value}</span>
-              <ZoneBadge zone={f.zone} className="h-5 px-2 text-[11px]" />
+            <li key={f.label} className="flex max-w-full items-center gap-2 rounded-full border bg-secondary py-1 pl-3 pr-1 text-xs max-md:border-0">
+              <span className="min-w-0 truncate text-muted-foreground">{f.label}</span>
+              <span className="num shrink-0">{f.value}</span>
+              <ZoneBadge zone={f.zone} className="h-5 shrink-0 px-2 text-[11px]" />
             </li>
           ))}
           {flagged.length > 8 && <li className="num self-center text-xs text-muted-foreground">and {flagged.length - 8} more</li>}

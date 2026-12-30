@@ -40,7 +40,7 @@ const bodyText =
 const listCls =
   "mt-3 list-disc space-y-2.5 pl-5 text-[14.5px] leading-[1.68] text-muted-foreground marker:text-foreground/35 sm:text-[15px]";
 const editorialCard =
-  "min-w-0 rounded-2xl border-0 bg-card p-5 text-sm leading-relaxed text-foreground shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:border md:border-slate-200/80 md:bg-card/90 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70";
+  "min-w-0 rounded-2xl border-0 bg-card p-5 text-sm leading-relaxed text-foreground shadow-mobile dark:bg-surface-mobile md:border md:border-border md:bg-card/90 md:shadow-none dark:md:bg-card/70";
 const emailLink =
   "rounded-xs font-medium text-primary underline underline-offset-4 transition-opacity [overflow-wrap:anywhere] hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -54,7 +54,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="border-t border-slate-200/70 pt-7 first:border-t-0 first:pt-0 dark:border-slate-800 sm:pt-8">
+    <section className="border-t border-border/80 pt-7 first:border-t-0 first:pt-0 sm:pt-8">
       <h2 className={sectionHeading}>
         <span className="num mr-2 text-primary">{number}.</span>
         {title}
@@ -210,7 +210,7 @@ export function LegalShell({
         />
       </div>
 
-      <header className="relative mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-10 sm:py-5 lg:px-16">
+      <header data-shell className="relative mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-10 sm:py-5 lg:px-16">
         <Link
           to="/"
           className="inline-flex min-h-11 items-center rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -244,7 +244,7 @@ export function LegalShell({
               value={doc}
               onChange={switchDoc}
               className="max-sm:grid max-sm:w-full max-sm:grid-cols-2"
-              itemClassName="px-4 max-sm:px-2.5"
+              itemClassName="px-4 max-sm:px-2.5 max-md:h-11"
               options={[
                 {
                   value: "privacy",
@@ -284,7 +284,7 @@ export function LegalShell({
               </p>
 
               {/* Clean hairline metadata strip */}
-              <dl className="mt-5 grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:bg-surface-mobile md:grid-cols-3 md:gap-4 md:border md:border-slate-200/80 md:bg-card/85 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70">
+              <dl className="mt-5 grid min-w-0 grid-cols-1 gap-3 rounded-2xl border-0 bg-card p-4 text-xs shadow-mobile dark:bg-surface-mobile md:grid-cols-3 md:gap-4 md:border md:border-border md:bg-card/85 md:shadow-none dark:md:bg-card/70">
                 <div>
                   <dt className="text-muted-foreground">Document Version</dt>
                   <dd className="num mt-0.5 font-semibold text-foreground">{LEGAL_VERSION}</dd>
@@ -309,7 +309,7 @@ export function LegalShell({
           {/* Clean editorial acknowledgment bar */}
           <footer
             aria-label="Document acknowledgment"
-            className="mt-9 rounded-2xl border-0 bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-colors dark:bg-surface-mobile md:border md:border-slate-200/80 md:bg-card/90 md:p-5 md:shadow-none dark:md:border-slate-700/80 dark:md:bg-card/70"
+            className="no-print mt-9 rounded-2xl border-0 bg-card p-4 shadow-mobile transition-colors dark:bg-surface-mobile md:border md:border-border md:bg-card/90 md:p-5 md:shadow-none dark:md:bg-card/70"
           >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 flex-1">
@@ -320,37 +320,27 @@ export function LegalShell({
                     disabled={!reachedBottom}
                     onCheckedChange={(v) => setAccepted(v === true)}
                     className={cn(
-                      "mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-45",
+                      "tap relative mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-45",
                       accepted
                         ? "border-[var(--auth-control)] bg-[var(--auth-control)] text-[var(--auth-control-ink)]"
-                        : "border-[#394988]/40 bg-card hover:border-[var(--auth-control)] dark:border-slate-500",
+                        : "border-[var(--auth-control)]/45 bg-card hover:border-[var(--auth-control)]",
                     )}
                   >
                     <CheckboxPrimitive.Indicator className="grid place-items-center text-current">
-                      <Check size={12} strokeWidth={2.75} />
+                      <Check aria-hidden size={12} strokeWidth={2.75} />
                     </CheckboxPrimitive.Indicator>
                   </CheckboxPrimitive.Root>
-                  <div
-                    role="button"
-                    tabIndex={reachedBottom ? 0 : -1}
-                    onClick={() => {
-                      if (reachedBottom) setAccepted((prev) => !prev);
-                    }}
-                    onKeyDown={(e) => {
-                      if (reachedBottom && (e.key === " " || e.key === "Enter")) {
-                        e.preventDefault();
-                        setAccepted((prev) => !prev);
-                      }
-                    }}
+                  <label
+                    htmlFor={`legal-ack-${doc}`}
                     className={cn(
-                      "select-none font-brand text-[13.5px] font-medium leading-snug text-foreground outline-hidden",
+                      "select-none font-brand text-[13.5px] font-medium leading-snug text-foreground",
                       reachedBottom ? "cursor-pointer" : "cursor-not-allowed opacity-60",
                     )}
                   >
                     {isPrivacy
                       ? "I have read and acknowledge the ArogyaSync Privacy Policy & Health Information Consent Notice."
                       : "I have read and agree to the ArogyaSync Terms of Service & Medical Disclaimer."}
-                  </div>
+                  </label>
                 </div>
                 <p aria-live="polite" className="mt-2 pl-[30px] text-xs text-muted-foreground">
                   {alreadyAccepted
@@ -569,9 +559,9 @@ export function PrivacyContent() {
         </p>
 
         {/* Desktop table */}
-        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-card/85 dark:border-slate-700/80 dark:bg-card/70 md:block">
+        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-border bg-card/85 dark:bg-card/70 md:block">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200/70 bg-secondary/35 text-xs font-semibold uppercase tracking-[0.04em] text-foreground dark:border-slate-800">
+            <thead className="border-b border-border/80 bg-secondary/35 text-xs font-semibold uppercase tracking-[0.04em] text-foreground">
               <tr>
                 <th className="px-4 py-3">Cookie Category</th>
                 <th className="px-4 py-3">Purpose</th>
@@ -579,12 +569,12 @@ export function PrivacyContent() {
                 <th className="whitespace-nowrap px-4 py-3">Consent Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
+            <tbody className="divide-y divide-border/80">
               {COOKIE_POLICY_ROWS.map((row) => (
                 <tr key={row.category} className="align-top">
                   <td className="px-4 py-3.5 font-medium text-foreground">{row.category}</td>
                   <td className="px-4 py-3.5 text-muted-foreground">{row.purpose}</td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
+                  <td className="num whitespace-nowrap px-4 py-3.5 text-muted-foreground">
                     {row.duration}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3.5 font-medium text-foreground">
@@ -609,7 +599,7 @@ export function PrivacyContent() {
               <p className="mt-2 leading-relaxed text-muted-foreground">{row.purpose}</p>
               <p className="mt-2 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">Duration: </span>
-                {row.duration}
+                <span className="num">{row.duration}</span>
               </p>
             </div>
           ))}
@@ -634,9 +624,9 @@ export function PrivacyContent() {
         </p>
 
         {/* Desktop table */}
-        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-card/85 dark:border-slate-700/80 dark:bg-card/70 md:block">
+        <div className="mt-4 hidden overflow-hidden rounded-2xl border border-border bg-card/85 dark:bg-card/70 md:block">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200/70 bg-secondary/35 text-xs font-semibold uppercase tracking-[0.04em] text-foreground dark:border-slate-800">
+            <thead className="border-b border-border/80 bg-secondary/35 text-xs font-semibold uppercase tracking-[0.04em] text-foreground">
               <tr>
                 <th className="px-4 py-3">User Right</th>
                 <th className="px-4 py-3">Description &amp; Scope</th>
@@ -644,13 +634,13 @@ export function PrivacyContent() {
                 <th className="whitespace-nowrap px-4 py-3">Target Timeline</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
+            <tbody className="divide-y divide-border/80">
               {DATA_RIGHTS_ROWS.map((row) => (
                 <tr key={row.right} className="align-top">
                   <td className="px-4 py-3.5 font-medium text-foreground">{row.right}</td>
                   <td className="px-4 py-3.5 text-muted-foreground">{row.description}</td>
                   <td className="px-4 py-3.5 text-muted-foreground">{row.howToExercise}</td>
-                  <td className="whitespace-nowrap px-4 py-3.5 font-medium text-foreground">
+                  <td className="num whitespace-nowrap px-4 py-3.5 font-medium text-foreground">
                     {row.timeline}
                   </td>
                 </tr>
@@ -665,14 +655,14 @@ export function PrivacyContent() {
             <div key={row.right} className={cn(editorialCard, "p-4")}>
               <div className="font-semibold text-foreground">{row.right}</div>
               <p className="mt-1.5 leading-relaxed text-muted-foreground">{row.description}</p>
-              <div className="mt-2.5 grid gap-1 border-t border-slate-200/70 pt-2.5 text-xs dark:border-slate-800">
+              <div className="mt-2.5 grid gap-1 border-t border-border/80 pt-2.5 text-xs">
                 <p className="text-muted-foreground">
                   <span className="font-medium text-foreground">How to exercise: </span>
                   {row.howToExercise}
                 </p>
                 <p className="text-muted-foreground">
                   <span className="font-medium text-foreground">Target timeline: </span>
-                  {row.timeline}
+                  <span className="num">{row.timeline}</span>
                 </p>
               </div>
             </div>

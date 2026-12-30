@@ -24,6 +24,7 @@ export function OfflineStatusBadge() {
   );
   const [pending, setPending] = useState(0);
   const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState(false);
 
   const refreshCount = useCallback(async () => {
     if (isDemo || !userId) return;
@@ -39,6 +40,7 @@ export function OfflineStatusBadge() {
       return;
     }
     setSyncing(true);
+    setSyncError(false);
     try {
       const result = await drainOfflineQueue(userId, async (item) => {
         const headers = { "Idempotency-Key": item.idempotencyKey };
@@ -55,6 +57,8 @@ export function OfflineStatusBadge() {
         void queryClient.invalidateQueries({ queryKey: ["daily-care", userId] });
         void queryClient.invalidateQueries({ queryKey: ["calorie-logs", userId] });
       }
+    } catch {
+      setSyncError(true);
     } finally {
       setSyncing(false);
     }
@@ -88,22 +92,47 @@ export function OfflineStatusBadge() {
     <div
       role="status"
       aria-live="polite"
-      className="inline-flex items-center gap-1.5 rounded-full border border-zone-borderline/35 bg-zone-borderline-tint px-2.5 py-1 text-[11.5px] font-medium text-zone-borderline"
+      className={
+        syncError
+          ? "inline-flex items-center gap-1.5 rounded-full border border-zone-danger/35 bg-zone-danger-tint px-2.5 py-1 text-[11.5px] font-medium text-zone-danger"
+          : "inline-flex items-center gap-1.5 rounded-full border border-zone-borderline/35 bg-zone-borderline-tint px-2.5 py-1 text-[11.5px] font-medium text-zone-borderline"
+      }
     >
       {syncing ? (
-        <RefreshCw size={12} strokeWidth={2} className="animate-spin motion-reduce:animate-none" />
+        <RefreshCw aria-hidden size={12} strokeWidth={2} className="animate-spin motion-reduce:animate-none" />
       ) : (
-        <CloudOff size={12} strokeWidth={2} />
+        <CloudOff aria-hidden size={12} strokeWidth={2} />
       )}
-      <span className="num">
-        {syncing
-          ? "Syncing offline changes..."
-          : !online
-            ? pending > 0
-              ? `Offline · ${pending} queued`
-              : "Offline mode"
-            : `${pending} pending sync`}
+      <span>
+        {syncing ? (
+          "Syncing offline changes..."
+        ) : syncError ? (
+          <>
+            Sync paused · <span className="num">{pending}</span> queued
+          </>
+        ) : !online ? (
+          pending > 0 ? (
+            <>
+              Offline · <span className="num">{pending}</span> queued
+            </>
+          ) : (
+            "Offline mode"
+          )
+        ) : (
+          <>
+            <span className="num">{pending}</span> pending sync
+          </>
+        )}
       </span>
+      {syncError && online && !syncing && (
+        <button
+          type="button"
+          onClick={() => void flush()}
+          className="ml-1 rounded-full underline underline-offset-2 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Retry
+        </button>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -44,6 +44,7 @@ export function PillPagination({
   label: string;
   className?: string;
 }) {
+  const reduced = useReducedMotion();
   const id = useId();
   const phone = useIsMobile();
   if (pages <= 1) return null;
@@ -92,7 +93,7 @@ export function PillPagination({
                 {n === page && (
                   <motion.span
                     layoutId={`page-${id}`}
-                    transition={spring}
+                    transition={reduced ? { duration: 0 } : spring}
                     className="absolute inset-0 rounded-full bg-primary max-md:inset-1"
                   />
                 )}

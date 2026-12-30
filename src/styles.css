@@ -65,6 +65,7 @@
   --color-glow-a: var(--glow-a);
   --color-glow-b: var(--glow-b);
   --shadow-card: var(--shadow-card);
+  --shadow-mobile: var(--shadow-mobile);
   --shadow-pop: var(--shadow-pop);
   --shadow-knob: var(--shadow-knob);
   --radius-sm: calc(var(--radius) - 4px);
@@ -166,7 +167,7 @@
   --secondary: oklch(0.961 0.014 268.5); /* #EEF2FC ice blue */
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.961 0.014 268.5);
-  --muted-foreground: oklch(0.511 0.033 268); /* #5E667A cool slate */
+  --muted-foreground: #4e5668; /* darkened cool slate: >=5.15:1 on light canvas, 7.36:1 on white */
   --accent: oklch(0.961 0.014 268.5); /* ice blue for highlighted menu items */
   --accent-foreground: var(--primary);
   --destructive: oklch(0.564 0.176 27.2);
@@ -191,13 +192,14 @@
   /* Clinical status zones: crisp emerald, luminous amber-gold, refined coral-rose */
   --zone-normal: #047857;
   --zone-normal-tint: #ECFDF5;
-  --zone-borderline: #B45309;
+  --zone-borderline: #A84B07;
   --zone-borderline-tint: #FEF3C7;
   --zone-danger: #BE123C;
   --zone-danger-solid: #BE123C;
   --zone-danger-tint: #FFF1F2;
 
   --shadow-card: 0 10px 30px oklch(0.28 0.068 269.9 / 0.06); /* rgba(28, 38, 74, 0.06) */
+  --shadow-mobile: 0 1px 3px rgb(15 23 42 / 0.05);
   --shadow-pop: 0 18px 44px -14px oklch(0.28 0.068 269.9 / 0.22);
 
   --shimmer-peak: oklch(0.99 0.004 268);
@@ -245,7 +247,7 @@
   --primary: #aed5f5;
   --primary-hover: #99c8f2;
   --primary-foreground: #394988;
-  --royal: oklch(0.599 0.202 263.1); /* #3B76F6 */
+  --royal: #6fa0fa; /* lightened royal blue: >=5.87:1 on dark card/secondary */
   --secondary: oklch(0.267 0.037 268.3); /* #1E2538 */
   --muted: oklch(0.267 0.037 268.3);
   --muted-foreground: oklch(0.681 0.04 268.7); /* #8E98B2 */
@@ -276,6 +278,7 @@
   --zone-danger-tint: rgb(244 63 94 / 0.18);
 
   --shadow-card: 0 10px 30px oklch(0 0 0 / 0.28);
+  --shadow-mobile: 0 1px 3px rgb(0 0 0 / 0.28);
   --shadow-pop: 0 18px 44px -14px oklch(0 0 0 / 0.6);
   --shimmer-peak: oklch(0.32 0.04 269);
   --knob: oklch(0.37 0.046 269);
@@ -533,7 +536,8 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
   transition: background-color .2s, color .2s, border-color .2s;
 }
 .dark .auth-form { --zone-danger: #fda4af; }
-/* Legal pages unwrap their outer .auth-form shell strictly on mobile (< 768px) for max-1 surface depth. */
+/* Legal pages unwrap their outer .auth-form shell strictly on mobile (< 768px) for max-1 surface depth,
+   and soften the decorative wave behind unwrapped paragraphs so reading contrast stays crisp. */
 @media (width < 48rem) {
   .auth-form.legal-article {
     background: transparent;
@@ -542,6 +546,9 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
     box-shadow: none;
     backdrop-filter: none;
     padding: 0;
+  }
+  .auth-canvas:has(.legal-article) .auth-wave {
+    opacity: 0.14;
   }
 }
 .auth-form label, .auth-form #auth-sex-label { color: var(--auth-ink); font-weight: 600; }
@@ -779,8 +786,13 @@ body:has([data-focus-popover][data-state="open"])::after {
     color: #141824 !important;
     color-scheme: light !important;
   }
-  header,
-  footer,
+  .auth-canvas {
+    background: #ffffff !important;
+    color: #141824 !important;
+  }
+  .auth-wave,
+  header[data-shell],
+  footer[data-shell],
   nav[aria-label="Main"],
   [data-sonner-toaster],
   button,

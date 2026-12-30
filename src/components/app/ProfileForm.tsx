@@ -311,17 +311,21 @@ export function ProfileForm() {
                   value={ft}
                   onChange={body(setFt)}
                   inputMode="numeric"
+                  aria-invalid={errors.height ? true : undefined}
+                  aria-describedby={errors.height ? "pf-height-error" : undefined}
                 />
                 <AuthField
                   id="pf-in"
-                  label="(in)"
+                  label="Height (in)"
                   className="num"
                   value={inch}
                   onChange={body(setInch)}
                   inputMode="numeric"
+                  aria-invalid={errors.height ? true : undefined}
+                  aria-describedby={errors.height ? "pf-height-error" : undefined}
                 />
               </div>
-              {errors.height && <p className="text-xs text-zone-danger">{errors.height}</p>}
+              {errors.height && <p id="pf-height-error" role="alert" className="text-xs text-zone-danger">{errors.height}</p>}
             </div>
           ) : (
             <AuthField
@@ -459,6 +463,7 @@ export function ProfileForm() {
           disabled={busy}
           className={cn(btnPrimary, "h-12 w-full px-8 sm:w-auto")}
         >
+          {busy && <LoaderCircle aria-hidden {...ic} className="animate-spin motion-reduce:animate-none" />}
           {busy ? "Saving" : "Save profile"}
         </button>
       </div>
@@ -518,9 +523,19 @@ function TagInput({
   onRemove: (value: string) => void;
 }) {
   const [text, setText] = useState("");
+  const [dupNote, setDupNote] = useState("");
   const add = () => {
     const value = text.trim().replace(/,+$/, "").trim();
-    if (value && !taken.some((t) => t.toLowerCase() === value.toLowerCase())) onAdd(value);
+    if (!value) {
+      setText("");
+      return;
+    }
+    if (taken.some((t) => t.toLowerCase() === value.toLowerCase())) {
+      setDupNote(`"${value}" is already added.`);
+      return;
+    }
+    setDupNote("");
+    onAdd(value);
     setText("");
   };
   return (
@@ -530,16 +545,16 @@ function TagInput({
           {values.map((v) => (
             <li
               key={v}
-              className="inline-flex h-9 items-center gap-1 rounded-full bg-secondary pl-3.5 pr-1 text-[13px] font-medium"
+              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-secondary py-1 pl-3.5 pr-1 text-[13px] font-medium"
             >
-              {v}
+              <span className="min-w-0 break-words">{v}</span>
               <button
                 type="button"
                 aria-label={`Remove ${v}`}
                 onClick={() => onRemove(v)}
-                className="tap relative grid size-7 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-card hover:text-zone-danger focus-visible:ring-2 focus-visible:ring-ring"
+                className="tap relative grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-card hover:text-zone-danger focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X size={14} strokeWidth={1.5} />
+                <X aria-hidden size={14} strokeWidth={1.5} />
               </button>
             </li>
           ))}
@@ -553,7 +568,10 @@ function TagInput({
           value={text}
           maxLength={max}
           placeholder={placeholder}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (dupNote) setDupNote("");
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === ",") {
               e.preventDefault();
@@ -568,9 +586,14 @@ function TagInput({
           onClick={add}
           className={cn(btnQuiet, "h-11 w-11 px-0")}
         >
-          <Plus {...ic} />
+          <Plus aria-hidden {...ic} />
         </button>
       </div>
+      {dupNote && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {dupNote}
+        </p>
+      )}
     </div>
   );
 }

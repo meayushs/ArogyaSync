@@ -219,13 +219,15 @@ export function MedicationEditor({
       <div className="rounded-2xl border border-border/75 bg-secondary/35 p-3">
         <button
           type="button"
+          aria-expanded={showMore}
           onClick={() => setShowMore((v) => !v)}
-          className="flex min-h-9 w-full items-center justify-between gap-2 text-left text-xs font-semibold text-foreground"
+          className="flex min-h-9 w-full items-center justify-between gap-2 text-left text-xs font-semibold text-foreground max-md:min-h-11"
         >
           <span>Stock tracking, expiry &amp; meal-anchor trigger (optional)</span>
           <ChevronDown
+            aria-hidden
             size={15}
-            className={`transition-transform duration-200 ${showMore ? "rotate-180" : ""}`}
+            className={`transition-transform duration-200 motion-reduce:transition-none ${showMore ? "rotate-180" : ""}`}
           />
         </button>
 
@@ -349,7 +351,7 @@ export function MedicationEditor({
         />
       </label>
 
-      <p role="alert" className="text-sm text-zone-danger">
+      <p role="alert" className={error ? "text-sm text-zone-danger" : "sr-only"}>
         {error}
       </p>
 

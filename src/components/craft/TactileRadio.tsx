@@ -1,5 +1,5 @@
-import { AnimatePresence, motion } from "framer-motion";
-import type { ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useRef, type ReactNode } from "react";
 import { springSnappy } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -25,29 +25,48 @@ export function TactileRadio<T extends string>({
   tone?: "primary" | "normal";
   className?: string;
 }) {
+  const reduced = useReducedMotion();
+  const refs = useRef(new Map<string, HTMLButtonElement | null>());
+
+  const handleKeyNav = (e: React.KeyboardEvent, idx: number) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowDown" && e.key !== "ArrowLeft" && e.key !== "ArrowUp") return;
+    if (!options.length) return;
+    e.preventDefault();
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+    const next = options[(idx + step + options.length) % options.length];
+    if (!next) return;
+    onChange(next.value);
+    refs.current.get(next.value)?.focus();
+  };
+
   return (
     <div
       role="radiogroup"
       aria-label={label}
       className={cn("inline-flex flex-wrap items-center gap-x-1 gap-y-1", className)}
     >
-      {options.map((option) => {
+      {options.map((option, idx) => {
         const active = option.value === value;
         return (
           <button
             key={option.value}
+            ref={(el) => {
+              refs.current.set(option.value, el);
+            }}
             type="button"
             role="radio"
             aria-checked={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(option.value)}
+            onKeyDown={(e) => handleKeyNav(e, idx)}
             className={cn(
               "group inline-flex h-9 items-center gap-2 rounded-full pl-2 pr-3 text-[13px] max-md:h-11 font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <motion.span
-              whileTap={{ scale: 0.88 }}
-              transition={springSnappy}
+              {...(reduced ? {} : { whileTap: { scale: 0.88 } })}
+              transition={reduced ? { duration: 0 } : springSnappy}
               data-radio-knob
               // Even geometry (16px face, 8px dot, ring instead of border) keeps the dot centred at every screen density.
               className={cn(
@@ -59,10 +78,10 @@ export function TactileRadio<T extends string>({
               <AnimatePresence initial={false}>
                 {active && (
                   <motion.span
-                    initial={{ scale: 0 }}
+                    initial={reduced ? false : { scale: 0 }}
                     animate={{ scale: 1 }}
-                    exit={{ scale: 0 }}
-                    transition={springSnappy}
+                    exit={{ scale: reduced ? 1 : 0 }}
+                    transition={reduced ? { duration: 0 } : springSnappy}
                     data-radio-dot
                     className="block h-2 w-2 rounded-full bg-current"
                   />

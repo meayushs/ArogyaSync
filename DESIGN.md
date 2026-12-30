@@ -31,7 +31,7 @@ ArogyaSync is a calm, clinical-grade personal health record built for Indian hou
 | `--border` | `#E8EDF8` | `oklch(0.946 0.016 266.3)` | Cool hairline dividers (desktop cards, tables) |
 | `--input` | `#E2E8F5` | `oklch(0.93 0.019 266)` | Form input & quiet button borders |
 | `--foreground` | `#141824` | `oklch(0.211 0.025 270)` | Primary ink (midnight charcoal) |
-| `--muted-foreground` | `#5E667A` | `oklch(0.511 0.033 268)` | Secondary text & labels (~5.4:1 on white) |
+| `--muted-foreground` | `#4E5668` | Refined cool slate | Secondary text & labels (5.15–5.62:1 on canvas, 7.36:1 on white) |
 | `--primary` | `#394988` | French Blue | Primary CTA, active Tier-1 nav pill, focus ring (8.1:1 with `#FFFFFF`) |
 | `--primary-hover` | `#2E3B6E` | Deep French Blue | Primary button hover |
 | `--primary-foreground` | `#FFFFFF` | White | Text/icon on `--primary` |
@@ -47,7 +47,7 @@ ArogyaSync is a calm, clinical-grade personal health record built for Indian hou
 | `--canvas-top` | `#0C101A` | `oklch(0.178 0.023 268.7)` | Top header & gradient start |
 | `--canvas-bottom` | `#131826` | `oklch(0.2 0.026 269)` | Bottom gradient end |
 | `--card` | `#171C2B` | `oklch(0.229 0.03 269.8)` | Elevated primary card surface (desktop) |
-| `--surface-mobile` | `#141B29` | Stepped slate navy | Unified mobile tonal surface (proposed token; replace repeated `#141B29` literals) |
+| `--surface-mobile` | `#141B29` | Stepped slate navy | Unified mobile tonal surface (`--shadow-mobile`) |
 | `--secondary` / `--muted` | `#1E2538` | `oklch(0.267 0.037 268.3)` | Recessed tracks, nested tonal wells |
 | `--border` | `#252C42` | `oklch(0.297 0.041 270.2)` | Hairline borders & dividers |
 | `--input` | `#2F3853` | `oklch(0.345 0.047 269.2)` | Form input & quiet button borders |
@@ -57,14 +57,14 @@ ArogyaSync is a calm, clinical-grade personal health record built for Indian hou
 | `--primary-hover` | `#99C8F2` | Soft Icy Blue | Primary button hover |
 | `--primary-foreground` | `#394988` | French Blue | Text/icon on `--primary` |
 | `--nav-pill-border` | `#394988` | French Blue | 1px outline around active Tier-1 pill |
-| `--royal` | `#3B76F6` | `oklch(0.599 0.202 263.1)` | Chart accent, panel icons, links |
+| `--royal` | `#6FA0FA` | Bright royal blue | Chart accent, panel icons, links (5.87–6.63:1 on dark surfaces) |
 | `--brand-name` | `#F8FAFC` | Crisp off-white | `ArogyaSync` wordmark only |
 
 ### Clinical Status Zones (Semantic Only)
 | Zone | Light Ink | Light Tint | Dark Ink | Dark Tint | Solid Fill w/ White Text (Proposed) |
 | --- | --- | --- | --- | --- | --- |
 | Normal / Optimal | `#047857` | `#ECFDF5` | `#34D399` | `rgb(16 185 129 / 0.16)` | `#047857` |
-| Borderline / Attention | `#B45309` | `#FEF3C7` | `#FBBF24` | `rgb(245 158 11 / 0.18)` | `#B45309` |
+| Borderline / Attention | `#A84B07` | `#FEF3C7` | `#FBBF24` | `rgb(245 158 11 / 0.18)` | `#A84B07` |
 | High / Danger | `#BE123C` *(refined from `#E11D48` for AA small text: 6.2:1 on `#FFF1F2`)* | `#FFF1F2` | `#FB7185` | `rgb(244 63 94 / 0.18)` | `#BE123C` *(never white on `#FB7185`)* |
 
 > **Accessibility rule:** Never pair white `#FFFFFF` text with dark-mode `#FB7185` (`2.8:1` FAIL). Solid danger action buttons and unread alert badges must use `#BE123C` with `#FFFFFF` ink (or dark `#141824` ink on `#FB7185`).
@@ -74,7 +74,7 @@ Force strictly light, ink-safe tokens on paper regardless of active `.dark` clas
 - Canvas/Cards/Sections: `#FFFFFF`, shadow `none`, borders `#D8DEE9`.
 - `--foreground`: `#141824`, `--muted-foreground`: `#475569` *(fixes dark-mode `#8E98B2` low-contrast washout on paper)*.
 - Zone inks forced to light values (`#047857`, `#B45309`, `#BE123C`).
-- Hide `header`, `footer`, `nav[aria-label="Main"]`, toasters, interactive buttons, and `.no-print`.
+- Hide `header[data-shell]`, `footer[data-shell]`, `nav[aria-label="Main"]`, `.auth-wave`, toasters, interactive buttons, and `.no-print` (preserving article `<header>` blocks inside `/privacy`, `/terms`, and `/e/$token`).
 
 ---
 
@@ -132,7 +132,7 @@ Force strictly light, ink-safe tokens on paper regardless of active `.dark` clas
   - Liquid heart gauge (`LiquidHeart`): `4.8s` / `6s` linear wave drift clipped cleanly inside heart silhouette.
   - Liquid-fill progress bars (adherence, calorie budget, medicine stock gauge): `500ms cubic-bezier(0.22, 1, 0.36, 1)` `transform: scaleX(...)` fill transitions (`origin-left`).
   - Progress button (`ProgressButton`): pill `h-11` → sleek `10px` rounded tube with `scaleX` bar → emerald check pill.
-  - Pointer micro-tilt (`DesktopTilt`, proposed Stage 2): clamped `<= 3°` hover tilt strictly on the desktop **Emergency QR preview card** (`@media (hover: hover) and (pointer: fine)` only; zero tilt on touch devices or data/reading cards).
+  - Pointer micro-tilt (`DesktopTilt`): clamped `<= 3°` hover tilt strictly on the desktop **Emergency QR preview card** (`@media (hover: hover) and (pointer: fine)` only; zero tilt on touch devices or data/reading cards).
   - Mobile bottom sheets: `MedicationEditor` opens inside a bottom `Sheet` (`max-h-[90dvh] rounded-t-3xl`) on viewports `< 768px`, keeping inline layout on desktop.
 - **Accessibility:** Honor `@media (prefers-reduced-motion: reduce)` globally by disabling wave loops, transitions, morphs, and tilt while keeping full instant visual feedback.
 

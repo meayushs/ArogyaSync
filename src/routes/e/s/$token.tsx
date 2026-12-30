@@ -6,6 +6,20 @@ import { fetchPublicDoctorSnapshot } from "@/lib/emergency.functions";
 
 export const Route = createFileRoute("/e/s/$token")({
   loader: ({ params }) => fetchPublicDoctorSnapshot({ data: params.token }),
+  pendingComponent: () => (
+    <div className="flex min-h-dvh w-full items-center justify-center bg-background p-4">
+      <div aria-busy className="h-72 w-full max-w-[480px] shimmer rounded-3xl" />
+    </div>
+  ),
+  errorComponent: () => (
+    <div className="flex min-h-dvh w-full items-center justify-center bg-background p-4 text-center">
+      <div role="alert" className="w-full max-w-[480px] rounded-3xl border bg-card p-6 shadow-pop">
+        <ShieldAlert aria-hidden size={28} strokeWidth={1.75} className="mx-auto text-zone-borderline" />
+        <h1 className="heading mt-3 text-xl">Temporarily unavailable</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Could not verify this summary snapshot right now. Please try again in a moment.</p>
+      </div>
+    </div>
+  ),
   head: () => ({
     meta: [
       { title: "Verify Doctor Summary Snapshot — ArogyaSync" },
@@ -19,7 +33,7 @@ function SnapshotVerifyPage() {
   const res = Route.useLoaderData();
   return (
     <div className="flex min-h-dvh w-full flex-col bg-background text-foreground">
-      <header className="mx-auto flex w-full max-w-[480px] items-center justify-between px-4 py-3.5">
+      <header data-shell className="mx-auto flex w-full max-w-[480px] items-center justify-between px-4 py-3.5">
         <Link
           to="/auth"
           className="inline-flex min-h-11 items-center rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -59,7 +73,7 @@ function SnapshotVerifyPage() {
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-secondary p-4 text-sm">
+            <dl className="grid grid-cols-1 gap-3 rounded-2xl bg-secondary p-4 text-sm sm:grid-cols-2">
               <div>
                 <dt className="font-brand text-xs text-muted-foreground">Period</dt>
                 <dd className="num mt-0.5 font-medium">
@@ -86,7 +100,7 @@ function SnapshotVerifyPage() {
 
             <div className="rounded-2xl bg-secondary p-4 text-xs text-muted-foreground">
               <div className="font-brand font-medium text-foreground">Integrity digest (SHA-256)</div>
-              <div className="num mt-1 select-all break-all font-mono text-[11px]">{res.snapshot.digest}</div>
+              <div className="mt-1 select-all break-all font-mono text-[11px] tabular-nums">{res.snapshot.digest}</div>
             </div>
 
             <p className="text-xs leading-relaxed text-muted-foreground">
@@ -96,12 +110,20 @@ function SnapshotVerifyPage() {
           </article>
         )}
       </main>
-      <footer className="mx-auto flex w-full max-w-[480px] flex-col items-center gap-2 px-4 pb-6 pt-2 text-center text-xs text-muted-foreground">
-        <div className="flex items-center gap-4 font-brand text-[11px] font-medium">
-          <Link to="/privacy" search={{ from: "auth" }} className="hover:text-primary">
+      <footer data-shell className="mx-auto flex w-full max-w-[480px] flex-col items-center gap-2 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-center text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 font-brand text-[11px] font-medium">
+          <Link
+            to="/privacy"
+            search={{ from: "auth" }}
+            className="inline-flex min-h-11 items-center rounded-full px-3 outline-hidden transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          >
             Privacy
           </Link>
-          <Link to="/terms" search={{ from: "auth" }} className="hover:text-primary">
+          <Link
+            to="/terms"
+            search={{ from: "auth" }}
+            className="inline-flex min-h-11 items-center rounded-full px-3 outline-hidden transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          >
             Terms
           </Link>
         </div>
