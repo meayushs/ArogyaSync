@@ -63,15 +63,15 @@ export function MealSwaps() {
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {result.swaps.map((swap, i) => (
             <li key={`${swap.to}-${i}`}>
-              <article className="surface flex h-full flex-col p-5 transition-colors hover:border-primary/30">
+              <article className="surface flex h-full flex-col rounded-2xl p-5 transition-colors hover:border-primary/35">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="eyebrow shrink-0">{swap.meal}</span>
-                  <span className="num truncate rounded-full bg-secondary px-2 py-0.5 text-[10.5px] text-muted-foreground">{swap.reason}</span>
+                  <span className="font-brand text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground shrink-0">{swap.meal}</span>
+                  <span className="num truncate rounded-full border border-border/70 bg-secondary/75 px-2.5 py-0.5 font-brand text-[11px] font-medium text-primary">{swap.reason}</span>
                 </div>
                 <p className="mt-4 text-sm text-muted-foreground line-through decoration-border decoration-1">{swap.from}</p>
-                <ArrowDown size={14} strokeWidth={1.5} className="my-2 text-muted-foreground" />
-                <h3 className="heading text-[22px] leading-snug text-zone-normal">{swap.to}</h3>
-                <p className="mt-3 border-t pt-3 text-sm leading-relaxed text-muted-foreground">{swap.how}</p>
+                <ArrowDown size={14} strokeWidth={1.75} className="my-2 text-primary/70" />
+                <h3 className="heading text-[20px] leading-snug text-zone-normal">{swap.to}</h3>
+                <p className="mt-3 border-t border-border/70 pt-3 text-sm leading-relaxed text-muted-foreground">{swap.how}</p>
               </article>
             </li>
           ))}

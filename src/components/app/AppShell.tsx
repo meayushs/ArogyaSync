@@ -266,8 +266,8 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children: R
 
   return (
     <div className="flex min-h-screen flex-col max-md:overflow-x-clip">
-      <header className="sticky top-0 z-40 bg-canvas-top/85 backdrop-blur-md max-md:border-b max-md:border-border/60 dark:max-md:border-white/[0.05]">
-        <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto] md:max-lg:gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
+      <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6 lg:px-8 max-md:border-b max-md:border-border/60 max-md:bg-canvas-top/90 max-md:px-0 max-md:pt-0 max-md:backdrop-blur-md dark:max-md:border-white/[0.05]">
+        <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 md:h-14 md:grid-cols-[auto_minmax(0,1fr)_auto] md:rounded-full md:border md:border-border/80 md:bg-card/95 md:px-5 md:shadow-card md:backdrop-blur-md md:max-lg:gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-6">
           <Link
             to="/"
             className="flex min-w-0 items-center gap-2.5 justify-self-start rounded-full outline-hidden max-md:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"
@@ -277,9 +277,9 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children: R
 
           <nav
             aria-label="Main"
-            className="hidden justify-self-center rounded-full border bg-card/90 p-1 shadow-card backdrop-blur-md md:block"
+            className="hidden justify-self-center rounded-full p-0.5 md:block"
           >
-            <div className="relative flex items-center">
+            <div className="relative flex items-center gap-0.5">
               {current && <LiquidTabPill current={current} variant="desktop" />}
               {TABS.map((tab) => {
                 const active = tab.to === current;
@@ -290,8 +290,8 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children: R
                     data-tab-to={tab.to}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring md:max-lg:px-1.5 md:max-lg:text-[11px]",
-                      active ? "text-nav-pill-foreground" : "text-muted-foreground hover:text-foreground",
+                      "relative whitespace-nowrap rounded-full px-3.5 py-1.5 font-brand text-[13.5px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring md:max-lg:px-2 md:max-lg:text-xs",
+                      active ? "text-nav-pill-foreground" : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
                     )}
                   >
                     <span className="relative">{tab.label}</span>

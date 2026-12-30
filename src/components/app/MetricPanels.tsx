@@ -68,70 +68,78 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
                 aria-label={`${p.label}, open panel`}
                 onClick={() => setOpenGroup(p.group)}
                 className={cn(
-                  "surface group relative flex h-full flex-col justify-between gap-4 p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring",
+                  "surface group relative flex h-full flex-col justify-between p-5 outline-hidden transition-all hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-6",
                   active === p.group && "border-primary/60",
                 )}
               >
                 <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-royal/60 bg-secondary text-royal">
-                    <Icon size={15} strokeWidth={1.5} />
-                  </span>
-                  <ChevronRight size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
-                </div>
-                <h3 className="mt-3 truncate text-base font-semibold tracking-tight">{p.label}</h3>
-                <div className="mt-2">
-                  {p.zone ? (
-                    <ZoneBadge zone={p.zone} className="h-5 px-2 text-[11px]" />
-                  ) : (
-                    <span className="text-[11px] text-muted-foreground">Not recorded</span>
-                  )}
-                </div>
-                <dl className="mt-4 grid gap-2.5">
-                  {shown.map((r) => (
-                    <div
-                      key={r.id}
-                      className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3"
-                    >
-                      <dt className="truncate text-sm text-muted-foreground">{r.label}</dt>
-                      <dd className="flex items-baseline gap-1.5">
-                        <span
-                          className={cn(
-                            "num whitespace-nowrap text-base font-semibold leading-none",
-                            r.zone && r.zone !== "normal"
-                              ? zoneText(r.zone)
-                              : r.value
-                                ? ""
-                                : "text-muted-foreground",
-                          )}
-                        >
-                          {r.value ?? "–"}
-                        </span>
-                        <span
-                          className={cn(
-                            "size-1.5 self-center rounded-full",
-                            r.zone ? `bg-current ${zoneText(r.zone)}` : "bg-input",
-                          )}
-                          aria-hidden
-                        />
-                      </dd>
+                  <div className="mb-5 flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-royal">
+                        <Icon size={18} strokeWidth={1.75} />
+                      </span>
+                      <h3 className="truncate text-[17px] font-semibold tracking-tight">{p.label}</h3>
                     </div>
-                  ))}
-                </dl>
+                    {p.zone ? (
+                      <ZoneBadge zone={p.zone} className="h-6 shrink-0 px-2.5 text-[11px]" />
+                    ) : (
+                      <span className="shrink-0 text-[11px] text-muted-foreground">Unlogged</span>
+                    )}
+                  </div>
+                  <dl className="divide-y divide-border/70">
+                    {shown.map((r) => (
+                      <div
+                        key={r.id}
+                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                      >
+                        <dt className="truncate text-xs text-muted-foreground">{r.label}</dt>
+                        <dd className="flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "num whitespace-nowrap text-sm font-semibold leading-none",
+                              r.zone && r.zone !== "normal"
+                                ? zoneText(r.zone)
+                                : r.value
+                                  ? "text-foreground"
+                                  : "text-muted-foreground",
+                            )}
+                          >
+                            {r.value ?? "–"}
+                          </span>
+                          <span
+                            className={cn(
+                              "size-2 shrink-0 rounded-full",
+                              r.zone ? `bg-current ${zoneText(r.zone)}` : "bg-input",
+                            )}
+                            aria-hidden
+                          />
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  <div className="grid gap-2.5 border-t pt-3">
-                    <TickedBar
-                      label={`${p.label}: values in range`}
-                      value={p.measured ? (p.inRange / p.measured) * 100 : 0}
-                      tone={p.zone ?? "primary"}
-                      className="h-3"
-                    />
-                    <span className="num truncate">
+                <div className="mt-6 border-t border-border/70 pt-4 text-xs text-muted-foreground">
+                  <div className="mb-1.5 flex items-center justify-between gap-2 font-brand text-[11px]">
+                    <span>
                       {p.measured
-                        ? `${p.inRange} of ${p.measured} in range · ${p.at ? fmtDate(p.at) : ""}`
+                        ? `${p.inRange} of ${p.measured} in range`
                         : `${p.rows.length} values to record`}
                     </span>
+                    <span className="num font-semibold text-foreground">
+                      {p.measured ? `${Math.round((p.inRange / p.measured) * 100)}%` : "0%"}
+                    </span>
+                  </div>
+                  <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                    <div
+                      className="h-full rounded-full bg-royal transition-all duration-300"
+                      style={{ width: `${p.measured ? Math.round((p.inRange / p.measured) * 100) : 0}%` }}
+                    />
+                    <div aria-hidden className="pointer-events-none absolute inset-0 grid grid-cols-4">
+                      <span className="border-r border-card/80" />
+                      <span className="border-r border-card/80" />
+                      <span className="border-r border-card/80" />
+                      <span />
+                    </div>
                   </div>
                 </div>
               </Link>
@@ -139,33 +147,50 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
           );
         })}
         <li>
-          <Link to="/kaya" aria-label="Health summary, open KayaSaiyam AI" className="surface group relative flex h-full flex-col justify-between gap-4 p-5 outline-hidden transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring">
+          <Link to="/kaya" aria-label="Health summary, open KayaSaiyam AI" className="surface group relative flex h-full flex-col justify-between p-5 outline-hidden transition-all hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-6">
             <div>
-              <div className="flex items-center justify-between gap-2">
-              <span className="grid size-8 place-items-center rounded-full border-[1.5px] border-royal/60 bg-secondary text-royal">
-                <ClipboardList size={15} strokeWidth={1.5} aria-hidden />
-              </span>
-              <ChevronRight size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+              <div className="mb-5 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-royal">
+                    <ClipboardList size={18} strokeWidth={1.75} aria-hidden />
+                  </span>
+                  <h3 className="truncate text-[17px] font-semibold tracking-tight">Health summary</h3>
+                </div>
+                <ChevronRight size={16} strokeWidth={1.75} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
               </div>
-              <h3 className="mt-3 truncate text-base font-semibold tracking-tight">Health summary</h3>
-              <p className="mt-2 text-[11px] text-muted-foreground">Across your {panels.length} panels</p>
-              <dl className="mt-4 grid gap-2.5">
+              <dl className="divide-y divide-border/70">
                 {[
                   ["Panels recorded", `${recorded} of ${panels.length}`],
                   ["Values recorded", measured],
                   ["Within range", inRange],
                   ["Outside range", measured - inRange],
                 ].map(([label, value]) => (
-                  <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
-                    <dt className="truncate text-sm text-muted-foreground">{label}</dt>
-                    <dd className="num whitespace-nowrap text-base font-semibold leading-none">{value}</dd>
+                  <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+                    <dd className="num whitespace-nowrap text-sm font-semibold leading-none text-foreground">{value}</dd>
                   </div>
                 ))}
               </dl>
             </div>
-            <div className="grid gap-2.5 border-t pt-3 text-xs text-muted-foreground">
-              <TickedBar label="Health summary: values in range" value={measured ? (inRange / measured) * 100 : 0} tone="primary" className="h-3" />
-              <span>Ask AI about your results</span>
+            <div className="mt-6 border-t border-border/70 pt-4 text-xs text-muted-foreground">
+              <div className="mb-1.5 flex items-center justify-between gap-2 font-brand text-[11px]">
+                <span>Ask KayaSaiyam AI</span>
+                <span className="num font-semibold text-foreground">
+                  {measured ? `${Math.round((inRange / measured) * 100)}%` : "0%"}
+                </span>
+              </div>
+              <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-300"
+                  style={{ width: `${measured ? Math.round((inRange / measured) * 100) : 0}%` }}
+                />
+                <div aria-hidden className="pointer-events-none absolute inset-0 grid grid-cols-4">
+                  <span className="border-r border-card/80" />
+                  <span className="border-r border-card/80" />
+                  <span className="border-r border-card/80" />
+                  <span />
+                </div>
+              </div>
             </div>
           </Link>
         </li>

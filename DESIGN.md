@@ -130,8 +130,10 @@ Force strictly light, ink-safe tokens on paper regardless of active `.dark` clas
   - Dialogs / modals / drawers: `<= 320–400ms` fade + subtle vertical settle.
   - Theme toggle (`ThemeToggle`): `420ms cubic-bezier(0.22, 1, 0.36, 1)` dual celestial arc (`Sun ↔ Moon`) keeping both icons mounted.
   - Liquid heart gauge (`LiquidHeart`): `4.8s` / `6s` linear wave drift clipped cleanly inside heart silhouette.
+  - Liquid-fill progress bars (adherence, calorie budget, medicine stock gauge): `500ms cubic-bezier(0.22, 1, 0.36, 1)` `transform: scaleX(...)` fill transitions (`origin-left`).
   - Progress button (`ProgressButton`): pill `h-11` → sleek `10px` rounded tube with `scaleX` bar → emerald check pill.
-  - Pointer micro-tilt: Disabled on touch devices and under `prefers-reduced-motion: reduce`. *(Scope decision pending user confirmation: keep off Kaya/Trends cards; optionally apply subtle clamped `<= 3°` hover tilt solely on the desktop Emergency QR preview frame.)*
+  - Pointer micro-tilt (`DesktopTilt`, proposed Stage 2): clamped `<= 3°` hover tilt strictly on the desktop **Emergency QR preview card** (`@media (hover: hover) and (pointer: fine)` only; zero tilt on touch devices or data/reading cards).
+  - Mobile bottom sheets: `MedicationEditor` opens inside a bottom `Sheet` (`max-h-[90dvh] rounded-t-3xl`) on viewports `< 768px`, keeping inline layout on desktop.
 - **Accessibility:** Honor `@media (prefers-reduced-motion: reduce)` globally by disabling wave loops, transitions, morphs, and tilt while keeping full instant visual feedback.
 
 ---

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertCircle, CheckCircle2, FileUp, LoaderCircle, TrendingDown, TrendingUp } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, Check, CheckCircle2, FileUp, LoaderCircle, Minus, ShieldCheck } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bone } from "@/components/craft/Handoff";
@@ -195,32 +195,39 @@ export function LabTrendWatcher() {
       )}
 
       {draftRows.length > 0 && (
-        <div className="mt-4 space-y-3 rounded-2xl border border-primary/35 bg-accent/35 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">Review extracted biomarkers (Confirm &amp; Save)</h3>
-            <button type="button" className="inline-flex min-h-9 items-center rounded-full px-2 text-xs text-muted-foreground hover:text-foreground max-md:min-h-11" onClick={() => setDraftRows([])}>
-              Discard draft
-            </button>
+        <div className="mt-5 space-y-4 rounded-xl border border-border/80 bg-secondary/70 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="size-2 rounded-full bg-primary" aria-hidden />
+              <h3 className="font-brand text-sm font-medium text-primary">
+                Draft Review — Extracted from report
+              </h3>
+              <span className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-card px-2.5 py-0.5 font-brand text-[11px] text-muted-foreground">
+                <ShieldCheck size={12} strokeWidth={2} className="text-primary" />
+                Unit check verified
+              </span>
+            </div>
+            <span className="text-xs text-muted-foreground">Review values before saving</span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-xs text-muted-foreground">
+          <div className="grid gap-3 md:grid-cols-3">
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground md:col-span-2">
               Report title
-              <input className={inputCls} value={draftTitle} maxLength={80} onChange={(e) => setDraftTitle(e.target.value)} />
+              <input className={`${inputCls} rounded-xl bg-card`} value={draftTitle} maxLength={80} onChange={(e) => setDraftTitle(e.target.value)} />
             </label>
-            <label className="grid gap-1 text-xs text-muted-foreground">
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
               Report date
-              <input type="date" max={localDate()} className={`${inputCls} num`} value={draftDate} onChange={(e) => setDraftDate(e.target.value)} />
+              <input type="date" max={localDate()} className={`${inputCls} num rounded-xl bg-card`} value={draftDate} onChange={(e) => setDraftDate(e.target.value)} />
             </label>
           </div>
-          <ul className="max-h-60 divide-y overflow-auto rounded-xl border bg-card">
+          <ul className="max-h-64 divide-y divide-border/70 overflow-auto rounded-xl border border-border/80 bg-card">
             {draftRows.map((row, idx) => (
-              <li key={`${row.metricKey}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
-                <span className="font-medium">{row.label}</span>
-                <div className="flex items-center gap-2">
+              <li key={`${row.metricKey}-${idx}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-xs sm:grid-cols-12">
+                <span className="font-brand font-medium text-foreground sm:col-span-4">{row.label}</span>
+                <div className="flex items-center gap-2 sm:col-span-5">
                   <input
                     type="number"
                     step="0.01"
-                    className={`${inputCls} num h-8 w-24`}
+                    className={`${inputCls} num h-9 w-24 rounded-lg bg-card`}
                     value={row.normalizedValue}
                     onChange={(e) => {
                       const val = Number(e.target.value);
@@ -232,23 +239,40 @@ export function LabTrendWatcher() {
                   />
                   <span className="num text-muted-foreground">{row.normalizedUnit}</span>
                 </div>
+                <div className="hidden text-right sm:col-span-3 sm:block">
+                  {row.converted ? (
+                    <span className="inline-flex items-center rounded-full bg-zone-borderline-tint px-2.5 py-0.5 font-brand text-[11px] font-medium text-zone-borderline">
+                      Converted ({row.rawUnit})
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center rounded-full bg-zone-normal-tint px-2.5 py-0.5 font-brand text-[11px] font-medium text-zone-normal">
+                      Matched
+                    </span>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
-          <button type="button" disabled={busy} className={btnPrimary} onClick={() => void confirmDraft()}>
-            Confirm &amp; Save Snapshot
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+            <button type="button" className="inline-flex min-h-10 items-center rounded-full px-3 font-brand text-sm font-medium text-muted-foreground hover:text-foreground max-md:min-h-11" onClick={() => setDraftRows([])}>
+              Discard
+            </button>
+            <button type="button" disabled={busy} className={`${btnPrimary} px-5`} onClick={() => void confirmDraft()}>
+              <Check size={16} strokeWidth={2} />
+              Confirm &amp; Save Snapshot
+            </button>
+          </div>
         </div>
       )}
 
       {query.isLoading && !isDemo ? (
-        <div aria-busy className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div aria-busy className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <Bone key={i} className="h-28 rounded-2xl" />
+            <Bone key={i} className="h-36 rounded-2xl" />
           ))}
         </div>
       ) : deltas.length > 0 ? (
-        <div className="mt-5 grid divide-y divide-border/70 sm:grid-cols-2 sm:gap-3 sm:divide-y-0 lg:grid-cols-3">
+        <div className="mt-6 grid divide-y divide-border/70 sm:grid-cols-2 sm:gap-5 sm:divide-y-0 lg:grid-cols-3">
           {deltas.map((d) => {
             const recent = d.series.slice(-8);
             const firstPt = recent[0];
@@ -258,53 +282,59 @@ export function LabTrendWatcher() {
                 ? `${d.label} trend across ${d.series.length} readings from ${firstPt.value} to ${lastPt.value} ${d.latestUnit}`
                 : `${d.label} history`;
             return (
-            <div key={d.metricKey} className="border-0 bg-transparent px-0 py-3.5 first:pt-1 last:pb-1 text-xs sm:rounded-2xl sm:border sm:bg-card/90 sm:p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-semibold text-foreground">{d.label}</span>
-                {d.retestDue ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-zone-borderline-tint px-2 py-0.5 text-[11px] font-medium text-zone-borderline">
-                    <AlertCircle size={11} />
-                    Retest prompt
-                  </span>
-                ) : (
-                  <CheckCircle2 size={14} className="shrink-0 text-zone-normal" />
-                )}
-              </div>
-              <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="num text-xl font-semibold text-foreground">{d.latestValue}</span>
-                <span className="num text-muted-foreground">{d.latestUnit}</span>
-                {d.delta !== null && d.delta !== 0 && (
-                  <span className="num ml-auto inline-flex items-center gap-0.5 text-[11px] font-medium text-muted-foreground">
-                    {d.delta > 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                    {d.delta > 0 ? `+${d.delta}` : d.delta}
-                  </span>
-                )}
-              </div>
-              <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
-                <span className="num">Last: {d.latestDate}</span>
-                <span className="num">{d.series.length} {d.series.length === 1 ? "point" : "points"}</span>
-              </div>
-              {d.series.length >= 2 && (
-                <div
-                  role="img"
-                  aria-label={sparkLabel}
-                  className="mt-2 flex h-7 items-end gap-1"
-                >
-                  {recent.map((pt, i) => {
-                    const max = Math.max(...d.series.map((p) => p.value), 1);
-                    const pct = Math.max(15, Math.round((pt.value / max) * 100));
-                    return (
-                      <div
-                        key={`${pt.date}-${i}`}
-                        title={`${pt.date}: ${pt.value} ${d.latestUnit}`}
-                        className="flex-1 rounded-t bg-primary/65"
-                        style={{ height: `${pct}%` }}
-                      />
-                    );
-                  })}
+              <article key={d.metricKey} className="flex flex-col justify-between gap-4 border-0 bg-transparent px-0 py-4 first:pt-1 last:pb-1 sm:rounded-2xl sm:border sm:border-border/80 sm:bg-card sm:p-5 sm:transition-shadow sm:hover:shadow-card">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="font-brand text-sm font-medium text-foreground">{d.label}</h3>
+                    <p className="num mt-0.5 text-xs text-muted-foreground">
+                      {d.latestDate} · {d.series.length} {d.series.length === 1 ? "point" : "points"}
+                    </p>
+                  </div>
+                  {d.retestDue ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zone-borderline-tint px-2.5 py-0.5 font-brand text-[11px] font-medium text-zone-borderline">
+                      <AlertCircle size={11} />
+                      Retest prompt
+                    </span>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zone-normal-tint px-2.5 py-0.5 font-brand text-[11px] font-medium text-zone-normal">
+                      <CheckCircle2 size={11} />
+                      Tracked
+                    </span>
+                  )}
                 </div>
-              )}
-            </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="num text-[1.75rem] font-bold leading-none text-foreground">{d.latestValue}</span>
+                    <span className="num text-xs text-muted-foreground">{d.latestUnit}</span>
+                  </div>
+                  {d.delta !== null && (
+                    <span className="num inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground">
+                      {d.delta > 0 ? <ArrowUp size={13} /> : d.delta < 0 ? <ArrowDown size={13} /> : <Minus size={13} />}
+                      {d.delta > 0 ? `+${d.delta}` : d.delta}
+                    </span>
+                  )}
+                </div>
+                {d.series.length >= 2 && (
+                  <div className="relative pt-1">
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-border" />
+                    <div role="img" aria-label={sparkLabel} className="relative flex h-12 items-end gap-1.5">
+                      {recent.map((pt, i) => {
+                        const max = Math.max(...d.series.map((p) => p.value), 1);
+                        const pct = Math.max(20, Math.round((pt.value / max) * 100));
+                        const isLast = i === recent.length - 1;
+                        return (
+                          <div
+                            key={`${pt.date}-${i}`}
+                            title={`${pt.date}: ${pt.value} ${d.latestUnit}`}
+                            className={`flex-1 rounded-t transition-all ${isLast ? "bg-primary/80" : "bg-primary/35"}`}
+                            style={{ height: `${pct}%` }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </article>
             );
           })}
         </div>

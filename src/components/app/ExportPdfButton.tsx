@@ -27,29 +27,26 @@ function ExportOption({
   return (
     <label
       htmlFor={id}
-      className={cn(
-        "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border-0 px-3 py-2 text-[13.5px] font-medium leading-snug text-foreground transition-colors md:min-h-10 md:border",
-        checked
-          ? "bg-accent/75 md:border-primary/45 md:bg-accent/70 dark:bg-accent/55"
-          : "bg-secondary/60 hover:bg-secondary/80 dark:bg-white/[0.05] md:border-border/80 md:bg-card/85 md:hover:border-primary/35 dark:md:bg-card/80",
-      )}
+      className="group flex min-h-10 cursor-pointer items-start gap-3 py-1 text-sm font-medium leading-snug text-foreground transition-colors max-md:min-h-11 max-md:items-center"
     >
       <CheckboxPrimitive.Root
         id={id}
         checked={checked}
         onCheckedChange={(v) => onCheckedChange(v === true)}
         className={cn(
-          "grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+          "mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] outline-hidden transition-colors max-md:mt-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
           checked
             ? "border-primary bg-primary text-primary-foreground"
-            : "border-primary/35 bg-card hover:border-primary/70 dark:border-muted-foreground/50 dark:hover:border-primary/70",
+            : "border-primary/35 bg-card group-hover:border-primary/70 dark:border-muted-foreground/50 dark:group-hover:border-primary/70",
         )}
       >
         <CheckboxPrimitive.Indicator className="grid place-items-center text-current">
           <Check size={12} strokeWidth={2.75} />
         </CheckboxPrimitive.Indicator>
       </CheckboxPrimitive.Root>
-      <span className="font-brand text-[13.5px] font-medium tracking-[-0.01em]">{label}</span>
+      <span className="font-brand text-[13.5px] font-medium tracking-[-0.01em] group-hover:text-primary">
+        {label}
+      </span>
     </label>
   );
 }

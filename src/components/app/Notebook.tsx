@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Mic, CornerDownLeft, FileText, ImageIcon, Paperclip, RotateCcw, ShieldAlert, Square, Undo2, Volume2, X } from "lucide-react";
+import { Check, Mic, CornerDownLeft, FileText, ImageIcon, Paperclip, Pencil, Pill, RotateCcw, ShieldAlert, Square, Undo2, Utensils, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bone, Handoff } from "@/components/craft/Handoff";
@@ -72,7 +72,7 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Question and answer log laid out as a consultation notebook, newest entry first. */
 export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
-  const { userId, isDemo } = useHealth();
+  const { userId, profile, isDemo } = useHealth();
   const { mutation: careMutation } = useCare();
   const ask = useServerFn(askKaya);
   const parseAction = useServerFn(interpretVoiceCommand);
@@ -531,21 +531,28 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
 
   return (
     <section aria-labelledby="notebook-title" className="surface overflow-clip md:overflow-hidden">
-      <header className="border-b px-5 py-5 sm:px-6">
-        <SectionHeader
-          id="notebook-title"
-          title="Ask about your day-to-day care"
-          subtitle="A running conversation that knows your record and remembers what you asked before"
-        />
+      <header className="border-b border-border/70 px-5 py-6 sm:px-7">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <SectionHeader
+            id="notebook-title"
+            title="Ask about your day-to-day care"
+            subtitle="A running conversation that knows your record and remembers what you asked before"
+          />
+          {profile.name && (
+            <span className="shrink-0 rounded-full border border-border/70 bg-secondary/75 px-3 py-1 font-brand text-[11px] font-medium text-muted-foreground">
+              Active member: {profile.name}
+            </span>
+          )}
+        </div>
         <div className="mt-5 max-md:hidden">{composer("kaya-question")}</div>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3.5 flex flex-wrap gap-2">
           {SUGGESTIONS.map((s) => (
             <button
               key={s}
               type="button"
               disabled={busy}
               onClick={() => void submit(s)}
-              className="rounded-full border bg-card px-3 py-1.5 text-xs text-muted-foreground outline-hidden transition-colors max-md:min-h-11 max-md:px-4 max-md:text-left hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="rounded-full border border-border/70 bg-secondary/65 px-3.5 py-1.5 font-brand text-xs font-medium text-muted-foreground outline-hidden transition-colors max-md:min-h-11 max-md:px-4 max-md:text-left hover:border-primary/40 hover:bg-secondary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               {s}
             </button>
@@ -587,59 +594,71 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
                 >
                   {note.answer && <Reply text={note.answer} />}
                   {note.actions && note.actions.length > 0 && (
-                    <div className="mt-3 space-y-2 rounded-2xl border border-border/80 bg-secondary/45 p-3">
-                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Check size={13} strokeWidth={2.2} className="text-zone-normal" />
-                          Logged actions (assistive care coordination)
+                    <div className="mt-4 space-y-3 rounded-2xl border border-border/80 bg-secondary/50 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-brand text-[11px] font-medium uppercase tracking-[0.05em] text-primary">
+                          <Check size={13} strokeWidth={2.25} className="text-zone-normal" />
+                          Logged actions
                         </span>
+                        <span className="font-brand text-[11px] text-muted-foreground">
+                          Synced to Daily Care
+                        </span>
+                      </div>
+                      <ul className="space-y-2">
+                        {note.actions.map((act) => (
+                          <li
+                            key={act.id}
+                            className="flex items-start gap-2.5 text-sm"
+                          >
+                            {act.kind === "meal" ? (
+                              <Utensils size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-primary" />
+                            ) : (
+                              <Pill size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-primary" />
+                            )}
+                            <span className={act.undone ? "line-through text-muted-foreground" : "text-foreground"}>
+                              <span className="font-medium capitalize text-muted-foreground">{act.kind}:</span>{" "}
+                              {act.label}
+                              {act.ambiguousTime && !act.undone && (
+                                <span className="ml-1.5 text-xs text-zone-borderline">(confirm time)</span>
+                              )}
+                              {act.undone && <span className="ml-1.5 text-xs text-muted-foreground">(Undone)</span>}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {note.actions.filter((a) => !a.undone).slice(0, 1).map((act) => (
+                          <Link
+                            key={`edit-${act.id}`}
+                            to="/daily-care"
+                            search={{ tab: act.kind === "meal" ? "calories" : "reminders" }}
+                            className="press-feedback inline-flex h-8 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3.5 font-brand text-xs font-medium text-primary outline-hidden transition-colors hover:border-primary/50 max-md:h-11"
+                          >
+                            <Pencil size={13} strokeWidth={1.75} />
+                            Edit
+                          </Link>
+                        ))}
+                        {note.actions.filter((a) => !a.undone).map((act) => (
+                          <button
+                            key={`undo-${act.id}`}
+                            type="button"
+                            onClick={() => void undoAction(note.id, act)}
+                            className="press-feedback inline-flex h-8 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3.5 font-brand text-xs font-medium text-muted-foreground outline-hidden transition-colors hover:border-zone-danger/50 hover:text-zone-danger max-md:h-11"
+                          >
+                            <Undo2 size={13} strokeWidth={1.75} />
+                            Undo {note.actions && note.actions.length > 1 ? act.kind : ""}
+                          </button>
+                        ))}
                         <button
                           type="button"
                           aria-label="Replay confirmation aloud"
                           onClick={() => speak(note.answer ?? "")}
-                          className="tap relative inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] hover:bg-card hover:text-foreground max-md:min-h-10"
+                          className="press-feedback inline-flex h-8 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3.5 font-brand text-xs font-medium text-muted-foreground outline-hidden transition-colors hover:border-primary/50 hover:text-foreground max-md:h-11"
                         >
-                          <Volume2 size={12} />
+                          <Volume2 size={13} strokeWidth={1.75} />
                           Speak
                         </button>
                       </div>
-                      <ul className="space-y-1.5">
-                        {note.actions.map((act) => (
-                          <li
-                            key={act.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card px-3 py-2 text-xs"
-                          >
-                            <span className={act.undone ? "line-through text-muted-foreground" : "text-foreground"}>
-                              <strong className="capitalize">{act.kind}:</strong> {act.label}
-                              {act.ambiguousTime && !act.undone && (
-                                <span className="ml-1.5 text-zone-borderline">(confirm time)</span>
-                              )}
-                            </span>
-                            <div className="flex items-center gap-2">
-                              {!act.undone && (
-                                <>
-                                  <Link
-                                    to="/daily-care"
-                                    search={{ tab: act.kind === "meal" ? "calories" : "reminders" }}
-                                    className="tap relative inline-flex items-center font-medium text-primary underline-offset-2 hover:underline max-md:min-h-10"
-                                  >
-                                    Edit
-                                  </Link>
-                                  <button
-                                    type="button"
-                                    onClick={() => void undoAction(note.id, act)}
-                                    className="tap relative inline-flex items-center gap-1 font-medium text-zone-danger hover:underline max-md:min-h-10"
-                                  >
-                                    <Undo2 size={12} />
-                                    Undo
-                                  </button>
-                                </>
-                              )}
-                              {act.undone && <span className="text-muted-foreground">Undone</span>}
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
                     </div>
                   )}
                   {note.refusal && (
@@ -687,9 +706,12 @@ function Reply({ text }: { text: string }) {
     <div className="grid gap-3 text-[15px] leading-relaxed">
       {blocks.map((block, i) =>
         block.list ? (
-          <ul key={i} className="grid list-disc gap-1.5 pl-5 marker:text-muted-foreground/60">
+          <ul key={i} className="space-y-2 pl-1">
             {block.lines.map((line, j) => (
-              <li key={j}>{line}</li>
+              <li key={j} className="flex items-start gap-3">
+                <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
+                <span className="min-w-0">{line}</span>
+              </li>
             ))}
           </ul>
         ) : (

@@ -153,16 +153,34 @@ function TrendsPage() {
 
   const sys = shown.flatMap((r) => (r.metric === "bp" ? [r.value] : []));
   const count = (z: Zone) => sys.filter((v) => systolicZone(v) === z).length;
-  const stats: { label: string; value: string; unit: string; zone?: Zone }[] = [
+  const stats: { label: string; value: string; unit: string; zone?: Zone; pct?: number }[] = [
     {
       label: "Average systolic",
       value: sys.length ? String(Math.round(sys.reduce((a, b) => a + b, 0) / sys.length)) : "–",
       unit: "mmHg",
     },
     { label: "Highest", value: sys.length ? String(Math.max(...sys)) : "–", unit: "mmHg" },
-    { label: "Normal readings", value: String(count("normal")), unit: `of ${sys.length}`, zone: "normal" },
-    { label: "Borderline", value: String(count("borderline")), unit: `of ${sys.length}`, zone: "borderline" },
-    { label: "Danger zone", value: String(count("danger")), unit: `of ${sys.length}`, zone: "danger" },
+    {
+      label: "Normal readings",
+      value: String(count("normal")),
+      unit: `of ${sys.length}`,
+      zone: "normal",
+      pct: sys.length ? Math.round((count("normal") / sys.length) * 100) : 0,
+    },
+    {
+      label: "Borderline",
+      value: String(count("borderline")),
+      unit: `of ${sys.length}`,
+      zone: "borderline",
+      pct: sys.length ? Math.round((count("borderline") / sys.length) * 100) : 0,
+    },
+    {
+      label: "Danger zone",
+      value: String(count("danger")),
+      unit: `of ${sys.length}`,
+      zone: "danger",
+      pct: sys.length ? Math.round((count("danger") / sys.length) * 100) : 0,
+    },
   ];
   const insightEyebrow =
     filters.metrics.length === 0
@@ -279,15 +297,39 @@ function TrendsPage() {
           />
 
           {metricShown(filters, "bp") && (
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border shadow-card sm:grid-cols-5">
+            <dl className="surface grid grid-cols-2 divide-y divide-border/70 overflow-hidden md:grid-cols-5 md:divide-x md:divide-y-0">
               {stats.map((s) => (
-                <div key={s.label} className="bg-card px-4 py-4 max-sm:last:col-span-2">
-                  <dt className="text-xs text-muted-foreground">{s.label}</dt>
-                  <dd className="mt-2 flex items-baseline gap-1.5">
-                    <span className={`num text-2xl leading-none ${s.zone ? zoneText(s.zone) : ""}`}>
+                <div key={s.label} className="bg-card px-5 py-5 max-md:last:col-span-2">
+                  <dt className="font-brand text-xs font-medium text-muted-foreground">{s.label}</dt>
+                  <dd className="mt-2 flex flex-wrap items-baseline gap-2">
+                    <span
+                      className={`num text-[1.75rem] font-bold leading-none ${
+                        s.zone && Number(s.value) > 0
+                          ? zoneText(s.zone)
+                          : s.zone === "danger"
+                            ? "text-muted-foreground"
+                            : "text-foreground"
+                      }`}
+                    >
                       {s.value}
                     </span>
-                    <span className="num text-[11px] text-muted-foreground">{s.unit}</span>
+                    {s.pct !== undefined ? (
+                      <span
+                        className={`num rounded-full px-2 py-0.5 font-brand text-[11px] font-medium ${
+                          s.zone === "normal"
+                            ? "bg-zone-normal-tint text-zone-normal"
+                            : s.zone === "borderline"
+                              ? "bg-zone-borderline-tint text-zone-borderline"
+                              : Number(s.value) > 0
+                                ? "bg-zone-danger-tint text-zone-danger"
+                                : "bg-secondary text-muted-foreground"
+                        }`}
+                      >
+                        {s.pct}%
+                      </span>
+                    ) : (
+                      <span className="num text-xs text-muted-foreground">{s.unit}</span>
+                    )}
                   </dd>
                 </div>
               ))}

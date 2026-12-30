@@ -120,34 +120,21 @@ function Overview() {
     <div className="space-y-6 md:space-y-8">
       <section
         aria-label="Your record at a glance"
-        className="relative isolate overflow-hidden rounded-[28px] border-0 bg-card p-4 shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:bg-surface-mobile md:border md:p-7 md:shadow-card"
+        className="rounded-[28px] border border-border/80 bg-card p-5 shadow-card dark:bg-surface-mobile max-md:border-0 max-md:p-4 max-md:shadow-[0_1px_3px_rgba(15,23,42,0.05)] md:p-7 lg:p-8"
       >
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -left-24 top-12 size-80 transform-gpu rounded-full bg-glow-a blur-3xl"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-16 -top-16 size-96 transform-gpu rounded-full bg-glow-b blur-3xl"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-32 left-1/3 size-72 transform-gpu rounded-full bg-glow-b blur-3xl"
-        />
-
-        {/* Compact header row: title + report/watch pill on left, health score + primary CTA on right */}
-        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5 text-xs">
-              <span className="font-medium tracking-wide text-muted-foreground">
+        {/* Top row: eyebrow + compact WatchPill + title on left, single-line Health Score pill + CTA on right */}
+        <div className="flex flex-col gap-5 border-b border-border/70 pb-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-brand text-xs font-medium text-muted-foreground">
                 ArogyaSync<span className="max-[399px]:hidden"> · your health record</span>
               </span>
               <WatchPill />
             </div>
-            <h1 className="heading mt-2 text-[clamp(2rem,4.5vw,3rem)] font-semibold leading-[1.06] tracking-[-0.04em]">
+            <h1 className="heading text-[clamp(2rem,4vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.03em]">
               Full-body health
             </h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               {failed
                 ? "Your records could not be loaded. Check your connection and reload the page."
                 : !health.hasBloodReport && measured > 0
@@ -158,92 +145,86 @@ function Overview() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 lg:shrink-0">
+          <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
             <div
-              className="inline-flex min-h-[52px] min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-2 shadow-pop ring-1 ring-primary/10 backdrop-blur-sm max-sm:gap-2.5 max-sm:px-3 dark:bg-secondary/80 dark:ring-primary/20"
+              className="inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded-full border border-border/80 bg-secondary/75 py-1.5 pl-2 pr-3.5 max-sm:px-3"
               title={health.context}
             >
-              <LiquidHeart
-                naked
-                neutral={health.score === null}
-                size={30}
-                zone={health.zone ?? "normal"}
-                level={health.score !== null ? health.score / 100 : 0}
-              />
-              <div className="leading-none">
-                <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
-                  Health score
-                </div>
-                <div className="num mt-0.5 text-xl font-semibold leading-none text-foreground">
-                  {health.score !== null ? `${health.score}%` : "N/A"}
-                </div>
-              </div>
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-card">
+                <LiquidHeart
+                  naked
+                  neutral={health.score === null}
+                  size={20}
+                  zone={health.zone ?? "normal"}
+                  level={health.score !== null ? health.score / 100 : 0}
+                />
+              </span>
+              <span className="font-brand text-[11px] font-medium uppercase tracking-[0.05em] text-muted-foreground max-[399px]:hidden">
+                Health score
+              </span>
+              <span className="num text-lg font-bold leading-none text-foreground">
+                {health.score !== null ? `${health.score}%` : "N/A"}
+              </span>
               {health.zone !== null ? (
-                <ZoneBadge zone={health.zone} />
+                <ZoneBadge zone={health.zone} className="h-6 px-2.5 text-[11px]" />
               ) : (
-                <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-2.5 text-xs font-medium text-muted-foreground">
+                <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full bg-card px-2.5 text-[11px] font-medium text-muted-foreground">
                   <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/60" />
                   {health.label}
                 </span>
               )}
             </div>
-            <Link to="/log" className={`${btnPrimary} h-11 shrink-0`}>
+            <Link to="/log" className={`${btnPrimary} h-11 shrink-0 px-5`}>
               Add a record
               <ArrowRight {...ic} />
             </Link>
           </div>
         </div>
 
-        {/* Unified 3-metric stat row: single tonal group with inset dividers on mobile, 3 cards on desktop */}
-        <dl className="relative mt-5 grid grid-cols-1 divide-y divide-slate-200/60 overflow-hidden rounded-2xl bg-secondary/45 dark:divide-white/[0.06] dark:bg-white/[0.04] md:grid-cols-3 md:gap-3.5 md:divide-y-0 md:overflow-visible md:rounded-none md:bg-transparent dark:md:bg-transparent">
-          <div className="min-w-0 border-0 bg-transparent px-4 py-3.5 md:rounded-2xl md:border md:border-border/80 md:bg-card/85 md:backdrop-blur-sm md:transition-colors md:hover:border-primary/25 dark:md:bg-card/80">
-            <dt className="text-xs font-medium text-muted-foreground">Values recorded</dt>
-            <dd className="num mt-1.5 text-2xl font-semibold leading-none sm:text-[1.75rem]">
+        {/* Middle row: 3 equal hairline-bordered stat cards (inset-divided single tonal well on mobile) */}
+        <dl className="grid grid-cols-1 divide-y divide-border/70 py-5 md:grid-cols-3 md:gap-4 md:divide-y-0 md:py-6">
+          <div className="min-w-0 px-1 py-3.5 first:pt-0 md:rounded-2xl md:border md:border-border/80 md:bg-card md:p-5">
+            <dt className="font-brand text-xs font-medium text-muted-foreground">Values recorded</dt>
+            <dd className="num mt-2 text-[1.75rem] font-bold leading-none text-foreground">
               {measured}
             </dd>
-            <dd className="mt-1.5 text-xs text-muted-foreground">
+            <dd className="mt-2 text-xs text-muted-foreground">
               across {recorded} of {panels.length} panels
             </dd>
           </div>
-          <div className="min-w-0 border-0 bg-transparent px-4 py-3.5 md:rounded-2xl md:border md:border-border/80 md:bg-card/85 md:backdrop-blur-sm md:transition-colors md:hover:border-primary/25 dark:md:bg-card/80">
-            <dt className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+          <div className="min-w-0 px-1 py-3.5 md:rounded-2xl md:border md:border-border/80 md:bg-card md:p-5">
+            <dt className="flex items-center justify-between gap-2 font-brand text-xs font-medium text-muted-foreground">
               <span>Outside range</span>
               {measured > inRange && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-zone-borderline-tint px-2 py-0.5 text-[10.5px] font-medium text-zone-borderline">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-zone-borderline-tint px-2.5 py-0.5 text-[11px] font-medium text-zone-borderline">
                   <span aria-hidden className="size-1.5 rounded-full bg-chart-2" />
                   Review
                 </span>
               )}
             </dt>
-            <dd className="num mt-1.5 text-2xl font-semibold leading-none sm:text-[1.75rem]">
+            <dd className="num mt-2 text-[1.75rem] font-bold leading-none text-foreground">
               {measured - inRange}
             </dd>
-            <dd className="mt-1.5 text-xs text-muted-foreground">
+            <dd className="mt-2 text-xs text-muted-foreground">
               {attention.length
                 ? `in ${attention.length} ${attention.length === 1 ? "panel" : "panels"}`
                 : "nothing to review"}
             </dd>
           </div>
-          <div className="min-w-0 border-0 bg-transparent px-4 py-3.5 md:rounded-2xl md:border md:border-border/80 md:bg-card/85 md:backdrop-blur-sm md:transition-colors md:hover:border-primary/25 dark:md:bg-card/80">
-            <dt className="text-xs font-medium text-muted-foreground">Last updated</dt>
-            <dd className="num mt-1.5 truncate text-xl font-semibold leading-tight sm:text-2xl">
+          <div className="min-w-0 px-1 py-3.5 last:pb-0 md:rounded-2xl md:border md:border-border/80 md:bg-card md:p-5">
+            <dt className="font-brand text-xs font-medium text-muted-foreground">Last updated</dt>
+            <dd className="num mt-2 truncate text-[1.6rem] font-bold leading-tight text-foreground">
               {latest ? fmtStamp(latest) : "None yet"}
             </dd>
-            <dd className="mt-1.5 text-xs text-muted-foreground">
+            <dd className="mt-2 text-xs text-muted-foreground">
               {measured ? `${inRange} of ${measured} in normal range` : "Ready for your first log"}
             </dd>
           </div>
         </dl>
 
-        {/* Quick-Ask + actions in cols 1–2; export checkboxes flush under Last updated (col 3) */}
-        <div className="relative mt-4 grid grid-cols-1 items-start gap-3 sm:grid-cols-3 sm:gap-3.5">
-          <div
-            className={
-              measured > 0
-                ? "flex min-w-0 flex-col gap-2.5 sm:col-span-2"
-                : "flex min-w-0 flex-col gap-2.5 sm:col-span-3 lg:flex-row lg:items-center"
-            }
-          >
+        {/* Bottom row: Quick-Ask + clean action row (8 cols) | open custom checkboxes (4 cols) */}
+        <div className="grid grid-cols-1 items-start gap-5 pt-1 lg:grid-cols-12 lg:gap-6">
+          <div className={measured > 0 ? "flex min-w-0 flex-col gap-3.5 lg:col-span-8" : "flex min-w-0 flex-col gap-3.5 lg:col-span-12"}>
             <form
               aria-label="Ask KayaSaiyam AI about these values"
               onSubmit={(e) => {
@@ -251,9 +232,11 @@ function Overview() {
                 const prompt = questionDraft(question);
                 if (prompt) void navigate({ to: "/kaya", search: { prompt } });
               }}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-input bg-card/90 py-1 pl-4 pr-1.5 backdrop-blur-sm transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-card/80"
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full border border-border/80 bg-secondary/70 py-1.5 pl-2.5 pr-1.5 transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20"
             >
-              <Brain {...ic} aria-hidden className="shrink-0 text-muted-foreground" />
+              <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border/70 bg-card text-royal">
+                <Brain {...ic} aria-hidden />
+              </span>
               <input
                 type="text"
                 aria-label="Ask KayaSaiyam AI about these values"
@@ -261,13 +244,13 @@ function Overview() {
                 value={question}
                 maxLength={500}
                 onChange={(e) => setQuestion(e.target.value)}
-                className="h-10 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground/70 md:text-sm"
+                className="h-9 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground/80 md:text-sm"
               />
               <button
                 type="submit"
                 aria-label="Send question to KayaSaiyam AI"
                 disabled={!questionDraft(question)}
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 max-md:size-10"
               >
                 <ArrowRight {...ic} />
               </button>
@@ -279,13 +262,13 @@ function Overview() {
                     hideCheckboxes
                     includeCare={includeCare}
                     includeNutrition={includeNutrition}
-                    label="Export report for doctor"
+                    label="Export 30-Day PDF"
                   />
                   <DoctorVisit14DayButton variant="quiet" />
                   <EmergencyQrTrigger onClick={() => setQrOpen(true)} />
                   <Link
                     to="/trends"
-                    className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-medium text-primary outline-hidden transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-full px-3 font-brand text-[13px] font-medium text-primary outline-hidden transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:h-11"
                   >
                     View trends
                     <ArrowRight size={15} strokeWidth={1.75} aria-hidden />
@@ -308,12 +291,12 @@ function Overview() {
                 </>
               )}
             </div>
-            <div className="pt-0.5">
+            <div>
               <ResidencyBadge />
             </div>
           </div>
           {measured > 0 && (
-            <div className="sm:col-start-3">
+            <div className="lg:col-span-4 lg:pl-2">
               <ExportPdfCheckboxes
                 includeCare={includeCare}
                 onIncludeCareChange={setIncludeCare}

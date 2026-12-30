@@ -118,33 +118,32 @@ export function WatchCard() {
   );
 }
 
-/** Compact smartwatch status for the Overview page. */
+/** Compact smartwatch status pill inline beside the Overview eyebrow. */
 export function WatchPill() {
   const w = useWatch();
   return (
-    <div className="inline-flex h-11 max-w-full items-center gap-2 rounded-full border-0 bg-card pl-4 pr-1.5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:bg-surface-mobile md:border md:shadow-card">
-      <Watch {...ic} className="shrink-0 text-royal" />
-      <span className="font-medium max-[359px]:hidden">Smartwatch</span>
-      <span className={cn("size-1.5 shrink-0 rounded-full", w.connected ? "bg-zone-normal" : "bg-muted-foreground/50")} />
+    <div className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-border/80 bg-secondary/75 px-2.5 text-[11px] font-medium">
+      <span className={cn("size-1.5 shrink-0 rounded-full", w.connected ? "bg-zone-normal" : "bg-muted-foreground/60")} />
       <span className="min-w-0 truncate text-muted-foreground">
         {w.loading ? "Checking" : w.connected ? (w.lastSyncedAt ? `Synced ${fmtStamp(w.lastSyncedAt)}` : "Connected") : w.sampleShown ? "Sample data" : "Not Connected"}
       </span>
+      <span aria-hidden className="text-muted-foreground/50">·</span>
       {w.connected ? (
         <button
           type="button"
           onClick={w.sync}
           disabled={w.syncing}
           aria-busy={w.syncing}
-          className="tap relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-input bg-transparent px-3 font-medium text-primary outline-hidden transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45 dark:border-primary"
+          className="tap relative inline-flex shrink-0 items-center gap-1 rounded-full font-medium text-primary outline-hidden transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45"
         >
-          {w.syncing && <LoaderCircle size={13} strokeWidth={1.5} className="animate-spin motion-reduce:animate-none" />}
-          {w.syncing ? "Syncing" : "Sync now"}
+          {w.syncing && <LoaderCircle size={11} strokeWidth={2} className="animate-spin motion-reduce:animate-none" />}
+          {w.syncing ? "Syncing" : "Sync"}
         </button>
       ) : (
         <Link
           to="/log"
           hash="smartwatch"
-          className="tap inline-flex h-8 shrink-0 items-center rounded-full bg-secondary px-3 font-medium text-foreground outline-hidden transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          className="tap relative inline-flex shrink-0 items-center rounded-full font-medium text-primary outline-hidden transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           Connect
         </Link>

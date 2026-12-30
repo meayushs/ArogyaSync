@@ -18,12 +18,8 @@ export const Route = createFileRoute("/e/s/$token")({
 function SnapshotVerifyPage() {
   const res = Route.useLoaderData();
   return (
-    <div className="auth-canvas relative isolate flex min-h-dvh w-full flex-col">
-      <div
-        aria-hidden="true"
-        className="auth-wave pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-      />
-      <header className="mx-auto flex w-full max-w-xl items-center justify-between px-4 py-5 sm:px-6">
+    <div className="flex min-h-dvh w-full flex-col bg-background text-foreground">
+      <header className="mx-auto flex w-full max-w-[480px] items-center justify-between px-4 py-3.5">
         <Link
           to="/auth"
           className="inline-flex min-h-11 items-center rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -32,9 +28,9 @@ function SnapshotVerifyPage() {
         </Link>
         <ThemeToggle />
       </header>
-      <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-12 sm:px-6">
+      <main className="mx-auto w-full max-w-[480px] flex-1 px-4 pb-8 pt-1">
         {!res.ok ? (
-          <section className="surface p-6 text-center sm:p-8">
+          <section className="rounded-3xl border bg-card p-6 text-center shadow-pop sm:p-7">
             <ShieldAlert size={28} strokeWidth={1.75} className="mx-auto text-zone-borderline" />
             <h1 className="heading mt-3 text-2xl">
               {res.reason === "expired" ? "Snapshot expired" : "Snapshot not found"}
@@ -46,50 +42,50 @@ function SnapshotVerifyPage() {
             </p>
           </section>
         ) : (
-          <article className="surface space-y-5 p-6 sm:p-7">
+          <article className="space-y-5 rounded-3xl border bg-card p-5 shadow-pop sm:p-6">
             <div className="flex items-start gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-zone-normal-tint text-zone-normal">
                 <FileCheck2 size={20} strokeWidth={1.85} />
               </span>
               <div>
-                <p className="eyebrow text-zone-normal">Snapshot Verified</p>
+                <p className="font-brand text-[11px] font-medium uppercase tracking-[0.06em] text-zone-normal">Snapshot Verified</p>
                 <h1 className="heading mt-1 text-2xl">14-Day Doctor Summary</h1>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Generated{" "}
-                  <span className="num">
+                  <span className="num text-foreground/90">
                     {new Date(res.snapshot.createdAt).toLocaleString("en-IN")}
                   </span>
                 </p>
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-secondary/55 p-4 text-sm">
+            <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-secondary p-4 text-sm">
               <div>
-                <dt className="text-xs text-muted-foreground">Period</dt>
+                <dt className="font-brand text-xs text-muted-foreground">Period</dt>
                 <dd className="num mt-0.5 font-medium">
                   {res.snapshot.periodStart} to {res.snapshot.periodEnd}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Pill adherence</dt>
+                <dt className="font-brand text-xs text-muted-foreground">Pill adherence</dt>
                 <dd className="num mt-0.5 font-medium">
                   {res.snapshot.summaryMeta.doseTaken} / {res.snapshot.summaryMeta.doseTotal} doses
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Active medicines</dt>
+                <dt className="font-brand text-xs text-muted-foreground">Active medicines</dt>
                 <dd className="num mt-0.5 font-medium">{res.snapshot.summaryMeta.medCount}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Meal log days</dt>
+                <dt className="font-brand text-xs text-muted-foreground">Meal log days</dt>
                 <dd className="num mt-0.5 font-medium">
                   {res.snapshot.summaryMeta.mealDays} days ({Math.round(res.snapshot.summaryMeta.avgCalories)} kcal avg)
                 </dd>
               </div>
             </dl>
 
-            <div className="rounded-xl border-0 bg-secondary/45 p-3 text-xs text-muted-foreground md:border md:border-border/70 md:bg-card/70">
-              <div className="font-medium text-foreground">Integrity digest (SHA-256)</div>
+            <div className="rounded-2xl bg-secondary p-4 text-xs text-muted-foreground">
+              <div className="font-brand font-medium text-foreground">Integrity digest (SHA-256)</div>
               <div className="num mt-1 select-all break-all font-mono text-[11px]">{res.snapshot.digest}</div>
             </div>
 
@@ -100,6 +96,16 @@ function SnapshotVerifyPage() {
           </article>
         )}
       </main>
+      <footer className="mx-auto flex w-full max-w-[480px] flex-col items-center gap-2 px-4 pb-6 pt-2 text-center text-xs text-muted-foreground">
+        <div className="flex items-center gap-4 font-brand text-[11px] font-medium">
+          <Link to="/privacy" search={{ from: "auth" }} className="hover:text-primary">
+            Privacy
+          </Link>
+          <Link to="/terms" search={{ from: "auth" }} className="hover:text-primary">
+            Terms
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

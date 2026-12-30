@@ -1,5 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, FileText } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Bone, Handoff } from "@/components/craft/Handoff";
 import { OriginMenu } from "@/components/craft/OriginMenu";
@@ -29,10 +29,15 @@ export function LabExplainer() {
   if (!doc) {
     return (
       <section className="surface p-5 sm:p-6">
-        <SectionHeader
-          title="Your report, in plain words"
-          subtitle="Scan or save a lab report first. Its values will be explained here."
-        />
+        <div className="flex items-start justify-between gap-4">
+          <SectionHeader
+            title="Your report, in plain words"
+            subtitle="Scan or save a lab report first. Its values will be explained here."
+          />
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-primary">
+            <FileText size={20} strokeWidth={1.75} aria-hidden />
+          </span>
+        </div>
       </section>
     );
   }
@@ -60,11 +65,16 @@ export function LabExplainer() {
 
   return (
     <section aria-labelledby="explainer-title" className="surface p-5 sm:p-6">
-      <SectionHeader
-        id="explainer-title"
-        title="Your report, in plain words"
-        subtitle="Lab report explainer"
-      />
+      <div className="flex items-start justify-between gap-4">
+        <SectionHeader
+          id="explainer-title"
+          title="Your report, in plain words"
+          subtitle="Lab report explainer"
+        />
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-secondary text-primary">
+          <FileText size={20} strokeWidth={1.75} aria-hidden />
+        </span>
+      </div>
 
       <div className="mt-5 grid gap-3">
         <OriginMenu
@@ -135,9 +145,9 @@ export function LabExplainer() {
             <div className="grid gap-5 text-[15px] leading-relaxed">
               <p>{current.result.summary}</p>
               {current.result.items.map((item) => (
-                <div key={item.label} className="grid gap-1 border-l-2 border-border pl-4">
-                  <div className="num text-xs text-muted-foreground">{item.label}</div>
-                  <p>{item.text}</p>
+                <div key={item.label} className="grid gap-1 rounded-xl bg-secondary/45 p-3.5">
+                  <div className="num font-brand text-xs font-medium text-primary">{item.label}</div>
+                  <p className="text-sm leading-relaxed text-foreground">{item.text}</p>
                 </div>
               ))}
               <p className="text-xs text-muted-foreground">
