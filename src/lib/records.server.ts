@@ -32,7 +32,8 @@ export interface UserProfile extends ProfileFields {
 export type RecordsFailure = DbFailure | "not_found" | "already_saved";
 export type RecordsResult<T> = ({ ok: true } & T) | { ok: false; reason: RecordsFailure };
 
-const CHECKUP_SELECT = "id, recorded_at, source, panels, raw_file_name, kind, title, origin, note";
+const CHECKUP_SELECT =
+  "id, recorded_at, source, panels, raw_file_name, kind, title, origin, note, report_storage_path, report_page_count, ocr_boxes";
 
 function present(row: CheckupRow): Checkup {
   return {
