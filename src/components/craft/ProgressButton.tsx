@@ -18,6 +18,7 @@ export function ProgressButton({
   onError,
   disabled,
   fullWidth,
+  persistDone = false,
   variant = "primary",
   className,
 }: {
@@ -32,6 +33,8 @@ export function ProgressButton({
   disabled?: boolean;
   /** Stretch the pill to match the container width (e.g. aligning with the upload dropzone above). */
   fullWidth?: boolean;
+  /** Keep the done state visible independently until clicked again instead of auto-resetting. */
+  persistDone?: boolean;
   /** Visual style while idle. Running tube and done check remain unchanged. */
   variant?: "primary" | "quiet";
   className?: string;
@@ -44,7 +47,9 @@ export function ProgressButton({
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
   const run = async () => {
-    if (phase !== "idle") return;
+    if (phase === "running") return;
+    if (phase === "done" && !persistDone) return;
+    if (timer.current) clearTimeout(timer.current);
     const confirm = captureConfirmation();
     setPct(0);
     setPhase("running");
@@ -53,7 +58,9 @@ export function ProgressButton({
       setPct(100);
       setPhase("done");
       confirm();
-      timer.current = setTimeout(() => setPhase("idle"), 2600);
+      if (!persistDone) {
+        timer.current = setTimeout(() => setPhase("idle"), 2600);
+      }
     } catch (error) {
       setPhase("idle");
       onError?.(error);
@@ -99,7 +106,7 @@ export function ProgressButton({
               key={phase}
               type="button"
               onClick={run}
-              disabled={disabled || phase !== "idle"}
+              disabled={disabled || (phase === "done" && !persistDone)}
               initial={{ opacity: 0, scale: reduced ? 1 : 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: reduced ? 1 : 0.96 }}

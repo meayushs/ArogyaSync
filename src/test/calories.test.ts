@@ -7,6 +7,7 @@ import {
   calorieAiSummary,
   calorieLogInputSchema,
   nutrientsForFood,
+  parseMealQuantity,
   rdaFor,
   rollingAverageNutrients,
   scaleNutrients,
@@ -45,6 +46,34 @@ describe("Calorie Counter food database and portion scaling", () => {
     expect(nutrientsForFood(roti, "servings", 0.5).calories).toBe(52);
     expect(nutrientsForFood(roti, "grams", 80).calories).toBe(208);
     expect(scaleNutrients(roti.nutrients, 1.5).protein).toBe(4.7);
+  });
+
+  it("validates raw quantity strings cleanly so -5 never becomes 0.15", () => {
+    expect(parseMealQuantity("-5", "servings")).toEqual({
+      value: null,
+      error: "Quantity must be greater than 0.",
+    });
+    expect(parseMealQuantity("0", "servings")).toEqual({
+      value: null,
+      error: "Quantity must be greater than 0.",
+    });
+    expect(parseMealQuantity("", "servings")).toEqual({
+      value: null,
+      error: "Quantity must be greater than 0.",
+    });
+    expect(parseMealQuantity("abc", "servings")).toEqual({
+      value: null,
+      error: "Enter a valid number.",
+    });
+    expect(parseMealQuantity("0.5", "servings")).toEqual({ value: 0.5, error: null });
+    expect(parseMealQuantity("1", "servings")).toEqual({ value: 1, error: null });
+    expect(parseMealQuantity("2.5", "servings")).toEqual({ value: 2.5, error: null });
+    expect(parseMealQuantity("25", "servings").error).toMatch(/exceed 20/);
+    expect(parseMealQuantity("150", "grams")).toEqual({ value: 150, error: null });
+    expect(parseMealQuantity("-10", "grams")).toEqual({
+      value: null,
+      error: "Quantity must be greater than 0.",
+    });
   });
 
   it("rejects extraneous client-owned fields like userId", () => {

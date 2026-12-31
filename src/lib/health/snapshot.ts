@@ -166,7 +166,7 @@ export function panelRows(s: Snapshot, group: MetricGroup, sex?: Sex): PanelRow[
       label: "Sleep",
       short: "Sleep",
       unit: "h",
-      range: "–",
+      range: "7–9",
       ...(s.sleep ? { value: String(sleepHours(s.sleep.minutes)), at: s.sleep.at } : {}),
     });
   }

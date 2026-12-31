@@ -2,6 +2,7 @@ import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getRecentCalorieLogs } from "@/lib/calories.functions";
+import { createDoctorSnapshot } from "@/lib/emergency.functions";
 import { analyzeDietGaps, rollingAverageNutrients } from "@/lib/health/calories";
 import { localDate, scheduledOn } from "@/lib/health/medications";
 import { useCare } from "@/lib/health/care-store";
@@ -108,6 +109,7 @@ export function ExportPdfButton({
       {...(className ? { className } : {})}
       label={label}
       doneLabel="Summary downloaded"
+      persistDone
       icon={<FileDown {...ic} />}
       onRun={async (setProgress) => {
         const { buildDoctorPdf, downloadBlob } = await import("@/lib/health/pdf");
@@ -177,10 +179,7 @@ export function DoctorVisit14DayButton({
   const { profile, account, isDemo } = useHealth();
   const care = useCare();
   const fetchCalories = useServerFn(getRecentCalorieLogs);
-  const saveSnapshot = useServerFn(async (payload: Parameters<typeof import("@/lib/emergency.functions").createDoctorSnapshot>[0]) => {
-    const mod = await import("@/lib/emergency.functions");
-    return mod.createDoctorSnapshot(payload);
-  });
+  const saveSnapshot = useServerFn(createDoctorSnapshot);
 
   return (
     <ProgressButton
@@ -188,6 +187,7 @@ export function DoctorVisit14DayButton({
       variant={variant}
       label="14-Day Doctor PDF"
       doneLabel="Doctor PDF ready"
+      persistDone
       icon={<FileDown {...ic} />}
       onRun={async (setProgress) => {
         const [{ buildDoctorVisit14DayPdf, downloadBlob }, { dateShift, localDate: todayFn }, { sha256Hex, snapshotVerifyUrl }] =

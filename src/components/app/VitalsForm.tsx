@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { TactileRadio } from "@/components/craft/TactileRadio";
 import { TactileSlider } from "@/components/craft/TactileSlider";
-import { sanitizeSpo2Input } from "@/lib/health/edit";
+import { INTEGER_VITAL_KEYS, sanitizeSpo2Input } from "@/lib/health/edit";
 import { newId, useHealth } from "@/lib/health/store";
 import type { GlucoseType, VitalsEntry } from "@/lib/health/types";
 import { METRICS, glucoseZone, heartRateZone, systolicZone } from "@/lib/health/zones";
@@ -20,11 +20,15 @@ export function validateVitals(v: { systolic?: number | undefined; diastolic?: n
   }
   if ((v.systolic === undefined) !== (v.diastolic === undefined)) return "Enter both systolic and diastolic pressure.";
   if (!inRange(v.systolic, 60, 260)) return "Systolic should be between 60 and 260 mmHg.";
+  if (v.systolic !== undefined && !Number.isInteger(v.systolic)) return "Enter a whole number for systolic blood pressure.";
   if (!inRange(v.diastolic, 30, 160)) return "Diastolic should be between 30 and 160 mmHg.";
+  if (v.diastolic !== undefined && !Number.isInteger(v.diastolic)) return "Enter a whole number for diastolic blood pressure.";
   if (v.systolic !== undefined && v.diastolic !== undefined && v.diastolic >= v.systolic) return "Diastolic should be lower than systolic.";
   if (!inRange(v.glucose, 20, 600)) return "Glucose should be between 20 and 600 mg/dL.";
   if (!inRange(v.heartRate, 30, 220)) return "Heart rate should be between 30 and 220 bpm.";
+  if (v.heartRate !== undefined && !Number.isInteger(v.heartRate)) return "Enter a whole number for heart rate.";
   if (!inRange(v.spo2, 50, 100)) return "SpO2 should be between 50 and 100 percent.";
+  if (v.spo2 !== undefined && !Number.isInteger(v.spo2)) return "Enter a whole number for SpO2.";
   if (!inRange(v.bmi, 10, 70)) return "BMI should be between 10 and 70.";
   return null;
 }
@@ -159,6 +163,8 @@ export function VitalsForm() {
 function Field({ id, label, unit, value, onChange, placeholder, min, max, step = 1 }: { id: string; label: string; unit: string; value: string; onChange: (v: string) => void; placeholder: string; min: number; max: number; step?: number }) {
   const typed = value.trim() === "" ? Number.NaN : Number(value);
   const unset = !Number.isFinite(typed);
+  const integerOnly = id === "sys" || id === "dia" || id === "hr" || id === "spo2" || INTEGER_VITAL_KEYS.has(id);
+  const nonInteger = integerOnly && !unset && !Number.isInteger(typed);
   return (
     <div className="grid gap-1.5">
       <label htmlFor={id} className="text-xs text-muted-foreground">
@@ -167,16 +173,24 @@ function Field({ id, label, unit, value, onChange, placeholder, min, max, step =
       <div className="relative">
         <input
           id={id}
-          inputMode="decimal"
+          inputMode={integerOnly ? "numeric" : "decimal"}
+          step={integerOnly ? 1 : step}
           value={value}
+          aria-invalid={nonInteger || undefined}
+          aria-describedby={nonInteger ? `${id}-int-error` : undefined}
           onChange={(e) =>
             onChange(id === "spo2" ? e.target.value : e.target.value.replace(/[^\d.]/g, "").slice(0, 5))
           }
           placeholder={placeholder}
-          className={`${inputCls} num h-12 pr-14 text-lg md:text-lg`}
+          className={`${inputCls} num h-12 pr-14 text-lg md:text-lg ${nonInteger ? "border-zone-danger focus:border-zone-danger" : ""}`}
         />
         <span className="num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">{unit}</span>
       </div>
+      {nonInteger && (
+        <p id={`${id}-int-error`} role="alert" className="text-xs font-medium text-zone-danger">
+          Enter a whole number
+        </p>
+      )}
       <TactileSlider
         label={`${label} slider`}
         value={unset ? Number(placeholder) : typed}

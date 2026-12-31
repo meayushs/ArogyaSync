@@ -1,11 +1,14 @@
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, ChevronDown, Info } from "lucide-react";
-import { medicationSchema, localDate, PATTERNS, type Medication } from "@/lib/health/medications";
+import { medicationFieldErrors, medicationSchema, localDate, PATTERNS, type Medication } from "@/lib/health/medications";
 import { SAFETY_DISCLAIMER, findDuplicateIngredients, medicationTimingCues } from "@/lib/health/safety";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SquashToggle } from "@/components/craft/SquashToggle";
+import { cn } from "@/lib/utils";
 import { btnPrimary, btnQuiet, inputCls } from "./styles";
+
+const ADVANCED_FIELDS = new Set(["stockCount", "unitsPerDose", "lowStockDays", "expiryDate", "mealOffsetMinutes"]);
 
 export function MedicationEditor({
   initial,
@@ -13,12 +16,14 @@ export function MedicationEditor({
   onSave,
   onCancel,
   busy = false,
+  autoFocusName = false,
 }: {
   initial?: Partial<Medication>;
   existingMedications?: readonly Medication[];
   onSave: (m: Medication) => void;
   onCancel: () => void;
   busy?: boolean;
+  autoFocusName?: boolean;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [dosage, setDosage] = useState(initial?.dosage ?? "");
@@ -39,8 +44,22 @@ export function MedicationEditor({
   const [isPrn, setIsPrn] = useState(initial?.isPrn === true);
   const [mealAnchor, setMealAnchor] = useState<"" | "breakfast" | "lunch" | "dinner">(initial?.mealAnchor ?? "");
   const [mealOffset, setMealOffset] = useState(String(initial?.mealOffsetMinutes ?? 20));
-  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [id] = useState(() => initial?.id ?? crypto.randomUUID());
+  const fieldRefs = useRef<Partial<Record<string, HTMLInputElement | null>>>({});
+
+  useEffect(() => {
+    if (autoFocusName) fieldRefs.current["name"]?.focus({ preventScroll: true });
+  }, [autoFocusName]);
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   // Assistive (non-blocking) duplicate active-ingredient warning & plain timing cues.
   const duplicateWarnings = useMemo(
@@ -54,6 +73,8 @@ export function MedicationEditor({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    const durationRaw = duration.trim();
+    const parsedDuration = durationRaw === "" ? Number.NaN : Number(durationRaw);
     const parsed = medicationSchema.safeParse({
       id,
       name,
@@ -65,7 +86,7 @@ export function MedicationEditor({
         .map((s) => s.trim())
         .filter(Boolean),
       startDate: start,
-      durationDays: Number(duration),
+      durationDays: parsedDuration,
       notes,
       paused: initial?.paused ?? false,
       sample: initial?.sample ?? false,
@@ -78,37 +99,72 @@ export function MedicationEditor({
       mealOffsetMinutes: mealOffset.trim() === "" ? 20 : Number(mealOffset),
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check the schedule.");
+      const mapped = medicationFieldErrors(parsed.error);
+      if (durationRaw === "") mapped["durationDays"] = "Duration in days is required.";
+      setFieldErrors(mapped);
+      const firstKey = ["name", "dosage", "times", "startDate", "durationDays", "stockCount", "unitsPerDose", "lowStockDays", "expiryDate", "mealOffsetMinutes", "notes"].find((k) => Boolean(mapped[k]));
+      if (firstKey) {
+        if (ADVANCED_FIELDS.has(firstKey)) setShowMore(true);
+        requestAnimationFrame(() => fieldRefs.current[firstKey]?.focus());
+      }
       return;
     }
-    setError("");
+    setFieldErrors({});
     onSave(parsed.data);
   };
 
   return (
-    <form onSubmit={submit} className="grid min-w-0 gap-4">
+    <form onSubmit={submit} noValidate className="grid min-w-0 gap-4">
       <p className="text-xs leading-relaxed text-muted-foreground">{SAFETY_DISCLAIMER}</p>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm">
           Medicine name
           <input
-            className={inputCls}
+            ref={(el) => {
+              fieldRefs.current["name"] = el;
+            }}
+            id={`med-name-${id}`}
+            aria-invalid={fieldErrors["name"] ? true : undefined}
+            aria-describedby={fieldErrors["name"] ? `med-name-err-${id}` : undefined}
+            className={cn(inputCls, fieldErrors["name"] && "border-zone-danger focus:border-zone-danger")}
             value={name}
             maxLength={80}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              clearFieldError("name");
+            }}
             placeholder="e.g. Metformin or Dolo 650"
           />
+          {fieldErrors["name"] && (
+            <span id={`med-name-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+              {fieldErrors["name"]}
+            </span>
+          )}
         </label>
         <label className="grid gap-1.5 text-sm">
           Dosage / strength
           <input
-            className={inputCls}
+            ref={(el) => {
+              fieldRefs.current["dosage"] = el;
+            }}
+            id={`med-dosage-${id}`}
+            aria-invalid={fieldErrors["dosage"] ? true : undefined}
+            aria-describedby={fieldErrors["dosage"] ? `med-dosage-err-${id}` : undefined}
+            className={cn(inputCls, fieldErrors["dosage"] && "border-zone-danger focus:border-zone-danger")}
             value={dosage}
             maxLength={60}
             placeholder="500 mg · 1 tablet"
-            onChange={(e) => setDosage(e.target.value)}
+            onChange={(e) => {
+              setDosage(e.target.value);
+              clearFieldError("dosage");
+            }}
           />
+          {fieldErrors["dosage"] && (
+            <span id={`med-dosage-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+              {fieldErrors["dosage"]}
+            </span>
+          )}
         </label>
       </div>
 
@@ -180,38 +236,79 @@ export function MedicationEditor({
       <label className="grid gap-1.5 text-sm">
         Reminder times (fallback clock times)
         <input
+          ref={(el) => {
+            fieldRefs.current["times"] = el;
+          }}
           aria-label="Reminder times"
-          className={inputCls}
+          aria-invalid={fieldErrors["times"] ? true : undefined}
+          aria-describedby={fieldErrors["times"] ? `med-times-err-${id}` : `med-times-hint-${id}`}
+          className={cn(inputCls, fieldErrors["times"] && "border-zone-danger focus:border-zone-danger")}
           value={times}
-          onChange={(e) => setTimes(e.target.value)}
+          onChange={(e) => {
+            setTimes(e.target.value);
+            clearFieldError("times");
+          }}
           placeholder="08:00, 20:00"
         />
-        <span className="text-xs text-muted-foreground">
-          24-hour times, separated by commas · up to 4 per day
-        </span>
+        {fieldErrors["times"] ? (
+          <span id={`med-times-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+            {fieldErrors["times"]}
+          </span>
+        ) : (
+          <span id={`med-times-hint-${id}`} className="text-xs text-muted-foreground">
+            24-hour times, separated by commas · up to 4 per day
+          </span>
+        )}
       </label>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm">
           Start date
           <input
+            ref={(el) => {
+              fieldRefs.current["startDate"] = el;
+            }}
             type="date"
-            className={inputCls}
+            aria-invalid={fieldErrors["startDate"] ? true : undefined}
+            aria-describedby={fieldErrors["startDate"] ? `med-start-err-${id}` : undefined}
+            className={cn(inputCls, fieldErrors["startDate"] && "border-zone-danger focus:border-zone-danger")}
             value={start}
-            onChange={(e) => setStart(e.target.value)}
+            onChange={(e) => {
+              setStart(e.target.value);
+              clearFieldError("startDate");
+            }}
           />
+          {fieldErrors["startDate"] && (
+            <span id={`med-start-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+              {fieldErrors["startDate"]}
+            </span>
+          )}
         </label>
         <label className="grid gap-1.5 text-sm">
           Duration in days
           <input
+            ref={(el) => {
+              fieldRefs.current["durationDays"] = el;
+            }}
             type="number"
             inputMode="numeric"
             min={1}
             max={365}
-            className={inputCls}
+            step={1}
+            aria-invalid={fieldErrors["durationDays"] ? true : undefined}
+            aria-describedby={fieldErrors["durationDays"] ? `med-duration-err-${id}` : undefined}
+            className={cn(inputCls, fieldErrors["durationDays"] && "border-zone-danger focus:border-zone-danger")}
             value={duration}
-            onChange={(e) => setDuration(e.target.value)}
+            onChange={(e) => {
+              setDuration(e.target.value);
+              clearFieldError("durationDays");
+            }}
           />
+          {fieldErrors["durationDays"] && (
+            <span id={`med-duration-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+              {fieldErrors["durationDays"]}
+            </span>
+          )}
         </label>
       </div>
 
@@ -237,41 +334,81 @@ export function MedicationEditor({
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Tablets left
                 <input
+                  ref={(el) => {
+                    fieldRefs.current["stockCount"] = el;
+                  }}
                   type="number"
                   inputMode="decimal"
                   min={0}
                   max={5000}
                   step="0.5"
-                  className={inputCls}
+                  aria-invalid={fieldErrors["stockCount"] ? true : undefined}
+                  aria-describedby={fieldErrors["stockCount"] ? `med-stock-err-${id}` : undefined}
+                  className={cn(inputCls, fieldErrors["stockCount"] && "border-zone-danger focus:border-zone-danger")}
                   value={stockCount}
-                  onChange={(e) => setStockCount(e.target.value)}
+                  onChange={(e) => {
+                    setStockCount(e.target.value);
+                    clearFieldError("stockCount");
+                  }}
                   placeholder="e.g. 30"
                 />
+                {fieldErrors["stockCount"] && (
+                  <span id={`med-stock-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+                    {fieldErrors["stockCount"]}
+                  </span>
+                )}
               </label>
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Units per dose
                 <input
+                  ref={(el) => {
+                    fieldRefs.current["unitsPerDose"] = el;
+                  }}
                   type="number"
                   inputMode="decimal"
                   min={0.25}
                   max={20}
                   step="0.25"
-                  className={inputCls}
+                  aria-invalid={fieldErrors["unitsPerDose"] ? true : undefined}
+                  aria-describedby={fieldErrors["unitsPerDose"] ? `med-units-err-${id}` : undefined}
+                  className={cn(inputCls, fieldErrors["unitsPerDose"] && "border-zone-danger focus:border-zone-danger")}
                   value={unitsPerDose}
-                  onChange={(e) => setUnitsPerDose(e.target.value)}
+                  onChange={(e) => {
+                    setUnitsPerDose(e.target.value);
+                    clearFieldError("unitsPerDose");
+                  }}
                 />
+                {fieldErrors["unitsPerDose"] && (
+                  <span id={`med-units-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+                    {fieldErrors["unitsPerDose"]}
+                  </span>
+                )}
               </label>
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Low-stock alert (days)
                 <input
+                  ref={(el) => {
+                    fieldRefs.current["lowStockDays"] = el;
+                  }}
                   type="number"
                   inputMode="numeric"
                   min={1}
                   max={30}
-                  className={inputCls}
+                  step={1}
+                  aria-invalid={fieldErrors["lowStockDays"] ? true : undefined}
+                  aria-describedby={fieldErrors["lowStockDays"] ? `med-lowstock-err-${id}` : undefined}
+                  className={cn(inputCls, fieldErrors["lowStockDays"] && "border-zone-danger focus:border-zone-danger")}
                   value={lowStockDays}
-                  onChange={(e) => setLowStockDays(e.target.value)}
+                  onChange={(e) => {
+                    setLowStockDays(e.target.value);
+                    clearFieldError("lowStockDays");
+                  }}
                 />
+                {fieldErrors["lowStockDays"] && (
+                  <span id={`med-lowstock-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+                    {fieldErrors["lowStockDays"]}
+                  </span>
+                )}
               </label>
             </div>
 
@@ -279,11 +416,24 @@ export function MedicationEditor({
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Batch expiry date (optional)
                 <input
+                  ref={(el) => {
+                    fieldRefs.current["expiryDate"] = el;
+                  }}
                   type="date"
-                  className={inputCls}
+                  aria-invalid={fieldErrors["expiryDate"] ? true : undefined}
+                  aria-describedby={fieldErrors["expiryDate"] ? `med-expiry-err-${id}` : undefined}
+                  className={cn(inputCls, fieldErrors["expiryDate"] && "border-zone-danger focus:border-zone-danger")}
                   value={expiryDate}
-                  onChange={(e) => setExpiryDate(e.target.value)}
+                  onChange={(e) => {
+                    setExpiryDate(e.target.value);
+                    clearFieldError("expiryDate");
+                  }}
                 />
+                {fieldErrors["expiryDate"] && (
+                  <span id={`med-expiry-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+                    {fieldErrors["expiryDate"]}
+                  </span>
+                )}
               </label>
               <label
                 htmlFor={`med-prn-${id}`}
@@ -326,15 +476,29 @@ export function MedicationEditor({
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Delay after meal (minutes)
                 <input
+                  ref={(el) => {
+                    fieldRefs.current["mealOffsetMinutes"] = el;
+                  }}
                   type="number"
                   inputMode="numeric"
                   min={0}
                   max={120}
+                  step={1}
                   disabled={!mealAnchor}
-                  className={inputCls}
+                  aria-invalid={fieldErrors["mealOffsetMinutes"] ? true : undefined}
+                  aria-describedby={fieldErrors["mealOffsetMinutes"] ? `med-offset-err-${id}` : undefined}
+                  className={cn(inputCls, fieldErrors["mealOffsetMinutes"] && "border-zone-danger focus:border-zone-danger")}
                   value={mealOffset}
-                  onChange={(e) => setMealOffset(e.target.value)}
+                  onChange={(e) => {
+                    setMealOffset(e.target.value);
+                    clearFieldError("mealOffsetMinutes");
+                  }}
                 />
+                {fieldErrors["mealOffsetMinutes"] && (
+                  <span id={`med-offset-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+                    {fieldErrors["mealOffsetMinutes"]}
+                  </span>
+                )}
               </label>
             </div>
           </div>
@@ -344,15 +508,28 @@ export function MedicationEditor({
       <label className="grid gap-1.5 text-sm">
         Notes
         <input
-          className={inputCls}
+          ref={(el) => {
+            fieldRefs.current["notes"] = el;
+          }}
+          aria-invalid={fieldErrors["notes"] ? true : undefined}
+          aria-describedby={fieldErrors["notes"] ? `med-notes-err-${id}` : undefined}
+          className={cn(inputCls, fieldErrors["notes"] && "border-zone-danger focus:border-zone-danger")}
           value={notes}
           maxLength={300}
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={(e) => {
+            setNotes(e.target.value);
+            clearFieldError("notes");
+          }}
         />
+        {fieldErrors["notes"] && (
+          <span id={`med-notes-err-${id}`} role="alert" className="text-xs font-medium text-zone-danger">
+            {fieldErrors["notes"]}
+          </span>
+        )}
       </label>
 
-      <p role="alert" className={error ? "text-sm text-zone-danger" : "sr-only"}>
-        {error}
+      <p role="alert" className={fieldErrors["form"] ? "text-sm text-zone-danger" : "sr-only"}>
+        {fieldErrors["form"] ?? ""}
       </p>
 
       <div className="flex flex-wrap gap-2">

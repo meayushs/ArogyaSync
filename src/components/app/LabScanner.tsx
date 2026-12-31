@@ -8,7 +8,7 @@ import { RefinedModal } from "@/components/craft/RefinedModal";
 import { Stepper } from "@/components/craft/Stepper";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { sanitizeSpo2Input } from "@/lib/health/edit";
+import { INTEGER_VITAL_KEYS, sanitizeSpo2Input } from "@/lib/health/edit";
 import { SAMPLE_LAB_TEXT, parseLabText, type ParsedLab } from "@/lib/health/lab-parser";
 import { FAILURE_TEXT } from "@/lib/health/kaya";
 import { UPLOAD_ACCEPT, fileProblem } from "@/lib/health/moderation";
@@ -48,11 +48,12 @@ function fieldInfo(key: FieldKey, sex: Sex | undefined, ocrRange?: ReferenceBoun
 }
 
 /** Status of one reviewed value: a band, or null when the number is missing or implausible. */
-export function reviewStatus(key: FieldKey, raw: string, sex?: Sex, ocrRange?: ReferenceBound | null): Zone | "check" | "plain" | null {
+export function reviewStatus(key: FieldKey, raw: string, sex?: Sex, ocrRange?: ReferenceBound | null): Zone | "check" | "integer" | "plain" | null {
   if (raw.trim() === "") return null;
   const n = Number(raw);
   const { min, max } = fieldInfo(key, sex, ocrRange);
   if (!Number.isFinite(n) || n < min || n > max) return "check";
+  if (INTEGER_VITAL_KEYS.has(key) && !Number.isInteger(n)) return "integer";
   if (key === "systolic") return systolicZone(n);
   // The app bands blood pressure on the systolic value only.
   if (key === "diastolic") return "plain";
@@ -207,7 +208,7 @@ export function LabScanner() {
     }
     const bad = rows.filter((r) => {
       const status = reviewStatus(r.key, r.value, sex, isVitalField(r.key) ? undefined : ocrRanges[r.key]);
-      return status === null || status === "check";
+      return status === null || status === "check" || status === "integer";
     });
     if (bad.length) {
       setShowProblems(true);
@@ -428,7 +429,8 @@ export function LabScanner() {
                   const ocrRef = isVitalField(r.key) ? undefined : ocrRanges[r.key];
                   const info = fieldInfo(r.key, sex, ocrRef);
                   const status = reviewStatus(r.key, r.value, sex, ocrRef);
-                  const problem = status === "check" || (status === null && showProblems);
+                  const problem = status === "check" || status === "integer" || (status === null && showProblems);
+                  const integerOnly = INTEGER_VITAL_KEYS.has(r.key);
                   return (
                     <li key={r.id} className="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_7.5rem_5rem_7.5rem_2.25rem] sm:gap-y-2 sm:py-2.5">
                       <label htmlFor={`lab-${r.id}`} className="min-w-0 max-sm:col-span-2">
@@ -442,10 +444,12 @@ export function LabScanner() {
                       </label>
                       <input
                         id={`lab-${r.id}`}
-                        inputMode="decimal"
+                        inputMode={integerOnly ? "numeric" : "decimal"}
+                        step={integerOnly ? 1 : undefined}
                         value={r.value}
                         placeholder="–"
                         aria-invalid={problem || undefined}
+                        aria-describedby={problem ? `lab-err-${r.id}` : undefined}
                         onChange={(e) => {
                           const value =
                             r.key === "spo2"
@@ -461,9 +465,13 @@ export function LabScanner() {
                         )}
                       />
                       <span className="num hidden truncate text-xs text-muted-foreground sm:block">{info.unit}</span>
-                      <span className="max-sm:col-span-2">
-                        {status === "check" ? (
-                          <span className="text-xs text-zone-danger">
+                      <span id={`lab-err-${r.id}`} className="max-sm:col-span-2">
+                        {status === "integer" ? (
+                          <span role="alert" className="text-xs font-medium text-zone-danger">
+                            Enter a whole number
+                          </span>
+                        ) : status === "check" ? (
+                          <span role="alert" className="text-xs text-zone-danger">
                             Expected {info.min}–{info.max}
                           </span>
                         ) : status === "plain" ? (

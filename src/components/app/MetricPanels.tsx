@@ -40,9 +40,10 @@ const PANEL_ICON: Record<MetricGroup, LucideIcon> = {
 
 /** Dashboard reference copy only; measured units and clinical ranges stay unchanged. */
 function referenceText(row: PanelSummary["rows"][number]) {
-  if (row.id === "spo2" && row.range === "95 or above") return "95% or higher";
-  if (row.id === "steps" && row.range === "–") return "No standard range";
-  return `${row.range} ${row.unit}`;
+  const raw = row.range.trim();
+  if (row.id === "spo2" && raw === "95 or above") return "95% or higher";
+  if (!raw || raw === "–" || raw === "-") return "No standard range";
+  return row.unit ? `${raw} ${row.unit}` : raw;
 }
 
 /** Equal-weight summary cards, one per panel of the checkup. */
@@ -178,9 +179,9 @@ export function PanelCards({ panels, active }: { panels: PanelSummary[]; active:
             </div>
             <div className="mt-6 border-t border-border/70 pt-4 text-xs text-muted-foreground">
               <div className="mb-1.5 flex items-center justify-between gap-2 font-brand text-[11px]">
-                <span>Ask KayaSaiyam AI</span>
+                <span>In-range readings</span>
                 <span className="num font-semibold text-foreground">
-                  {measured ? `${Math.round((inRange / measured) * 100)}%` : "0%"}
+                  {measured ? `${inRange}/${measured} (${Math.round((inRange / measured) * 100)}%)` : "0/0 (0%)"}
                 </span>
               </div>
               <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-secondary">

@@ -26,7 +26,28 @@ export function ConsultationHistory() {
     {busy && !opened && <div aria-busy className="mt-4 grid gap-3"><Bone className="h-12 rounded-xl" /><Bone className="h-12 rounded-xl" /></div>}
     {error && <p role="alert" className="mt-4 text-sm text-zone-danger">{error}</p>}
     {opened && rows.length === 0 && !error && <p className="my-4 text-sm text-muted-foreground">No saved conversations yet. Ask a question above to start.</p>}
-    <div className="divide-y">{rows.map(row => <details key={row.id} className="group py-4"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"><span className="min-w-0 break-words">{row.prompt}</span><span className="flex shrink-0 items-center gap-2 text-xs font-normal text-muted-foreground"><span className="num">{fmtDate(row.at)}</span><ChevronDown aria-hidden size={15} className="transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" /></span></summary><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{row.response}</p></details>)}</div>
+    <div className="divide-y">{rows.map(row => {
+      const preview = row.prompt.replace(/\s+/g, " ").trim();
+      return (
+        <details key={row.id} className="group py-4">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <span className="line-clamp-2 min-w-0 flex-1 break-words">{preview}</span>
+            <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-muted-foreground">
+              <span className="num">{fmtDate(row.at)}</span>
+              <ChevronDown aria-hidden size={15} className="transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" />
+            </span>
+          </summary>
+          <div className="mt-3 space-y-2.5">
+            {preview !== row.prompt.trim() && (
+              <p className="whitespace-pre-wrap break-words rounded-xl bg-secondary/50 px-3 py-2 text-xs leading-relaxed text-foreground">
+                {row.prompt}
+              </p>
+            )}
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{row.response}</p>
+          </div>
+        </details>
+      );
+    })}</div>
     {(!opened || cursor) && <button disabled={busy} type="button" onClick={() => void more()} className={`${btnQuiet} mt-4 min-h-11`}>{busy ? "Loading conversations..." : opened ? "Load more conversations" : "View saved conversations"}</button>}
   </section>;
 }

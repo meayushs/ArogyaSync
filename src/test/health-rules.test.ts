@@ -1153,4 +1153,64 @@ describe("Vitals Trends ranges and filters", () => {
     expect(isStepReadyToContinue("bloodGroup", { ...empty, bloodGroup: "O-" })).toBe(true);
     expect(isStepReadyToContinue("conditions", { ...empty, conditions: ["Asthma"] })).toBe(true);
   });
+
+  it("uses one canonical Health Score across Overview and Vitals Trends and keeps Sleep range valid without affecting counts", () => {
+    const entries: Entry[] = [
+      { id: "v-1", kind: "vitals", at: new Date(now).toISOString(), systolic: 118, diastolic: 76, bmi: 26.5, sleepMinutes: 450 },
+      {
+        id: "lab-1",
+        kind: "lab",
+        at: new Date(now).toISOString(),
+        title: "Full body blood test",
+        source: "Lab",
+        metrics: [
+          { key: "hemoglobin", value: 14.5 },
+          { key: "hba1c", value: 5.4 },
+        ],
+      },
+    ];
+    const snap = buildSnapshot(entries, now, "male");
+    const panels = panelSummaries(snap, "male");
+    const canonical = computeHealthScore(panels, snap, entries);
+    const readings = trendReadings(entries, "male");
+    const allWindow = rangeWindow("7d", now);
+    const healthPoints = overallHealthSeries(readings, { source: "all" }, allWindow);
+    const payload = buildTrendInsightPayload([], readings, healthPoints, "the last 7 days", canonical);
+
+    expect(canonical.score).toBe(92);
+    expect(payload?.latestReading).toBe("92%");
+    expect(payload?.eyebrowMetric).toBe("Health Score");
+    const sleepRow = panels[0]?.rows.find((r) => r.id === "sleep");
+    expect(sleepRow).toMatchObject({ range: "7–9", unit: "h" });
+    expect(sleepRow?.zone).toBeUndefined();
+  });
+
+  it("rejects decimals in integer-only vitals while keeping decimal vitals and existing range/empty checks intact", () => {
+    // Reject fractional values on integer-only vitals.
+    expect(validateVitals({ systolic: 120.5, diastolic: 80 })).toMatch(/whole number/i);
+    expect(validateVitals({ systolic: 120, diastolic: 80.5 })).toMatch(/whole number/i);
+    expect(validateVitals({ heartRate: 72.5 })).toMatch(/whole number/i);
+    expect(validateVitals({ spo2: 98.5 })).toMatch(/whole number/i);
+    expect(reviewStatus("systolic", "120.5")).toBe("integer");
+    expect(reviewStatus("diastolic", "80.2")).toBe("integer");
+    expect(reviewStatus("heartRate", "72.5")).toBe("integer");
+    expect(reviewStatus("spo2", "98.5")).toBe("integer");
+
+    // Preserve decimal vitals and lab values.
+    expect(validateVitals({ glucose: 105.4 })).toBeNull();
+    expect(validateVitals({ bmi: 23.4 })).toBeNull();
+    expect(reviewStatus("hba1c", "5.6")).toBe("normal");
+
+    // Regression guardrails: empty, NaN/abc, negative, zero, extreme values stay rejected.
+    expect(validateVitals({})).toMatch(/at least one/i);
+    expect(validateVitals({ systolic: Number.NaN, diastolic: 80 })).toMatch(/60 and 260/);
+    expect(validateVitals({ systolic: -50, diastolic: 80 })).toMatch(/60 and 260/);
+    expect(validateVitals({ systolic: 0, diastolic: 80 })).toMatch(/60 and 260/);
+    expect(validateVitals({ systolic: 9999999, diastolic: 80 })).toMatch(/60 and 260/);
+    expect(reviewStatus("systolic", "abc")).toBe("check");
+    expect(reviewStatus("systolic", "-50")).toBe("check");
+    expect(reviewStatus("systolic", "0")).toBe("check");
+    expect(reviewStatus("systolic", "9999999")).toBe("check");
+    expect(reviewStatus("systolic", "")).toBeNull();
+  });
 });

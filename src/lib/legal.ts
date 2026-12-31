@@ -1,5 +1,47 @@
 export type LegalDoc = "privacy" | "terms";
-export type LegalOrigin = "signup" | "signin" | "auth" | "overview";
+export type LegalOrigin =
+  | "signup"
+  | "signin"
+  | "auth"
+  | "overview"
+  | "log"
+  | "daily-care"
+  | "trends"
+  | "kaya"
+  | "profile"
+  | "settings";
+
+const LEGAL_ORIGIN_PATH: Record<LegalOrigin, "/" | "/auth" | "/log" | "/daily-care" | "/trends" | "/kaya" | "/profile" | "/settings"> = {
+  signup: "/auth",
+  signin: "/auth",
+  auth: "/auth",
+  overview: "/",
+  log: "/log",
+  "daily-care": "/daily-care",
+  trends: "/trends",
+  kaya: "/kaya",
+  profile: "/profile",
+  settings: "/settings",
+};
+
+const PATHNAME_TO_ORIGIN: Record<string, LegalOrigin> = {
+  "/": "overview",
+  "/log": "log",
+  "/daily-care": "daily-care",
+  "/calories": "daily-care",
+  "/pills": "daily-care",
+  "/trends": "trends",
+  "/kaya": "kaya",
+  "/profile": "profile",
+  "/settings": "settings",
+  "/auth": "auth",
+};
+
+export function legalOriginFromPathname(pathname: string | null | undefined): LegalOrigin {
+  if (!pathname) return "overview";
+  const clean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return PATHNAME_TO_ORIGIN[clean] ?? "overview";
+}
 
 export const LEGAL_VERSION = "Version 1.0";
 export const LEGAL_CONSENT_VERSION = "1.0";
@@ -132,22 +174,25 @@ export function shouldShowLegalConsentGate(
 }
 
 export function parseLegalOrigin(raw: unknown): LegalOrigin | undefined {
-  if (raw === "signup" || raw === "signin" || raw === "auth" || raw === "overview") return raw;
+  if (typeof raw === "string" && raw in LEGAL_ORIGIN_PATH) return raw as LegalOrigin;
   return undefined;
 }
 
 export type LegalBackTarget =
   | { to: "/auth"; search: { mode?: "signup" } }
-  | { to: "/"; search: Record<string, never> };
+  | { to: "/" | "/log" | "/daily-care" | "/trends" | "/kaya" | "/profile" | "/settings"; search: Record<string, never> };
 
-/** Resolves a single-click direct destination for `← Back` (never history-looping). */
+/** Resolves a single-click direct destination for `← Back` (never history-looping or open-redirecting). */
 export function resolveLegalBackTarget(
   from: LegalOrigin | undefined,
   isSignedIn: boolean,
 ): LegalBackTarget {
   if (from === "signup") return { to: "/auth", search: { mode: "signup" } };
   if (from === "signin" || from === "auth") return { to: "/auth", search: {} };
-  if (from === "overview") return { to: "/", search: {} };
+  if (from && from in LEGAL_ORIGIN_PATH) {
+    const dest = LEGAL_ORIGIN_PATH[from];
+    if (dest !== "/auth") return { to: dest, search: {} };
+  }
   return isSignedIn ? { to: "/", search: {} } : { to: "/auth", search: {} };
 }
 

@@ -6,7 +6,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       className="toaster group"
-      mobileOffset={{ bottom: "calc(6rem + env(safe-area-inset-bottom))" }}
+      offset={{ top: "calc(1rem + env(safe-area-inset-top))" }}
+      mobileOffset={{ top: "calc(0.75rem + env(safe-area-inset-top))" }}
       toastOptions={{
         classNames: {
           toast:

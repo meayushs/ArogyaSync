@@ -30,6 +30,7 @@ export const Route = createFileRoute("/_authenticated/kaya")({
 function KayaPage() {
   const { ready } = useHealth();
   const { prompt } = Route.useSearch();
+  const navigate = Route.useNavigate();
   if (!ready) return <PageSkeleton />;
   return (
     <div>
@@ -39,7 +40,12 @@ function KayaPage() {
         lead="A care companion that reads your own log before it answers. It explains, suggests and tells you when a doctor should be involved."
       />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <Notebook initialPrompt={prompt ?? ""} />
+        <div className="min-w-0 lg:sticky lg:top-24">
+          <Notebook
+            initialPrompt={prompt ?? ""}
+            onPromptConsumed={() => void navigate({ to: ".", search: {}, replace: true, resetScroll: false })}
+          />
+        </div>
         <div id="lab-explainer" className="min-w-0 scroll-mt-24">
           <LabExplainer />
         </div>

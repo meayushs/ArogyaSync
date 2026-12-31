@@ -426,6 +426,24 @@ export function scaleNutrients(base: Nutrients, multiplier: number): Nutrients {
   };
 }
 
+/**
+ * Validates raw meal quantity text without mutating mid-typing characters
+ * (so typing "-5" fails cleanly instead of clamping "-" to "0.1" and becoming "0.15").
+ */
+export function parseMealQuantity(
+  raw: string,
+  mode: "servings" | "grams" = "servings",
+): { value: number | null; error: string | null } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { value: null, error: "Quantity must be greater than 0." };
+  const n = Number(trimmed);
+  if (!Number.isFinite(n)) return { value: null, error: "Enter a valid number." };
+  if (n <= 0) return { value: null, error: "Quantity must be greater than 0." };
+  const max = mode === "grams" ? 2000 : 20;
+  if (n > max) return { value: null, error: `Quantity cannot exceed ${max}${mode === "grams" ? " g" : ""}.` };
+  return { value: n, error: null };
+}
+
 export function nutrientsForFood(food: FoodItem, mode: "servings" | "grams", amount: number): Nutrients {
   const mult = mode === "grams" ? amount / Math.max(1, food.servingGrams) : amount;
   return scaleNutrients(food.nutrients, mult);

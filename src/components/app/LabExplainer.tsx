@@ -142,7 +142,7 @@ export function LabExplainer() {
             </div>
           )}
           {current.result && (
-            <div className="grid gap-5 text-[15px] leading-relaxed">
+            <div className="grid gap-5 text-[15px] leading-relaxed lg:max-h-[32rem] lg:overflow-y-auto lg:pr-1">
               <p>{current.result.summary}</p>
               {current.result.items.map((item) => (
                 <div key={item.label} className="grid gap-1 rounded-xl bg-secondary/45 p-3.5">

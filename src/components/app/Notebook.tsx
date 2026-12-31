@@ -71,7 +71,13 @@ const SUGGESTIONS = [
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Question and answer log laid out as a consultation notebook, newest entry first. */
-export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
+export function Notebook({
+  initialPrompt = "",
+  onPromptConsumed,
+}: {
+  initialPrompt?: string;
+  onPromptConsumed?: () => void;
+}) {
   const { userId, profile, isDemo } = useHealth();
   const { mutation: careMutation } = useCare();
   const ask = useServerFn(askKaya);
@@ -93,6 +99,8 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
     maxLength: 500,
     lang: "en-IN",
   });
+  const autoSubmittedPromptRef = useRef<string | null>(null);
+  const submitRef = useRef<(raw: string) => Promise<void>>(async () => undefined);
   const lastPrompt = useRef(initialPrompt);
   useEffect(() => {
     if (lastPrompt.current === initialPrompt) return;
@@ -339,6 +347,16 @@ export function Notebook({ initialPrompt = "" }: { initialPrompt?: string }) {
     ]);
     await run(id, question);
   };
+  submitRef.current = submit;
+
+  // Auto-submit an incoming ?prompt= from Overview once (Strict-Mode safe) and clear it from the URL.
+  useEffect(() => {
+    const trimmed = initialPrompt.trim();
+    if (!trimmed || autoSubmittedPromptRef.current === trimmed || busy) return;
+    autoSubmittedPromptRef.current = trimmed;
+    onPromptConsumed?.();
+    void submitRef.current(trimmed);
+  }, [initialPrompt, busy, onPromptConsumed]);
 
   // Phones read the conversation oldest first, so a new entry lands right above the question bar: bring it into view.
   const list = useRef<HTMLOListElement>(null);

@@ -26,7 +26,7 @@ export function SectionHeader({
         <h2 id={id} className="text-xl font-semibold leading-tight tracking-tight">
           {title}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground sm:truncate">{subtitle}</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{subtitle}</p>
       </div>
       {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">{actions}</div>}
     </div>

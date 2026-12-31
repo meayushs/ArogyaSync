@@ -39,6 +39,7 @@ import {
   ZERO_NUTRIENTS,
   analyzeDietGaps,
   nutrientsForFood,
+  parseMealQuantity,
   rdaFor,
   rollingAverageNutrients,
   scaleNutrients,
@@ -150,6 +151,18 @@ function EditableItemsForm({
   onSubmit: () => void;
 }) {
   const total = useMemo(() => sumNutrients(items), [items]);
+  const [qtyDrafts, setQtyDrafts] = useState<Record<number, string>>({});
+  const qtyErrors = useMemo(() => {
+    const out: Record<number, string> = {};
+    items.forEach((item, idx) => {
+      const raw = qtyDrafts[idx];
+      if (raw === undefined) return;
+      const parsed = parseMealQuantity(raw, "servings");
+      if (parsed.error) out[idx] = parsed.error;
+    });
+    return out;
+  }, [items, qtyDrafts]);
+  const hasQtyError = Object.keys(qtyErrors).length > 0;
   const updateItem = (idx: number, patch: Partial<CalorieItem>) =>
     onChange(items.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
   const updateNutrient = (idx: number, key: keyof Nutrients, raw: string) => {
@@ -241,16 +254,41 @@ function EditableItemsForm({
                   <input
                     type="number"
                     min="0.1"
-                    max="1000"
+                    max="20"
                     step="0.1"
                     inputMode="decimal"
-                    className={cn(inputCls, "num h-9 bg-card text-base md:text-sm max-md:h-11")}
-                    value={item.quantity}
+                    aria-invalid={qtyErrors[idx] ? true : undefined}
+                    aria-describedby={qtyErrors[idx] ? `edit-qty-err-${source}-${idx}` : undefined}
+                    className={cn(
+                      inputCls,
+                      "num h-9 bg-card text-base md:text-sm max-md:h-11",
+                      qtyErrors[idx] && "border-zone-danger focus:border-zone-danger",
+                    )}
+                    value={qtyDrafts[idx] ?? String(item.quantity)}
                     onChange={(e) => {
-                      const nextQty = Number(e.target.value);
-                      if (nextQty > 0) scaleItemQty(idx, nextQty);
+                      const raw = e.target.value;
+                      setQtyDrafts((prev) => ({ ...prev, [idx]: raw }));
+                      const parsed = parseMealQuantity(raw, "servings");
+                      if (parsed.value !== null) scaleItemQty(idx, parsed.value);
+                    }}
+                    onBlur={() => {
+                      const raw = qtyDrafts[idx];
+                      if (raw === undefined) return;
+                      const parsed = parseMealQuantity(raw, "servings");
+                      if (parsed.value !== null) {
+                        setQtyDrafts((prev) => {
+                          const next = { ...prev };
+                          delete next[idx];
+                          return next;
+                        });
+                      }
                     }}
                   />
+                  {qtyErrors[idx] && (
+                    <span id={`edit-qty-err-${source}-${idx}`} role="alert" className="text-[11px] font-medium text-zone-danger">
+                      {qtyErrors[idx]}
+                    </span>
+                  )}
                 </label>
                 <label className="grid min-w-0 gap-1 text-[11px] text-muted-foreground">
                   Unit
@@ -265,7 +303,10 @@ function EditableItemsForm({
               <button
                 type="button"
                 aria-label={`Remove ${item.name}`}
-                onClick={() => onChange(items.filter((_, i) => i !== idx))}
+                onClick={() => {
+                  setQtyDrafts({});
+                  onChange(items.filter((_, i) => i !== idx));
+                }}
                 className="tap mt-4 grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-card hover:text-zone-danger max-md:size-11"
               >
                 <Trash2 size={15} strokeWidth={1.5} />
@@ -345,7 +386,7 @@ function EditableItemsForm({
         <button
           type="button"
           className={cn(btnPrimary, "max-sm:w-full max-md:h-11")}
-          disabled={busy || items.length === 0 || items.some((i) => !i.name.trim())}
+          disabled={busy || hasQtyError || items.length === 0 || items.some((i) => !i.name.trim())}
           onClick={onSubmit}
         >
           {busy && <LoaderCircle {...ic} className="animate-spin motion-reduce:animate-none" />}
@@ -399,7 +440,9 @@ export function CalorieCounter() {
   const [matchDietOnly, setMatchDietOnly] = useState(false);
   const [pickedFood, setPickedFood] = useState<FoodItem | null>(null);
   const [amountMode, setAmountMode] = useState<"servings" | "grams">("servings");
-  const [amount, setAmount] = useState<number>(1);
+  const [amountText, setAmountText] = useState<string>("1");
+  const parsedAmount = useMemo(() => parseMealQuantity(amountText, amountMode), [amountText, amountMode]);
+  const amount = parsedAmount.value ?? 0;
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -487,7 +530,7 @@ export function CalorieCounter() {
       setPickedFood(tempFood);
       setFoodQuery(tempFood.name);
       setAmountMode("servings");
-      setAmount(1);
+      setAmountText("1");
       setDropdownOpen(false);
       toast.success(`Found ${tempFood.name} — review serving and nutrients before adding.`);
     } catch (error) {
@@ -503,9 +546,9 @@ export function CalorieCounter() {
   );
 
   const previewNutrients = useMemo(() => {
-    if (!pickedFood) return null;
-    return nutrientsForFood(pickedFood, amountMode, amount);
-  }, [pickedFood, amountMode, amount]);
+    if (!pickedFood || parsedAmount.value === null) return null;
+    return nutrientsForFood(pickedFood, amountMode, parsedAmount.value);
+  }, [pickedFood, amountMode, parsedAmount.value]);
 
   const daySummary = useMemo(() => summarizeByMeal(logs, selectedDate), [logs, selectedDate]);
   const weekSummary = useMemo(() => rollingAverageNutrients(logs, selectedDate, 7), [logs, selectedDate]);
@@ -519,20 +562,21 @@ export function CalorieCounter() {
   );
 
   const addManualFoodToReview = () => {
-    if (!pickedFood || !previewNutrients || amount <= 0) return;
+    if (!pickedFood || !previewNutrients || parsedAmount.value === null) return;
+    const validAmount = parsedAmount.value;
     const item: CalorieItem = {
       foodId: pickedFood.id,
       name: pickedFood.name,
-      quantity: amountMode === "servings" ? amount : Math.round((amount / Math.max(1, pickedFood.servingGrams)) * 100) / 100,
-      unit: amountMode === "grams" ? `${amount} g` : pickedFood.servingLabel,
-      grams: amountMode === "grams" ? amount : Math.round(pickedFood.servingGrams * amount),
+      quantity: amountMode === "servings" ? validAmount : Math.round((validAmount / Math.max(1, pickedFood.servingGrams)) * 100) / 100,
+      unit: amountMode === "grams" ? `${validAmount} g` : pickedFood.servingLabel,
+      grams: amountMode === "grams" ? validAmount : Math.round(pickedFood.servingGrams * validAmount),
       nutrients: previewNutrients,
     };
     setDraftSource("manual");
     setDraftItems((list) => [...list, item]);
     setPickedFood(null);
     setFoodQuery("");
-    setAmount(1);
+    setAmountText("1");
     setAmountMode("servings");
     setDropdownOpen(false);
     toast.success(`Added ${item.name} to review`);
@@ -847,7 +891,7 @@ export function CalorieCounter() {
                               setPickedFood(food);
                               setFoodQuery(food.name);
                               setAmountMode("servings");
-                              setAmount(1);
+                              setAmountText("1");
                               setDropdownOpen(false);
                             }}
                             className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-secondary max-md:min-h-11"
@@ -907,7 +951,7 @@ export function CalorieCounter() {
                     value={amountMode}
                     onChange={(next) => {
                       setAmountMode(next);
-                      setAmount(next === "servings" ? 1 : pickedFood?.servingGrams ?? 100);
+                      setAmountText(String(next === "servings" ? 1 : pickedFood?.servingGrams ?? 100));
                     }}
                     options={[
                       { value: "servings", label: "Servings" },
@@ -923,9 +967,15 @@ export function CalorieCounter() {
                     max={amountMode === "grams" ? 2000 : 20}
                     step={amountMode === "grams" ? "10" : "0.5"}
                     inputMode="decimal"
-                    value={amount}
-                    onChange={(e) => setAmount(Math.max(0.1, Number(e.target.value) || 0.1))}
-                    className={cn(inputCls, "num w-24 shrink-0 text-base md:text-[15px] max-md:h-11 max-sm:w-20")}
+                    aria-invalid={parsedAmount.error ? true : undefined}
+                    aria-describedby={parsedAmount.error ? "food-qty-error" : undefined}
+                    value={amountText}
+                    onChange={(e) => setAmountText(e.target.value)}
+                    className={cn(
+                      inputCls,
+                      "num w-24 shrink-0 text-base md:text-[15px] max-md:h-11 max-sm:w-20",
+                      parsedAmount.error && "border-zone-danger focus:border-zone-danger",
+                    )}
                   />
                   {amountMode === "servings" && (
                     <div className="momentum-strip no-scrollbar min-w-0 max-w-full overflow-x-auto py-0.5">
@@ -933,7 +983,7 @@ export function CalorieCounter() {
                         size="sm"
                         label="Quick serving multiplier"
                         value={QUICK_QTY.includes(amount as (typeof QUICK_QTY)[number]) ? String(amount) : ""}
-                        onChange={(next) => setAmount(Number(next))}
+                        onChange={(next) => setAmountText(next)}
                         className="num"
                         itemClassName="px-2.5 max-sm:px-2"
                         options={QUICK_QTY.map((q) => ({ value: String(q), label: `${q}×` }))}
@@ -942,6 +992,11 @@ export function CalorieCounter() {
                   )}
                   {amountMode === "grams" && <span className="text-xs text-muted-foreground">grams</span>}
                 </div>
+                {parsedAmount.error && (
+                  <p id="food-qty-error" role="alert" className="text-xs font-medium text-zone-danger">
+                    {parsedAmount.error}
+                  </p>
+                )}
               </div>
             </div>
 

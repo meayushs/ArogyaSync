@@ -2,6 +2,14 @@ import { PANEL_NAMES, checkupFromEntry, entryFromCheckup, type PanelName } from 
 import type { Entry, MetricKey } from "./types";
 import { METRICS } from "./zones";
 
+/** Vital fields that represent discrete whole-number clinical readings (never fractional). */
+export const INTEGER_VITAL_KEYS: ReadonlySet<string> = new Set([
+  "systolic",
+  "diastolic",
+  "heartRate",
+  "spo2",
+]);
+
 /** One saved value of a record that can be corrected. */
 export interface EditableValue {
   panel: PanelName;

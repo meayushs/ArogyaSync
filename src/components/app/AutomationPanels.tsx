@@ -12,7 +12,7 @@ import {
   getWeeklyDigests,
   updateAutomationPrefs,
 } from "@/lib/automation.functions";
-import { ALERT_CHANNELS, detectBrowserTimezone, type AlertChannel } from "@/lib/health/automation";
+import { ALERT_CHANNELS, canonicalTimezone, detectBrowserTimezone, isSameTimezone, type AlertChannel } from "@/lib/health/automation";
 import { useHealth } from "@/lib/health/store";
 import { Card } from "./ProfileForm";
 import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
@@ -79,8 +79,11 @@ export function AutomationPanels() {
       toast("Demo Mode does not send automated alerts or digests.");
       return;
     }
+    let normalizedTz: string;
     try {
       Intl.DateTimeFormat("en-US", { timeZone: timezone.trim() });
+      normalizedTz = canonicalTimezone(timezone.trim());
+      setTimezone(normalizedTz);
       setTzError(null);
     } catch {
       setTzError("Enter a valid IANA timezone (for example Asia/Kolkata or Europe/London).");
@@ -89,7 +92,7 @@ export function AutomationPanels() {
     setBusy(true);
     try {
       const res = await savePrefs({
-        data: { timezone: timezone.trim(), digestOptIn, alertChannel, alertTarget },
+        data: { timezone: normalizedTz, digestOptIn, alertChannel, alertTarget },
       });
       if (!res.ok) throw new Error(res.reason);
       queryClient.setQueryData(["automation-prefs", userId], res.prefs);
@@ -121,7 +124,7 @@ export function AutomationPanels() {
   return (
     <Card title="Automation & weekly digest">
       <div className="space-y-5">
-        {!isDemo && prefsQuery.data && prefsQuery.data.timezone !== browserTz && (
+        {!isDemo && prefsQuery.data && !isSameTimezone(prefsQuery.data.timezone, browserTz) && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-secondary/75 px-4 py-3 text-sm">
             <div className="flex items-start gap-2.5">
               <Globe size={16} strokeWidth={1.85} className="mt-0.5 shrink-0 text-primary" />

@@ -694,10 +694,10 @@ html:has(.auth-canvas) { scrollbar-gutter: auto; }
   animation: wave-right 6s linear infinite;
 }
 
-/* Between 601px and the desktop breakpoint the phone dock is still showing, so notices sit above it. */
+/* Keep top-positioned toasts clear of the notched safe area on narrow/tablet viewports and above modal Close buttons. */
 @media (min-width: 601px) and (max-width: 767.98px) {
   [data-sonner-toaster] {
-    --offset-bottom: calc(6rem + env(safe-area-inset-bottom)) !important;
+    --offset-top: calc(0.75rem + env(safe-area-inset-top)) !important;
   }
 }
 

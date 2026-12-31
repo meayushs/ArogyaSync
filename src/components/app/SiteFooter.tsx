@@ -1,6 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Github, Mail } from "lucide-react";
-import { LEGAL_EMAIL } from "@/lib/legal";
+import { LEGAL_EMAIL, legalOriginFromPathname } from "@/lib/legal";
 import { BrandLogo } from "./BrandLogo";
 import { FloralDoodle } from "./FloralDoodle";
 
@@ -15,6 +15,8 @@ const SOCIAL = [
 ] as const;
 
 export function SiteFooter() {
+  const { pathname } = useLocation();
+  const from = legalOriginFromPathname(pathname);
   return (
     <div className="mt-6 max-md:pb-[calc(6rem+env(safe-area-inset-bottom))]">
       <footer data-shell className="overflow-hidden border-t border-foreground/10">
@@ -57,8 +59,8 @@ export function SiteFooter() {
             <div className="min-w-0">
               <div className={heading}>Support</div>
               <ul className="mt-4 grid gap-2.5 max-md:mt-2 max-md:gap-0">
-                <li><Link to="/privacy" search={{ from: "overview" }} className={item}>Privacy</Link></li>
-                <li><Link to="/terms" search={{ from: "overview" }} className={item}>Terms</Link></li>
+                <li><Link to="/privacy" search={{ from }} className={item}>Privacy</Link></li>
+                <li><Link to="/terms" search={{ from }} className={item}>Terms</Link></li>
                 <li><a href={CONTACT} className={item}>Contact</a></li>
               </ul>
             </div>

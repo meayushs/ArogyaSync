@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   buildAnonymizedDigestPayload,
   buildRefillListText,
+  canonicalTimezone,
   circularMinuteDiff,
   computeDriftSuggestions,
   computeLabDeltas,
   deterministicDigestBullets,
   escalationDeliveryId,
   evaluateEscalations,
+  isSameTimezone,
   mealAnchorFireAt,
   normalizeBiomarkerValue,
   projectStockStatus,
@@ -16,7 +18,7 @@ import {
   timezoneOffsetDeltaMinutes,
   wallClockInZone,
 } from "@/lib/health/automation";
-import type { DoseLog, Medication } from "@/lib/health/medications";
+import { medicationFieldErrors, medicationSchema, type DoseLog, type Medication } from "@/lib/health/medications";
 
 const baseMed = (overrides: Partial<Medication> = {}): Medication => ({
   id: "11111111-1111-4111-8111-111111111101",
@@ -253,5 +255,43 @@ describe("6. Auto-Tracked Lab Trend Watcher", () => {
     );
     expect(single[0]?.delta).toBeNull();
     expect(single[0]?.retestDue).toBe(false);
+  });
+});
+
+describe("7. Timezone alias normalization & friendly medication field errors", () => {
+  it("treats legacy IANA aliases as identical and flags genuine timezone changes", () => {
+    expect(canonicalTimezone("Asia/Calcutta")).toBe("Asia/Kolkata");
+    expect(canonicalTimezone("Asia/Saigon")).toBe("Asia/Ho_Chi_Minh");
+    expect(canonicalTimezone("Europe/Kiev")).toBe("Europe/Kyiv");
+    expect(canonicalTimezone("US/Eastern")).toBe("America/New_York");
+    expect(isSameTimezone("Asia/Calcutta", "Asia/Kolkata")).toBe(true);
+    expect(isSameTimezone("Asia/Kolkata", "America/New_York")).toBe(false);
+    expect(safeTimezone("Asia/Calcutta")).toBe("Asia/Kolkata");
+  });
+
+  it("maps empty medication form errors to clean UI messages without raw Zod text", () => {
+    const parsed = medicationSchema.safeParse({
+      id: "11111111-1111-4111-8111-111111111199",
+      name: "",
+      dosage: "",
+      dosePattern: "OD",
+      mealTiming: "Anytime",
+      times: [],
+      startDate: "2026-12-31",
+      durationDays: Number.NaN,
+      notes: "",
+      paused: false,
+      sample: false,
+    });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    const errors = medicationFieldErrors(parsed.error);
+    expect(errors["name"]).toBe("Medicine name is required.");
+    expect(errors["dosage"]).toBe("Dosage is required.");
+    expect(errors["times"]).toMatch(/reminder time/i);
+    expect(errors["durationDays"]).toMatch(/duration|days/i);
+    for (const msg of Object.values(errors)) {
+      expect(msg).not.toMatch(/Too small|Too big|Invalid input|Expected /i);
+    }
   });
 });

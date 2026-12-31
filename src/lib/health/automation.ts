@@ -21,19 +21,59 @@ export const MEAL_FALLBACK_TIME: Record<"breakfast" | "lunch" | "dinner", string
 
 // ---------------- 1. Timezone helpers & Auto-Escalation Dose Ladder ----------------
 
-export function safeTimezone(tz: string | null | undefined): string {
+const TIMEZONE_ALIAS_MAP: Record<string, string> = {
+  "asia/calcutta": "Asia/Kolkata",
+  "asia/saigon": "Asia/Ho_Chi_Minh",
+  "asia/katmandu": "Asia/Kathmandu",
+  "asia/rangoon": "Asia/Yangon",
+  "asia/dacca": "Asia/Dhaka",
+  "asia/thimbu": "Asia/Thimphu",
+  "asia/ulan_bator": "Asia/Ulaanbaatar",
+  "asia/macao": "Asia/Macau",
+  "asia/chongqing": "Asia/Shanghai",
+  "asia/harbin": "Asia/Shanghai",
+  "asia/kashgar": "Asia/Shanghai",
+  "europe/kiev": "Europe/Kyiv",
+  "europe/uzhgorod": "Europe/Kyiv",
+  "europe/zaporozhye": "Europe/Kyiv",
+  "us/eastern": "America/New_York",
+  "us/central": "America/Chicago",
+  "us/mountain": "America/Denver",
+  "us/pacific": "America/Los_Angeles",
+  "us/alaska": "America/Anchorage",
+  "us/hawaii": "Pacific/Honolulu",
+  "etc/utc": "UTC",
+  "etc/gmt": "UTC",
+  gmt: "UTC",
+  utc: "UTC",
+};
+
+/** Normalizes legacy IANA timezone aliases to their canonical identifier (e.g. Asia/Calcutta -> Asia/Kolkata). */
+export function canonicalTimezone(tz: string | null | undefined): string {
   if (!tz || typeof tz !== "string") return DEFAULT_TIMEZONE;
+  const trimmed = tz.trim();
+  if (!trimmed) return DEFAULT_TIMEZONE;
+  const aliased = TIMEZONE_ALIAS_MAP[trimmed.toLowerCase()];
+  if (aliased) return aliased;
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz }).format(new Date());
-    return tz;
+    const resolved = new Intl.DateTimeFormat("en-US", { timeZone: trimmed }).resolvedOptions().timeZone;
+    return TIMEZONE_ALIAS_MAP[resolved.toLowerCase()] ?? resolved;
   } catch {
     return DEFAULT_TIMEZONE;
   }
 }
 
+export function isSameTimezone(a: string | null | undefined, b: string | null | undefined): boolean {
+  return canonicalTimezone(a) === canonicalTimezone(b);
+}
+
+export function safeTimezone(tz: string | null | undefined): string {
+  return canonicalTimezone(tz);
+}
+
 export function detectBrowserTimezone(): string {
   try {
-    return safeTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    return canonicalTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   } catch {
     return DEFAULT_TIMEZONE;
   }

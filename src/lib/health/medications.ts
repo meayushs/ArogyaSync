@@ -1,7 +1,88 @@
 import { z } from "zod";
-export const timeSchema=z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "Use a time such as 08:00.");
-export const dateSchema=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s=>{ const d=new Date(s+'T12:00:00Z'); return !isNaN(d.getTime()) && d.toISOString().slice(0,10)===s; },"Choose a valid date.");
-export const medicationSchema=z.object({ id:z.string().uuid(), name:z.string().trim().min(1).max(80), dosage:z.string().trim().min(1).max(60), dosePattern:z.enum(["1-0-1","1-1-1","0-0-1","OD","BD","TID","Custom"]), mealTiming:z.enum(["Before meal","After meal","Anytime"]), times:z.array(timeSchema).min(1).max(4).refine(a=>new Set(a).size===a.length,"Reminder times must be different."), startDate:dateSchema, durationDays:z.number().int().min(1).max(365), notes:z.string().trim().max(300), paused:z.boolean(), sample:z.boolean().default(false), stockCount:z.number().min(0).max(5000).nullable().optional(), unitsPerDose:z.number().gt(0).max(20).default(1).optional(), lowStockDays:z.number().int().min(1).max(30).default(5).optional(), expiryDate:dateSchema.nullable().optional(), isPrn:z.boolean().default(false).optional(), mealAnchor:z.enum(["breakfast","lunch","dinner"]).nullable().optional(), mealOffsetMinutes:z.number().int().min(0).max(120).default(20).optional() }).strict();
+export const timeSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "Use a 24-hour time such as 08:00.");
+export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid date.").refine((s) => {
+  const d = new Date(s + "T12:00:00Z");
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}, "Choose a valid date.");
+export const medicationSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().trim().min(1, "Medicine name is required.").max(80, "Medicine name must be 80 characters or fewer."),
+  dosage: z.string().trim().min(1, "Dosage is required.").max(60, "Dosage must be 60 characters or fewer."),
+  dosePattern: z.enum(["1-0-1", "1-1-1", "0-0-1", "OD", "BD", "TID", "Custom"]),
+  mealTiming: z.enum(["Before meal", "After meal", "Anytime"]),
+  times: z
+    .array(timeSchema)
+    .min(1, "Add at least one reminder time (e.g. 08:00).")
+    .max(4, "Add up to 4 reminder times per day.")
+    .refine((a) => new Set(a).size === a.length, "Reminder times must be different."),
+  startDate: dateSchema,
+  durationDays: z
+    .number({ message: "Enter duration in days (1–365)." })
+    .int("Duration must be a whole number of days.")
+    .min(1, "Duration must be at least 1 day.")
+    .max(365, "Duration cannot exceed 365 days."),
+  notes: z.string().trim().max(300, "Notes must be 300 characters or fewer."),
+  paused: z.boolean(),
+  sample: z.boolean().default(false),
+  stockCount: z
+    .number({ message: "Enter a valid stock count." })
+    .min(0, "Stock count cannot be negative.")
+    .max(5000, "Stock count cannot exceed 5,000.")
+    .nullable()
+    .optional(),
+  unitsPerDose: z
+    .number({ message: "Enter units per dose." })
+    .gt(0, "Units per dose must be greater than 0.")
+    .max(20, "Units per dose cannot exceed 20.")
+    .default(1)
+    .optional(),
+  lowStockDays: z
+    .number({ message: "Enter alert lead days (1–30)." })
+    .int("Low-stock alert days must be a whole number.")
+    .min(1, "Low-stock alert must be at least 1 day.")
+    .max(30, "Low-stock alert cannot exceed 30 days.")
+    .default(5)
+    .optional(),
+  expiryDate: dateSchema.nullable().optional(),
+  isPrn: z.boolean().default(false).optional(),
+  mealAnchor: z.enum(["breakfast", "lunch", "dinner"]).nullable().optional(),
+  mealOffsetMinutes: z
+    .number({ message: "Enter meal delay in minutes (0–120)." })
+    .int("Meal delay must be a whole number of minutes.")
+    .min(0, "Meal delay cannot be negative.")
+    .max(120, "Meal delay cannot exceed 120 minutes.")
+    .default(20)
+    .optional(),
+}).strict();
+
+const RAW_ZOD_RE = /^(Too small|Too big|Invalid (input|string|number|type|date|enum)|Expected )/i;
+const FIELD_FALLBACK: Record<string, string> = {
+  name: "Medicine name is required.",
+  dosage: "Dosage is required.",
+  times: "Enter 1 to 4 valid 24-hour times (e.g. 08:00).",
+  startDate: "Choose a valid start date.",
+  durationDays: "Enter duration as a whole number from 1 to 365 days.",
+  stockCount: "Enter a valid tablet count (0–5,000).",
+  unitsPerDose: "Units per dose must be between 0.25 and 20.",
+  lowStockDays: "Enter low-stock alert days (1–30).",
+  expiryDate: "Choose a valid expiry date.",
+  mealOffsetMinutes: "Enter a meal delay from 0 to 120 minutes.",
+  notes: "Notes must be 300 characters or fewer.",
+};
+
+/** Maps Zod issues to clean, field-level UI messages — never leaking raw schema text. */
+export function medicationFieldErrors(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const field = String(issue.path[0] ?? "form");
+    if (out[field]) continue;
+    const msg = issue.message?.trim() ?? "";
+    out[field] = !msg || RAW_ZOD_RE.test(msg)
+      ? (FIELD_FALLBACK[field] ?? "Please check this field.")
+      : msg;
+  }
+  return out;
+}
 export type Medication=z.infer<typeof medicationSchema>;
 export const doseActionSchema=z.object({ medicationId:z.string().uuid(), date:dateSchema, time:timeSchema, status:z.enum(["taken","skipped","snoozed"]) }).strict();
 export type DoseAction=z.infer<typeof doseActionSchema>;

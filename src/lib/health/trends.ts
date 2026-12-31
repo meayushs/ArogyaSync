@@ -1,4 +1,5 @@
 import { addMonths, format, startOfDay, startOfMonth } from "date-fns";
+import type { HealthScoreSummary } from "./snapshot";
 import type { Entry, GlucoseType, Sex, Zone } from "./types";
 import { sleepHours } from "./watch";
 import { GLUCOSE_THRESHOLDS, METRICS, glucoseZone, heartRateZone, systolicZone } from "./zones";
@@ -358,6 +359,7 @@ export function buildTrendInsightPayload(
   shownReadings: readonly Reading[],
   healthPoints: readonly HealthPoint[],
   periodLabel: string,
+  canonicalHealth?: HealthScoreSummary,
 ): TrendInsightPayload | null {
   if (selectedMetrics.length === 0) {
     if (healthPoints.length === 0) return null;
@@ -365,13 +367,18 @@ export function buildTrendInsightPayload(
     const latest = healthPoints[healthPoints.length - 1]!;
     const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
     const dir = directionOf(scores);
+    const hasCanonical = canonicalHealth?.score !== null && canonicalHealth?.score !== undefined;
+    const displayScore = hasCanonical ? `${canonicalHealth.score}%` : `${latest.score}/100`;
+    const scoreContext = hasCanonical
+      ? `Canonical Overall Health Score: ${canonicalHealth.score}% (${canonicalHealth.zone ?? "normal"}; ${canonicalHealth.context}) `
+      : "";
     return {
       metricKeys: [],
-      eyebrowMetric: "Overall Health Points",
+      eyebrowMetric: hasCanonical ? "Health Score" : "Overall Health Points",
       rangeLabel: periodLabel,
-      latestReading: `${latest.score}/100`,
+      latestReading: displayScore,
       latestTimestamp: latest.t,
-      seriesSummary: `Overall Health Points (0–100 scale, 80+ normal, 60–79 borderline, below 60 danger) over ${periodLabel}: ${healthPoints.length} data points, latest ${latest.score}/100 (${latest.zone}), average ${avg}/100, min ${Math.min(...scores)}, max ${Math.max(...scores)}, direction ${dir}.`,
+      seriesSummary: `${scoreContext}Overall Health Points (0–100 scale, 80+ normal, 60–79 borderline, below 60 danger) over ${periodLabel}: ${healthPoints.length} data points, latest ${latest.score}/100 (${latest.zone}), average ${avg}/100, min ${Math.min(...scores)}, max ${Math.max(...scores)}, direction ${dir}.`,
     };
   }
 

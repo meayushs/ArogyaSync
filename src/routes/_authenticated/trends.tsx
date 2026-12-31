@@ -8,6 +8,7 @@ import { LabTrendWatcher } from "@/components/app/LabTrendWatcher";
 import { TrendFilterBar } from "@/components/app/TrendFilters";
 import { TrendInsightCard } from "@/components/app/TrendInsightCard";
 import { btnPrimary, btnQuiet } from "@/components/app/styles";
+import { computeHealthScore, panelSummaries } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
 import {
   DEFAULT_RANGE,
@@ -104,7 +105,7 @@ export const Route = createFileRoute("/_authenticated/trends")({
 });
 
 function TrendsPage() {
-  const { ready, entries, profile } = useHealth();
+  const { ready, entries, snapshot, profile } = useHealth();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   // One "now" for the page, so the last 24 hours do not slide while it is being read.
@@ -128,9 +129,14 @@ function TrendsPage() {
   const ticksAs = tickFormat(choice, window);
   const period = rangeText(choice, window);
 
+  const canonicalHealth = useMemo(
+    () => computeHealthScore(panelSummaries(snapshot, profile.sex), snapshot, entries),
+    [snapshot, profile.sex, entries],
+  );
+
   const insightPayload = useMemo(
-    () => buildTrendInsightPayload(filters.metrics, shown, healthPoints, period),
-    [filters.metrics, shown, healthPoints, period],
+    () => buildTrendInsightPayload(filters.metrics, shown, healthPoints, period, canonicalHealth),
+    [filters.metrics, shown, healthPoints, period, canonicalHealth],
   );
 
   if (!ready) return <PageSkeleton />;
@@ -184,7 +190,9 @@ function TrendsPage() {
   ];
   const insightEyebrow =
     filters.metrics.length === 0
-      ? "Overall Health Points"
+      ? canonicalHealth.score !== null
+        ? "Health Score"
+        : "Daily Vitals Trend"
       : filters.metrics.map((m) => TREND_METRIC_LABEL[m]).join(" & ");
 
   return (

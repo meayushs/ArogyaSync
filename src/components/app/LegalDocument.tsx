@@ -154,10 +154,10 @@ export function LegalShell({
     }
     const user = from ? null : await signedInUser().catch(() => null);
     const target = resolveLegalBackTarget(from, Boolean(user));
-    if (target.to === "/") {
-      void navigate({ to: "/", replace: true });
-    } else {
+    if (target.to === "/auth") {
       void navigate({ to: "/auth", search: target.search, replace: true });
+    } else {
+      void navigate({ to: target.to, replace: true });
     }
   };
 

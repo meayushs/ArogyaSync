@@ -16,6 +16,7 @@ import {
   canToggleLegalCheckbox,
   isLegalDocAccepted,
   isLegalDocVisited,
+  legalOriginFromPathname,
   markLegalAccepted,
   markLegalVisited,
   parseLegalOrigin,
@@ -137,12 +138,37 @@ describe("first-login legal consent gate and direct Back navigation", () => {
     expect(parseLegalOrigin("signin")).toBe("signin");
     expect(parseLegalOrigin("auth")).toBe("auth");
     expect(parseLegalOrigin("overview")).toBe("overview");
+    expect(parseLegalOrigin("trends")).toBe("trends");
+    expect(parseLegalOrigin("kaya")).toBe("kaya");
+    expect(parseLegalOrigin("daily-care")).toBe("daily-care");
+    expect(parseLegalOrigin("log")).toBe("log");
+    expect(parseLegalOrigin("profile")).toBe("profile");
+    expect(parseLegalOrigin("settings")).toBe("settings");
     expect(parseLegalOrigin("evil")).toBeUndefined();
+    expect(parseLegalOrigin("https://evil.example")).toBeUndefined();
+
+    expect(legalOriginFromPathname("/")).toBe("overview");
+    expect(legalOriginFromPathname("/trends")).toBe("trends");
+    expect(legalOriginFromPathname("/trends/")).toBe("trends");
+    expect(legalOriginFromPathname("/kaya")).toBe("kaya");
+    expect(legalOriginFromPathname("/daily-care")).toBe("daily-care");
+    expect(legalOriginFromPathname("/calories")).toBe("daily-care");
+    expect(legalOriginFromPathname("/pills")).toBe("daily-care");
+    expect(legalOriginFromPathname("/log")).toBe("log");
+    expect(legalOriginFromPathname("/profile")).toBe("profile");
+    expect(legalOriginFromPathname("/settings")).toBe("settings");
+    expect(legalOriginFromPathname("/unknown-path")).toBe("overview");
 
     expect(resolveLegalBackTarget("signup", false)).toEqual({ to: "/auth", search: { mode: "signup" } });
     expect(resolveLegalBackTarget("signin", false)).toEqual({ to: "/auth", search: {} });
     expect(resolveLegalBackTarget("auth", false)).toEqual({ to: "/auth", search: {} });
     expect(resolveLegalBackTarget("overview", true)).toEqual({ to: "/", search: {} });
+    expect(resolveLegalBackTarget("trends", true)).toEqual({ to: "/trends", search: {} });
+    expect(resolveLegalBackTarget("kaya", true)).toEqual({ to: "/kaya", search: {} });
+    expect(resolveLegalBackTarget("daily-care", true)).toEqual({ to: "/daily-care", search: {} });
+    expect(resolveLegalBackTarget("log", true)).toEqual({ to: "/log", search: {} });
+    expect(resolveLegalBackTarget("profile", true)).toEqual({ to: "/profile", search: {} });
+    expect(resolveLegalBackTarget("settings", true)).toEqual({ to: "/settings", search: {} });
     expect(resolveLegalBackTarget(undefined, true)).toEqual({ to: "/", search: {} });
     expect(resolveLegalBackTarget(undefined, false)).toEqual({ to: "/auth", search: {} });
   });
