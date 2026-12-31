@@ -7,6 +7,7 @@ ArogyaSync is a calm, clinical-grade personal health record built for Indian hou
 ## 1. Brand & Aesthetic Principles
 
 - **Tone:** Calm, trustworthy, clinical, understated. Supports conversations with a doctor; never diagnoses or dramatizes readings.
+- **Clinical attribution & data-flow precision:** Attribute Dr. Prateek Jain, BHMS strictly to health literacy & UX review (never "certified" or "clinically validated"), cite WHO/AHA/ICMR-NIN for reference ranges, and distinguish Supabase Mumbai (`ap-south-1`) storage from external Groq AI inference. Centralize attribution text in `src/lib/clinical-attribution.ts`.
 - **Anti-slop discipline:**
   - NO purple, indigo, cyan, or neon gradients.
   - NO aurora meshes, floating glowing orbs, or gratuitous frosted-glass blur stacking. (Keep ambient background tints subtle and purposeful only on Auth/Legal shells and the Overview hero header if explicitly preserved by the product owner.)

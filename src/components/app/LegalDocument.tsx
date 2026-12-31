@@ -7,6 +7,13 @@ import { toast } from "sonner";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import {
+  GROQ_DISCLOSURE,
+  MEDICAL_REVIEWER,
+  REFERENCE_GUIDELINES,
+  REVIEWER_FOOTER_SHORT,
+  UX_LITERACY_REVIEWER,
+} from "@/lib/clinical-attribution";
+import {
   COOKIE_POLICY_ROWS,
   DATA_RIGHTS_ROWS,
   INDIAN_LEGAL_REFERENCES,
@@ -367,8 +374,7 @@ export function LegalShell({
       </main>
 
       <p className="mx-auto w-full max-w-7xl px-5 pb-5 pt-2 text-xs leading-relaxed text-auth-soft sm:px-10 lg:px-16">
-        Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports
-        conversations with your doctor and does not diagnose.
+        {REVIEWER_FOOTER_SHORT}
       </p>
     </div>
   );
@@ -439,31 +445,59 @@ export function PrivacyContent() {
           </li>
         </ul>
 
-        <h3 className={subHeading}>1.3 Data Sharing, Processors &amp; Security Safeguards</h3>
+        <h3 className={subHeading}>1.3 Data Storage, Groq AI Processing &amp; Security Safeguards</h3>
         <p className={bodyText}>
           We do <strong className="font-semibold text-foreground">not</strong> sell, rent, or trade
           your personal health data to advertisers, data brokers, or third-party marketing
-          networks. Personal data may be disclosed only to authorised Data Processors (such as
-          encrypted cloud hosting, email delivery, and security infrastructure providers) bound by
-          written data processing agreements requiring equivalent confidentiality and security
-          controls, or where disclosure is mandated by law.
+          networks.
+        </p>
+        <div className={cn(editorialCard, "mt-3 space-y-2")}>
+          <p className="font-brand text-[13.5px] font-semibold text-foreground">
+            {GROQ_DISCLOSURE.title}
+          </p>
+          <p className="text-[14px] leading-relaxed text-muted-foreground">
+            <strong className="font-semibold text-foreground">Stored Records (India): </strong>
+            {GROQ_DISCLOSURE.storedSummary}
+          </p>
+          <p className="text-[14px] leading-relaxed text-muted-foreground">
+            <strong className="font-semibold text-foreground">External AI Inference (Groq): </strong>
+            {GROQ_DISCLOSURE.aiSummary} {GROQ_DISCLOSURE.neverSent}
+          </p>
+        </div>
+        <p className={bodyText}>
+          Other authorised Data Processors are limited strictly to core infrastructure providers
+          (encrypted database/file hosting via Supabase, edge compute via Cloudflare Workers, and
+          optional user-configured notification relays such as Meta WhatsApp Cloud API, Telegram,
+          or email delivery) bound by confidentiality and security controls, or where disclosure
+          is mandated by law.
         </p>
         <p className={bodyText}>
           To safeguard personal data against unauthorised access, alteration, or breach, ArogyaSync
           implements reasonable security safeguards including transport-layer encryption (TLS),
-          encryption at rest for sensitive health records, role-based access controls (RBAC), audit
-          logging, and periodic vulnerability assessments.
+          encryption at rest for sensitive health records, Row Level Security (RLS) scoped per
+          profile, short-lived signed URLs for private report files, and metadata-only audit
+          logging.
         </p>
 
-        <h3 className={subHeading}>1.4 Data Retention &amp; Cross-Border Processing</h3>
+        <h3 className={subHeading}>1.4 Data Retention, Cross-Border Processing &amp; Review Scope</h3>
         <p className={bodyText}>
           Personal data is retained only for as long as your account remains active or as necessary
           to fulfil the specified purpose for which it was collected, unless a longer retention
-          period is required by applicable law. Upon account deletion or valid erasure request,
-          personal health records are purged from active systems within the timelines specified in
-          Section 4 below, subject to encrypted backup rotation cycles. Any cross-border transfer
-          of personal data shall strictly comply with restrictions notified by the Central
-          Government under Section 16 of the DPDP Act, 2023.
+          period is required by applicable law. Core database and file storage reside in Supabase
+          Mumbai (<span className="num">ap-south-1</span>). Transient AI inference requests routed
+          to Groq&apos;s inference API are processed outside the Mumbai Supabase database strictly
+          to return the requested response, and any cross-border transfer complies with
+          restrictions notified under Section 16 of the DPDP Act, 2023.
+        </p>
+        <p className={bodyText}>
+          <strong className="font-semibold text-foreground">Clinical Attribution Scope: </strong>
+          {UX_LITERACY_REVIEWER.scope} is provided by {UX_LITERACY_REVIEWER.name},{" "}
+          {UX_LITERACY_REVIEWER.credentials} ({UX_LITERACY_REVIEWER.role}).
+          {MEDICAL_REVIEWER
+            ? ` Medical review is provided by ${MEDICAL_REVIEWER.name}, ${MEDICAL_REVIEWER.credentials} (${MEDICAL_REVIEWER.role}).`
+            : " Reference ranges and scoring bands are sourced directly from published " +
+              REFERENCE_GUIDELINES +
+              " guidelines, not from a homeopathic clinical certification."}
         </p>
 
         <h3 className={subHeading}>1.5 Grievance Officer &amp; Contact</h3>

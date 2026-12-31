@@ -1,5 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { Github, Mail } from "lucide-react";
+import { REVIEWER_COMPACT_TEXT } from "@/lib/clinical-attribution";
 import { LEGAL_EMAIL, legalOriginFromPathname } from "@/lib/legal";
 import { BrandLogo } from "./BrandLogo";
 import { FloralDoodle } from "./FloralDoodle";
@@ -88,8 +89,7 @@ export function SiteFooter() {
             </div>
             <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
               Built by Team ByteForce: Ayush Bhoopesh Singh, Devang Tayade, Jainil Mahaveer Mutha,
-              Sandesh Chhagan Supe. Clinical validation by Dr. Prateek Jain, BHMS, Senior
-              Homeopathic Consultant. Benchmarks aligned with World Health Organization guidelines.
+              Sandesh Chhagan Supe. {REVIEWER_COMPACT_TEXT}
             </p>
           </div>
 

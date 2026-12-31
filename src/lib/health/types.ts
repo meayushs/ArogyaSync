@@ -138,6 +138,11 @@ export interface DocEntry {
   via?: "manual" | "pdf_ocr";
   /** Name of the uploaded file, when there was one. */
   fileName?: string;
+  /** Private Supabase Storage path (`{profileId}/{reportId}.{ext}`) for signed-URL viewing. */
+  reportStoragePath?: string;
+  reportPageCount?: number;
+  /** Normalized [0, 1] bounding-box map keyed by metric key or vital field key. */
+  ocrBoxes?: Record<string, import("./ocr-boxes").OcrBoundingBox>;
 }
 
 export type Entry = VitalsEntry | DocEntry;

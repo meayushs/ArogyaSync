@@ -487,7 +487,7 @@ export async function buildDoctorVisit14DayPdf(
   doc.setDrawColor(...LINE).setLineWidth(0.25).line(M, FOOTER_Y, W - M, FOOTER_Y);
   doc.setFont("helvetica", "normal").setFontSize(6.6).setTextColor(...STONE);
   doc.text(
-    "Assistive care coordination summary only - not a clinical diagnosis or prescribing advice. Hosted in Mumbai (ap-south-1).",
+    "Assistive care summary only - not a diagnosis. Records stored in Mumbai (ap-south-1); AI features use Groq API.",
     M,
     FOOTER_Y + 4.5,
   );

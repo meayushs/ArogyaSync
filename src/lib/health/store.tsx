@@ -3,9 +3,17 @@ import { useServerFn } from "@tanstack/react-start";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { captureConfirmation } from "@/lib/confirmation";
+import { getFamilyProfiles } from "@/lib/family.functions";
 import { deleteCheckup, editCheckup, getCheckups, getProfile, saveCheckups, updateProfile, updateSettings } from "@/lib/records.functions";
 import { removeProfilePhoto, setProfilePhoto } from "@/lib/photo.functions";
 import { withEdits, type ValueEdit } from "./edit";
+import {
+  readStoredActiveProfileId,
+  resolveActiveProfile,
+  scopedProfileKey,
+  writeStoredActiveProfileId,
+  type HealthProfileRecord,
+} from "./family";
 import { DEFAULT_SETTINGS, EMPTY_PROFILE, GLUCOSE_UNIT_LABEL, glucoseRangeText, glucoseText, syncProfileFromBmi, type ProfileFields, type Settings } from "./profile";
 import type { RecordCursor } from "../production";
 import type { UploadPayload } from "./moderation";
@@ -21,6 +29,13 @@ interface HealthStore {
   userId: string;
   /** True when running inside the isolated session-scoped Demo Mode sandbox. */
   isDemo: boolean;
+  /** Active family/care profile scoping all reads, writes, and caches. */
+  familyProfiles: HealthProfileRecord[];
+  familyEnabled: boolean;
+  activeProfile: HealthProfileRecord | null;
+  activeProfileId: string | null;
+  switchProfile: (profileId: string) => void;
+  refreshFamilyProfiles: () => Promise<void>;
   /** False until this account's records and profile have loaded. */
   ready: boolean;
   /** True when the records could not be loaded. */
@@ -82,21 +97,76 @@ export function HealthProvider({ userId, email, fallbackName, isDemo = false, ch
   const putPhoto = useServerFn(setProfilePhoto);
   const dropPhoto = useServerFn(removeProfilePhoto);
 
-  const entriesKey = useMemo(() => ["health-entries", userId] as const, [userId]);
-  const profileKey = useMemo(() => ["profile", userId] as const, [userId]);
-  // Read cached snapshot once per mount (all authenticated routes are client-only ssr: false).
-  // Revalidates silently in the background via initialDataUpdatedAt: 0.
+  const fetchFamily = useServerFn(getFamilyProfiles);
+  const [requestedProfileId, setRequestedProfileId] = useState<string | null>(() =>
+    isDemo ? null : readStoredActiveProfileId(userId),
+  );
+  const familyQuery = useQuery({
+    queryKey: ["family-profiles", userId] as const,
+    queryFn: async () => {
+      const res = await fetchFamily();
+      if (!res.ok) throw new Error(res.reason);
+      return res;
+    },
+    enabled: !isDemo,
+    staleTime: 120_000,
+    retry: 1,
+  });
+  const familyProfiles = useMemo(
+    () => (isDemo ? [] : (familyQuery.data?.profiles ?? [])),
+    [isDemo, familyQuery.data],
+  );
+  const familyEnabled = isDemo ? false : Boolean(familyQuery.data?.familyEnabled);
+  const activeProfile = useMemo(
+    () => resolveActiveProfile(familyProfiles, requestedProfileId),
+    [familyProfiles, requestedProfileId],
+  );
+  const activeProfileId = activeProfile?.id ?? null;
+  const isDefaultProfile = !activeProfile || activeProfile.isDefault;
+
+  const switchProfile = useCallback(
+    (profileId: string) => {
+      if (isDemo || profileId === activeProfileId) return;
+      writeStoredActiveProfileId(userId, profileId);
+      setRequestedProfileId(profileId);
+      void queryClient.invalidateQueries({ queryKey: ["health-entries", userId] });
+      void queryClient.invalidateQueries({ queryKey: ["daily-care", userId] });
+      void queryClient.invalidateQueries({ queryKey: ["lab-snapshots", userId] });
+      void queryClient.invalidateQueries({ queryKey: ["trend-insight", userId] });
+      void queryClient.invalidateQueries({ queryKey: ["timeline-events", userId] });
+      void queryClient.invalidateQueries({ queryKey: ["emergency-card", userId] });
+    },
+    [isDemo, activeProfileId, userId, queryClient],
+  );
+
+  const refreshFamilyProfiles = useCallback(async () => {
+    if (isDemo) return;
+    await queryClient.invalidateQueries({ queryKey: ["family-profiles", userId] });
+  }, [isDemo, queryClient, userId]);
+
+  const entriesKey = useMemo(
+    () => scopedProfileKey("health-entries", userId, activeProfileId),
+    [userId, activeProfileId],
+  );
+  const profileKey = useMemo(
+    () => scopedProfileKey("profile", userId, activeProfileId),
+    [userId, activeProfileId],
+  );
+  // Read cached snapshot once per mount ONLY for the default Self profile (never bleed across family members).
   const [swr] = useState(() => readHealthSwrCache(userId));
+  const useSelfSwr = isDefaultProfile && !requestedProfileId;
   const entriesQuery = useQuery({
     queryKey: entriesKey,
     queryFn: async () => {
-      const res = await fetchCheckups();
+      const res = await fetchCheckups(
+        activeProfileId && familyEnabled ? { data: { profileId: activeProfileId } } : undefined,
+      );
       if (!res.ok) throw new Error(`Records could not be loaded: ${res.reason}`);
       const page: EntryPage = { entries: sortDesc(res.checkups.flatMap((c) => entryFromCheckup(c) ?? [])), cursor: res.nextCursor ?? null };
-      writeHealthSwrCache(userId, { entries: page.entries, cursor: page.cursor });
+      if (isDefaultProfile) writeHealthSwrCache(userId, { entries: page.entries, cursor: page.cursor });
       return page;
     },
-    ...(swr?.entries ? { initialData: { entries: swr.entries, cursor: swr.cursor ?? null }, initialDataUpdatedAt: 0 } : {}),
+    ...(useSelfSwr && swr?.entries ? { initialData: { entries: swr.entries, cursor: swr.cursor ?? null }, initialDataUpdatedAt: 0 } : {}),
     enabled: !isDemo,
     staleTime: 60_000,
     retry: 1,
@@ -106,10 +176,10 @@ export function HealthProvider({ userId, email, fallbackName, isDemo = false, ch
     queryFn: async () => {
       const res = await fetchProfile();
       if (!res.ok) throw new Error(`The profile could not be loaded: ${res.reason}`);
-      writeHealthSwrCache(userId, { profile: res.profile });
+      if (isDefaultProfile) writeHealthSwrCache(userId, { profile: res.profile });
       return res.profile;
     },
-    ...(swr?.profile ? { initialData: swr.profile, initialDataUpdatedAt: 0 } : {}),
+    ...(useSelfSwr && swr?.profile ? { initialData: swr.profile, initialDataUpdatedAt: 0 } : {}),
     enabled: !isDemo,
     staleTime: 300_000,
     retry: 1,
@@ -273,7 +343,13 @@ export function HealthProvider({ userId, email, fallbackName, isDemo = false, ch
       }
       const confirm = captureConfirmation();
       setEntries((list) => sortDesc([entry, ...list]));
-      return save({ data: { checkups: [checkupFromEntry(entry)] }, headers: { "Idempotency-Key": entry.id } })
+      return save({
+        data: {
+          checkups: [checkupFromEntry(entry)],
+          ...(activeProfileId && familyEnabled ? { profileId: activeProfileId } : {}),
+        },
+        headers: { "Idempotency-Key": entry.id },
+      })
         .then((res) => (res.ok ? null : res.reason))
         .catch((error: unknown) => (error instanceof Error ? error.message : "unknown"))
         .then((problem) => {
@@ -290,7 +366,7 @@ export function HealthProvider({ userId, email, fallbackName, isDemo = false, ch
           return false;
         });
     },
-    [isDemo, setEntries, save, syncBmiToProfile, queryClient, userId],
+    [isDemo, setEntries, save, syncBmiToProfile, queryClient, userId, activeProfileId, familyEnabled],
   );
 
   const removeEntry = useCallback(
@@ -370,8 +446,8 @@ export function HealthProvider({ userId, email, fallbackName, isDemo = false, ch
   const ready = isDemo ? true : (!entriesQuery.isPending && !profileQuery.isPending);
   const failed = isDemo ? false : (entriesQuery.isError || profileQuery.isError);
   const value = useMemo(
-    () => ({ userId, isDemo, ready, failed, entries, hasMore, loadingMore, loadMore, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
-    [userId, isDemo, ready, failed, entries, hasMore, loadingMore, loadMore, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample],
+    () => ({ userId, isDemo, familyProfiles, familyEnabled, activeProfile, activeProfileId, switchProfile, refreshFamilyProfiles, ready, failed, entries, hasMore, loadingMore, loadMore, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample }),
+    [userId, isDemo, familyProfiles, familyEnabled, activeProfile, activeProfileId, switchProfile, refreshFamilyProfiles, ready, failed, entries, hasMore, loadingMore, loadMore, snapshot, profile, account, settings, saveProfile, savePhoto, removePhoto, saveSettings, addEntry, removeEntry, editEntry, loadSample],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

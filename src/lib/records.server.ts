@@ -17,6 +17,9 @@ interface CheckupRow {
   title: string | null;
   origin: Checkup["origin"] | null;
   note: string | null;
+  report_storage_path?: string | null;
+  report_page_count?: number | null;
+  ocr_boxes?: Checkup["ocrBoxes"];
 }
 
 export interface UserProfile extends ProfileFields {
@@ -42,6 +45,9 @@ function present(row: CheckupRow): Checkup {
     title: row.title ?? null,
     origin: row.origin ?? null,
     note: row.note ?? null,
+    ...(row.report_storage_path ? { reportStoragePath: row.report_storage_path } : {}),
+    ...(row.report_page_count ? { reportPageCount: row.report_page_count } : {}),
+    ...(row.ocr_boxes && Object.keys(row.ocr_boxes).length ? { ocrBoxes: row.ocr_boxes } : {}),
   };
 }
 
@@ -145,16 +151,16 @@ export async function readProfile(db: PgClient, userId: string, claims: Claims):
 export const loadProfile = (db: PgClient, userId: string, claims: Claims) =>
   attempt(() => withPg(async () => ({ ok: true as const, profile: await readProfile(db, userId, claims) })));
 
-export const listCheckups = (db: PgClient, userId: string, cursor?: RecordCursor | null) =>
+export const listCheckups = (db: PgClient, userId: string, cursor?: RecordCursor | null, profileId?: string | null) =>
   attempt(() =>
     withPg(async () => {
       let query = db
         .from("checkups")
         .select(CHECKUP_SELECT)
-        .eq("user_id", userId)
         .order("recorded_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(PAGE_SIZE + 1);
+      query = profileId ? query.eq("profile_id", profileId) : query.eq("user_id", userId);
       if (cursor) {
         query = query.or(
           `recorded_at.lt.${cursor.at},and(recorded_at.eq.${cursor.at},id.lt.${cursor.id})`,
@@ -221,13 +227,14 @@ export const latestCheckup = (db: PgClient, userId: string) =>
     }),
   );
 
-export const insertCheckups = (db: PgClient, userId: string, list: Checkup[]) =>
+export const insertCheckups = (db: PgClient, userId: string, list: Checkup[], profileId?: string | null) =>
   attempt<{ saved: number }>(() =>
     withPg(async () => {
       const now = new Date().toISOString();
       const rows = list.map((c) => ({
         id: c.id.toLowerCase(),
         user_id: userId,
+        ...(profileId ? { profile_id: profileId } : {}),
         recorded_at: c.recordedAt,
         source: c.source,
         kind: c.kind,
@@ -236,6 +243,9 @@ export const insertCheckups = (db: PgClient, userId: string, list: Checkup[]) =>
         note: c.note ?? null,
         raw_file_name: c.rawFileName ?? null,
         panels: c.panels,
+        ...(c.reportStoragePath ? { report_storage_path: c.reportStoragePath } : {}),
+        ...(c.reportPageCount ? { report_page_count: c.reportPageCount } : {}),
+        ...(c.ocrBoxes && Object.keys(c.ocrBoxes).length ? { ocr_boxes: c.ocrBoxes } : {}),
         created_at: now,
         updated_at: now,
       }));

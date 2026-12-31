@@ -10,12 +10,15 @@ import { Stepper } from "@/components/craft/Stepper";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveLabSnapshot } from "@/lib/automation.functions";
+import { GROQ_DISCLOSURE } from "@/lib/clinical-attribution";
 import { INTEGER_VITAL_KEYS, sanitizeSpo2Input } from "@/lib/health/edit";
 import { sha256Hex } from "@/lib/health/emergency";
 import { SAMPLE_LAB_TEXT, parseLabText, type ParsedLab } from "@/lib/health/lab-parser";
 import { FAILURE_TEXT } from "@/lib/health/kaya";
 import { localDate } from "@/lib/health/medications";
 import { UPLOAD_ACCEPT, fileProblem } from "@/lib/health/moderation";
+import { matchMetricBoxes, type OcrBoundingBox, type OcrLine } from "@/lib/health/ocr-boxes";
+import { storeReportAsset } from "@/lib/reports.functions";
 import { newId, useHealth } from "@/lib/health/store";
 import type { DocEntry, LabMetric, MetricKey, ReferenceBound, Sex, Zone } from "@/lib/health/types";
 import { GROUPS, GROUP_METRICS, METRICS, diastolicZone, heartRateZone, systolicZone } from "@/lib/health/zones";
@@ -72,9 +75,10 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 class ScanRefused extends Error {}
 
 export function LabScanner() {
-  const { userId, isDemo, addEntry, profile } = useHealth();
+  const { userId, activeProfileId, familyEnabled, isDemo, addEntry, profile } = useHealth();
   const queryClient = useQueryClient();
   const saveSnapshot = useServerFn(saveLabSnapshot);
+  const uploadAsset = useServerFn(storeReportAsset);
   const { data: careData, mutation: careMutation } = useCare();
   const [medications, setMedications] = useState<(Partial<Medication> & { confidence?: "high" | "medium" | "low" })[]>([]);
   const [scheduleMessage, setScheduleMessage] = useState("");
@@ -88,6 +92,12 @@ export function LabScanner() {
   const [phase, setPhase] = useState<Phase>("empty");
   const [rows, setRows] = useState<Row[]>([]);
   const [ocrRanges, setOcrRanges] = useState<Partial<Record<MetricKey, ReferenceBound>>>({});
+  const [ocrBoxes, setOcrBoxes] = useState<Record<string, OcrBoundingBox>>({});
+  const [reportPageCount, setReportPageCount] = useState<number>(1);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [activeFieldKey, setActiveFieldKey] = useState<string | null>(null);
+  const [mobilePane, setMobilePane] = useState<"values" | "report">("values");
+  const [zoom, setZoom] = useState<"fit" | "100" | "150">("fit");
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<DocEntry["kind"]>("lab");
   const [dragging, setDragging] = useState(false);
@@ -115,6 +125,10 @@ export function LabScanner() {
     setPhase(review ? "review" : "empty");
     setRows([]);
     setOcrRanges({});
+    setOcrBoxes({});
+    setPdfPreviewUrl(null);
+    setActiveFieldKey(null);
+    setMobilePane("values");
     setShowProblems(false);
     setTitle(name);
   };
@@ -136,18 +150,31 @@ export function LabScanner() {
     setPhase("empty");
     setRows([]);
     setOcrRanges({});
+    setOcrBoxes({});
+    setPdfPreviewUrl(null);
+    setActiveFieldKey(null);
     setTitle("");
     setShowProblems(false);
     setPreview(false);
   };
 
-  const apply = (parsed: ParsedLab) => {
+  const apply = (parsed: ParsedLab, lines: OcrLine[] = [], pageCount = 1, previewImg?: string) => {
     const next: Row[] = [];
     if (parsed.systolic !== undefined) next.push(row("systolic", String(parsed.systolic)));
     if (parsed.diastolic !== undefined) next.push(row("diastolic", String(parsed.diastolic)));
     if (parsed.heartRate !== undefined) next.push(row("heartRate", String(parsed.heartRate)));
     for (const m of parsed.metrics) next.push(row(m.key, String(m.value)));
     setOcrRanges(parsed.ocrRanges ?? {});
+    setReportPageCount(pageCount);
+    if (previewImg) setPdfPreviewUrl(previewImg);
+    if (lines.length) {
+      setOcrBoxes(
+        matchMetricBoxes(
+          lines,
+          next.map((r) => ({ fieldKey: r.key, label: fieldInfo(r.key, sex).label, value: r.value })),
+        ),
+      );
+    }
     setRows(next);
     setPhase("review");
     if (!next.length && kind === "lab") {
@@ -193,8 +220,9 @@ export function LabScanner() {
       }
       setChecking(false);
       setMedications(verdict.medications.map(m=>Object.fromEntries(Object.entries(m).filter(([,v])=>v!==undefined)))); setScheduleMessage(verdict.scheduleMessage);
-      const { readReportText } = await import("@/lib/health/report-reader");
-      apply(parseLabText(await readReportText(source.file, (pct) => setProgress(20 + pct * 0.8))));
+      const { readReportWithProvenance } = await import("@/lib/health/report-reader");
+      const extracted = await readReportWithProvenance(source.file, (pct) => setProgress(20 + pct * 0.8));
+      apply(parseLabText(extracted.text), extracted.lines, extracted.pageCount, extracted.previewImageUrl);
     } catch (error) {
       if (!(error instanceof ScanRefused)) {
         console.error("Reading the report failed:", error);
@@ -235,19 +263,50 @@ export function LabScanner() {
     const entryTitle = title.trim() || (kind === "lab" ? "Lab report" : "Prescription");
     const entrySource = source?.type === "sample" ? "Niramay Diagnostics, Pune (sample)" : source?.type === "file" ? "Read from an uploaded report" : "Entered by hand";
     const savedAt = new Date().toISOString();
-    void addEntry({
-      id: newId(),
-      kind,
-      at: savedAt,
-      title: entryTitle,
-      source: entrySource,
-      metrics,
-      ...(systolic !== undefined ? { systolic } : {}),
-      ...(diastolic !== undefined ? { diastolic } : {}),
-      ...(heartRate !== undefined ? { heartRate } : {}),
-      via: source?.type === "manual" ? "manual" : "pdf_ocr",
-      ...(source?.type === "file" ? { fileName: source.file.name.slice(0, 160) } : {}),
-    });
+    const recordId = newId();
+    const localFile = source?.type === "file" ? source.file : null;
+    const boxesSnapshot = { ...ocrBoxes };
+    const pageCountSnapshot = reportPageCount;
+    const commitRecord = (reportStoragePath?: string) =>
+      addEntry({
+        id: recordId,
+        kind,
+        at: savedAt,
+        title: entryTitle,
+        source: entrySource,
+        metrics,
+        ...(systolic !== undefined ? { systolic } : {}),
+        ...(diastolic !== undefined ? { diastolic } : {}),
+        ...(heartRate !== undefined ? { heartRate } : {}),
+        via: source?.type === "manual" ? "manual" : "pdf_ocr",
+        ...(localFile ? { fileName: localFile.name.slice(0, 160) } : {}),
+        ...(reportStoragePath ? { reportStoragePath } : {}),
+        ...(localFile ? { reportPageCount: pageCountSnapshot } : {}),
+        ...(Object.keys(boxesSnapshot).length ? { ocrBoxes: boxesSnapshot } : {}),
+      });
+    // Persist the source file privately in Supabase Storage (best-effort) before saving record metadata.
+    if (localFile && kind === "lab" && !isDemo) {
+      void (async () => {
+        try {
+          const buf = new Uint8Array(await localFile.arrayBuffer());
+          let bin = "";
+          for (let i = 0; i < buf.byteLength; i++) bin += String.fromCharCode(buf[i]!);
+          const up = await uploadAsset({
+            data: {
+              reportId: recordId,
+              mimeType: (localFile.type === "application/pdf" || localFile.type === "image/png" || localFile.type === "image/webp" ? localFile.type : "image/jpeg"),
+              dataBase64: btoa(bin),
+              ...(activeProfileId && familyEnabled ? { profileId: activeProfileId } : {}),
+            },
+          });
+          await commitRecord(up.ok ? up.storagePath : undefined);
+        } catch {
+          await commitRecord(undefined);
+        }
+      })();
+    } else {
+      void commitRecord(undefined);
+    }
     if (kind === "lab" && !isDemo && (metrics.length > 0 || systolic !== undefined)) {
       const biomarkers = [
         ...metrics.map((m) => {
@@ -299,16 +358,124 @@ export function LabScanner() {
   }).length;
 
   const hasReport = !!source && source.type !== "manual";
+  const splitImageSrc = source?.type === "file" ? (source.url ?? pdfPreviewUrl) : null;
+  const activeBox = activeFieldKey ? ocrBoxes[activeFieldKey] : undefined;
 
   return (
-    <div className="grid gap-6 max-md:grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
+    <div className="grid gap-6 max-md:grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <Stepper
         label="Report scan progress"
         steps={STEPS}
         current={saved ? STEPS.length : phase === "review" ? 1 : 0}
         className="border-b pb-5 lg:col-span-2"
       />
-      <div className="grid content-start gap-4 max-md:grid-cols-[minmax(0,1fr)]">
+      {phase === "review" && splitImageSrc && (
+        <div className="lg:hidden">
+          <SquashToggle
+            size="sm"
+            label="Review view"
+            value={mobilePane}
+            onChange={setMobilePane}
+            className="grid w-full grid-cols-2"
+            options={[
+              { value: "values", label: "Edit Values" },
+              { value: "report", label: "Original Report" },
+            ]}
+          />
+        </div>
+      )}
+      <div
+        className={cn(
+          "grid min-w-0 content-start gap-4 max-md:grid-cols-[minmax(0,1fr)]",
+          phase === "review" && splitImageSrc && mobilePane === "values" && "max-lg:hidden",
+          phase === "review" && splitImageSrc && "lg:sticky lg:top-24",
+        )}
+      >
+        {phase === "review" && splitImageSrc ? (
+          <div className="grid gap-3 rounded-2xl border border-border/80 bg-card p-3 max-md:border-0 max-md:shadow-mobile dark:max-md:bg-surface-mobile">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="min-w-0">
+                <p className="font-brand text-xs font-semibold text-foreground">Original report</p>
+                <p className="truncate text-[11px] text-muted-foreground">
+                  {activeBox
+                    ? `Matched line (p.${activeBox.page}): ${activeBox.matchedText.slice(0, 48)}`
+                    : Object.keys(ocrBoxes).length > 0
+                      ? "Tap or focus a value row to highlight its line"
+                      : "Line highlight unavailable for this file"}
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-0.5 rounded-full bg-secondary p-0.5">
+                {(["fit", "100", "150"] as const).map((z) => (
+                  <button
+                    key={z}
+                    type="button"
+                    onClick={() => setZoom(z)}
+                    className={cn(
+                      "inline-flex h-7 items-center rounded-full px-2.5 font-brand text-[11px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:h-9",
+                      zoom === z ? "bg-card text-foreground shadow-knob" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {z === "fit" ? "Fit" : `${z}%`}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="relative max-h-[68dvh] overflow-auto rounded-xl border border-border/70 bg-secondary/40 p-2">
+              <div
+                className={cn(
+                  "relative mx-auto",
+                  zoom === "fit" ? "w-full" : zoom === "100" ? "w-[680px] max-w-none" : "w-[980px] max-w-none",
+                )}
+              >
+                <img
+                  src={splitImageSrc}
+                  alt="Uploaded lab report with interactive highlights"
+                  className="block h-auto w-full rounded-lg bg-white"
+                />
+                {Object.entries(ocrBoxes)
+                  .filter(([, box]) => box.page === 1)
+                  .map(([key, box]) => {
+                    const isFocused = activeFieldKey === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-label={`Focus ${key} on report`}
+                        onClick={() => {
+                          setActiveFieldKey(key);
+                          setMobilePane("values");
+                          const targetRow = rows.find((r) => r.key === key);
+                          if (targetRow) {
+                            window.setTimeout(() => {
+                              const input = document.getElementById(`lab-${targetRow.id}`);
+                              input?.focus();
+                              input?.scrollIntoView({ block: "center", behavior: "smooth" });
+                            }, 80);
+                          }
+                        }}
+                        style={{
+                          left: `${box.x * 100}%`,
+                          top: `${box.y * 100}%`,
+                          width: `${Math.max(4, box.w * 100)}%`,
+                          height: `${Math.max(2.2, box.h * 100)}%`,
+                        }}
+                        className={cn(
+                          "absolute cursor-pointer rounded-xs border transition-colors outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                          isFocused
+                            ? "border-2 border-zone-borderline bg-zone-borderline/25"
+                            : "border-primary/45 bg-primary/10 hover:bg-primary/20",
+                        )}
+                      />
+                    );
+                  })}
+              </div>
+            </div>
+            <button type="button" onClick={clear} className={cn(btnQuiet, "h-9 justify-self-start text-xs max-md:h-11")}>
+              Change file
+            </button>
+          </div>
+        ) : (
+        <>
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -332,7 +499,7 @@ export function LabScanner() {
               <p className="text-sm text-muted-foreground">
                 Drop a {kind === "lab" ? "lab report" : "prescription or medicine strip"} PDF or photo here.
                 <br />
-                Images are resized client-side and checked for safety first. Draft schedules require your explicit Confirm &amp; Save.
+                {GROQ_DISCLOSURE.shortNotice} Draft schedules require Confirm &amp; Save.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 <button type="button" className={btnQuiet} onClick={() => fileInput.current?.click()}>
@@ -423,9 +590,17 @@ export function LabScanner() {
             Enter values by hand
           </button>
         </div>
+        </>
+        )}
       </div>
 
-      <div className="grid min-w-0 content-start gap-5">
+      <div
+        className={cn(
+          "grid min-w-0 content-start gap-5",
+          phase === "review" && splitImageSrc && mobilePane === "report" && "max-lg:hidden",
+          phase === "review" && "lg:max-h-[78dvh] lg:overflow-y-auto lg:pr-1",
+        )}
+      >
         {kind === "prescription" && (medications.length > 0 || scheduleMessage) && <section className="rounded-xl border p-4 max-md:border-0 max-md:bg-card max-md:shadow-mobile dark:max-md:bg-surface-mobile">
           <h2 className="font-semibold">Draft Pill Schedule (Review Required)</h2>
           <p className="mt-2 text-sm text-muted-foreground">Check every field against the prescription or tablet strip. Nothing is saved until you click Confirm &amp; Save.</p>
@@ -479,14 +654,37 @@ export function LabScanner() {
                   const problem = status === "check" || status === "integer" || (status === null && showProblems);
                   const integerOnly = INTEGER_VITAL_KEYS.has(r.key);
                   return (
-                    <li key={r.id} className="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_7.5rem_5rem_7.5rem_2.25rem] sm:gap-y-2 sm:py-2.5">
+                    <li
+                      key={r.id}
+                      onMouseEnter={() => {
+                        if (ocrBoxes[r.key]) setActiveFieldKey(r.key);
+                      }}
+                      className={cn(
+                        "grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b px-4 py-3 transition-colors last:border-b-0 sm:grid-cols-[minmax(0,1fr)_7.5rem_5rem_7.5rem_2.25rem] sm:gap-y-2 sm:py-2.5",
+                        activeFieldKey === r.key && "bg-secondary/65",
+                      )}
+                    >
                       <label htmlFor={`lab-${r.id}`} className="min-w-0 max-sm:col-span-2">
-                        <span className="block truncate text-sm">
-                          {info.label}
+                        <span className="flex items-center gap-2 truncate text-sm">
+                          <span className="truncate">{info.label}</span>
                           {info.unit && <span className="num text-xs text-muted-foreground sm:hidden"> · {info.unit}</span>}
                         </span>
-                        <span className="num block text-[11px] leading-snug text-muted-foreground">
-                          {info.panel} · ref. {info.range}
+                        <span className="num flex flex-wrap items-center gap-x-2 text-[11px] leading-snug text-muted-foreground">
+                          <span>{info.panel} · ref. {info.range}</span>
+                          {splitImageSrc && ocrBoxes[r.key] && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setActiveFieldKey(r.key);
+                                setMobilePane("report");
+                              }}
+                              className="inline-flex min-h-6 items-center gap-1 font-brand font-medium text-primary hover:underline max-md:min-h-8"
+                            >
+                              <Eye size={11} strokeWidth={1.9} aria-hidden />
+                              View on report
+                            </button>
+                          )}
                         </span>
                       </label>
                       <input
@@ -497,6 +695,9 @@ export function LabScanner() {
                         placeholder="–"
                         aria-invalid={problem || undefined}
                         aria-describedby={problem ? `lab-err-${r.id}` : undefined}
+                        onFocus={() => {
+                          if (ocrBoxes[r.key]) setActiveFieldKey(r.key);
+                        }}
                         onChange={(e) => {
                           const value =
                             r.key === "spo2"

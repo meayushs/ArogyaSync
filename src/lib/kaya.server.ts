@@ -4,6 +4,7 @@ import { buildDietaryCorrectionPrompt, checkDietaryCompliance, detectChatDiets, 
 import { isIndianHomeFood, recentTurns, TURN_MAX, type ChatTurn, type KayaFailure, type LabExplanation, type MealSwap, type TrendInsight } from "./health/kaya";
 import { profileContext, type Diet } from "./health/profile";
 import { entryFromCheckup } from "./health/rows";
+import { reportLanguagePrompt, type SpeechLanguage } from "./health/tts";
 import { buildSnapshot, snapshotSummary } from "./health/snapshot";
 import type { Sex } from "./health/types";
 import { asPgClient, DbError } from "./db.server";
@@ -278,11 +279,12 @@ function shape<T>(raw: Result<unknown>, schema: z.ZodType<T>, what: string): Res
   return fail("bad_output", `Groq's reply did not have the expected fields: ${issue}`);
 }
 
-export function groqExplain(caller: Caller, values: string): Promise<Result<LabExplanation>> {
+export function groqExplain(caller: Caller, values: string, language: SpeechLanguage = "en"): Promise<Result<LabExplanation>> {
+  const langRule = reportLanguagePrompt(language);
   return consult(
     caller,
-    `Explain this report: ${values}`,
-    `Explain this one report to the patient in plain language. Values on the report with their band: ${values}.\n\nReturn JSON: {"summary": string (2-3 sentences overall), "items": [{"label": string (metric name with value and unit), "text": string (1-2 plain sentences: what it means, the usual reference range, and one Indian home-food or daily-habit step)}]} with one item for each value that is not normal, and no items for normal values.`,
+    `Explain this report (${language}): ${values}`,
+    `Explain this one report to the patient. ${langRule}\nValues on the report with their band: ${values}.\n\nReturn JSON: {"summary": string (2-3 sentences overall), "items": [{"label": string (metric name with value and unit), "text": string (1-2 plain sentences: what it means, the usual reference range, and one Indian home-food or daily-habit step)}]} with one item for each value that is not normal, and no items for normal values.`,
     (raw) => shape(raw, explainSchema, "Report"),
     (exp) => [exp.summary, ...exp.items.map((item) => item.text)].join("\n"),
   );

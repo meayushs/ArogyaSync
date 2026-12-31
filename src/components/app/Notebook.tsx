@@ -18,6 +18,7 @@ import { askKaya } from "@/lib/kaya.functions";
 import { enqueueOfflineMutation, removeOfflineMutation } from "@/lib/offline-queue";
 import { interpretVoiceCommand } from "@/lib/voice-action.functions";
 import { spring } from "@/lib/motion";
+import { GROQ_DISCLOSURE } from "@/lib/clinical-attribution";
 import { FailureLines } from "./FailureLines";
 import { btnPrimary, btnQuiet, ic } from "./styles";
 import { SectionHeader } from "./SectionHeader";
@@ -579,9 +580,13 @@ export function Notebook({
       </header>
 
       {notes.length === 0 && (
-        <p className="px-5 py-10 text-sm leading-relaxed text-muted-foreground sm:px-7">
-          Nothing asked yet. KayaSaiyam AI replies to what you write, and looks at your saved values only when your question is about your health.
-        </p>
+        <div className="space-y-2 px-5 py-10 text-sm leading-relaxed text-muted-foreground sm:px-7">
+          <p>
+            Nothing asked yet. KayaSaiyam AI replies to what you write, and looks at your saved
+            values only when your question is about your health.
+          </p>
+          <p className="text-xs">{GROQ_DISCLOSURE.shortNotice}</p>
+        </div>
       )}
       <ol ref={list} className="divide-y max-md:flex max-md:flex-col-reverse max-md:divide-y-reverse">
         <AnimatePresence initial={false}>
@@ -740,7 +745,9 @@ function Reply({ text }: { text: string }) {
           <p key={i} className="break-words [overflow-wrap:anywhere]">{block.lines[0]}</p>
         ),
       )}
-      <p className="text-xs text-muted-foreground">Written by KayaSaiyam AI. Not a diagnosis.</p>
+      <p className="text-xs text-muted-foreground">
+        Written by KayaSaiyam AI (via Groq inference API). Not a diagnosis.
+      </p>
     </div>
   );
 }

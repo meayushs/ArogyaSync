@@ -1,10 +1,13 @@
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, FileText } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ChevronDown, FileText, Pause, Play, Square, Volume2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Bone, Handoff } from "@/components/craft/Handoff";
 import { OriginMenu } from "@/components/craft/OriginMenu";
+import { SquashToggle } from "@/components/craft/SquashToggle";
+import { useSpeechReply } from "@/hooks/use-speech-reply";
 import { fmtDate } from "@/lib/health/format";
 import { thrownFailure, type KayaFailure, type LabExplanation } from "@/lib/health/kaya";
+import { LANGUAGE_LABEL, LANGUAGE_NATIVE_NAME, type SpeechLanguage } from "@/lib/health/tts";
 import { FailureLines } from "./FailureLines";
 import { isDoc } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
@@ -21,10 +24,21 @@ export function LabExplainer() {
   const { entries, profile } = useHealth();
   const sex = profile.sex;
   const explain = useServerFn(explainLab);
+  const tts = useSpeechReply();
   const docs = useMemo(() => entries.filter(isDoc), [entries]);
   const [docId, setDocId] = useState<string | null>(null);
-  const [state, setState] = useState<{ id: string; loading: boolean; result: LabExplanation | null; failure: { reason: KayaFailure; detail: string | null } | null } | null>(null);
+  const [language, setLanguage] = useState<SpeechLanguage>("en");
+  const [cache, setCache] = useState<Record<string, LabExplanation>>({});
+  const [loadingKey, setLoadingKey] = useState<string | null>(null);
+  const [failureMap, setFailureMap] = useState<Record<string, { reason: KayaFailure; detail: string | null }>>({});
   const doc = docs.find((d) => d.id === docId) ?? docs[0];
+
+  // Stop speech cleanly whenever report or language changes.
+  useEffect(() => {
+    tts.stopSpeaking();
+    tts.clearVoiceNotice();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.id, language]);
 
   if (!doc) {
     return (
@@ -50,10 +64,20 @@ export function LabExplainer() {
       .map((m) => ({ label: METRICS[m.key].label, value: `${m.value} ${METRICS[m.key].unit}`, zone: METRICS[m.key].zone(m.value, sex) }))
       .filter((m) => m.zone !== "normal"),
   ];
-  const current = state?.id === doc.id ? state : null;
+  const cacheKey = `${doc.id}:${language}`;
+  const cachedResult = cache[cacheKey] ?? null;
+  const currentFailure = failureMap[cacheKey] ?? null;
+  const isLoading = loadingKey === cacheKey;
 
-  const run = async () => {
-    setState({ id: doc.id, loading: true, result: null, failure: null });
+  const run = async (targetLang: SpeechLanguage = language) => {
+    const key = `${doc.id}:${targetLang}`;
+    if (cache[key]) return;
+    setLoadingKey(key);
+    setFailureMap((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
     const values = [
       ...(doc.systolic !== undefined
         ? [`Blood pressure ${doc.diastolic !== undefined ? `${doc.systolic}/${doc.diastolic}` : doc.systolic} mmHg (${bpZone(doc.systolic, doc.diastolic)}, reference < 120/80)`]
@@ -61,11 +85,22 @@ export function LabExplainer() {
       ...doc.metrics.map((m) => `${METRICS[m.key].label} ${m.value} ${METRICS[m.key].unit} (${METRICS[m.key].zone(m.value, sex)}, reference ${METRICS[m.key].targetFor(sex)})`),
     ].join("; ");
     const [res] = await Promise.all([
-      explain({ data: { values } }).catch(thrownFailure),
+      explain({ data: { values, language: targetLang } }).catch(thrownFailure),
       pause(500),
     ]);
-    setState(res.ok ? { id: doc.id, loading: false, result: res.explanation, failure: null } : { id: doc.id, loading: false, result: null, failure: { reason: res.reason, detail: res.detail } });
+    if (res.ok) {
+      setCache((prev) => ({ ...prev, [key]: res.explanation }));
+    } else {
+      setFailureMap((prev) => ({ ...prev, [key]: { reason: res.reason, detail: res.detail } }));
+    }
+    setLoadingKey((cur) => (cur === key ? null : cur));
   };
+
+  const fullSpokenText = cachedResult
+    ? [cachedResult.summary, ...cachedResult.items.map((i) => `${i.label}: ${i.text}`)].join(". ")
+    : "";
+
+  const hasResultOrLoading = Boolean(isLoading || cachedResult || currentFailure);
 
   return (
     <section aria-labelledby="explainer-title" className="surface p-5 sm:p-6">
@@ -110,17 +145,35 @@ export function LabExplainer() {
           {flagged.length > 8 && <li className="num self-center text-xs text-muted-foreground">and {flagged.length - 8} more</li>}
         </ul>
 
-        {!current && (
-          <button type="button" className={btnPrimary} onClick={() => void run()}>
-            Explain this report
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">Explanation language</span>
+          <SquashToggle
+            size="sm"
+            label="Explanation language"
+            value={language}
+            onChange={(next) => {
+              setLanguage(next);
+              if (cachedResult || currentFailure) void run(next);
+            }}
+            options={[
+              { value: "en", label: LANGUAGE_LABEL.en },
+              { value: "hi", label: LANGUAGE_LABEL.hi },
+              { value: "mr", label: LANGUAGE_LABEL.mr },
+            ]}
+          />
+        </div>
+
+        {!hasResultOrLoading && (
+          <button type="button" className={btnPrimary} onClick={() => void run(language)}>
+            Explain in {LANGUAGE_LABEL[language]}
           </button>
         )}
       </div>
 
-      {current && (
+      {hasResultOrLoading && (
         <Handoff
           className="mt-6 border-t pt-5"
-          loading={current.loading}
+          loading={isLoading}
           skeleton={
             <div className="grid gap-5">
               <div className="grid gap-2">
@@ -137,25 +190,67 @@ export function LabExplainer() {
             </div>
           }
         >
-          {current.failure && (
+          {currentFailure && (
             <div role="alert" className="grid gap-3 rounded-lg border border-zone-danger/30 bg-zone-danger-tint px-4 py-3 text-sm">
-              <FailureLines reason={current.failure.reason} detail={current.failure.detail} />
-              <button type="button" className={`${btnQuiet} h-9 justify-self-start`} onClick={() => void run()}>
+              <FailureLines reason={currentFailure.reason} detail={currentFailure.detail} />
+              <button type="button" className={`${btnQuiet} h-9 justify-self-start`} onClick={() => void run(language)}>
                 Try again
               </button>
             </div>
           )}
-          {current.result && (
-            <div className="grid gap-5 text-[15px] leading-relaxed lg:max-h-[32rem] lg:overflow-y-auto lg:pr-1">
-              <p>{current.result.summary}</p>
-              {current.result.items.map((item) => (
+          {cachedResult && (
+            <div className="grid gap-4 text-[15px] leading-relaxed lg:max-h-[32rem] lg:overflow-y-auto lg:pr-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {tts.status === "idle" ? (
+                  <button
+                    type="button"
+                    className={`${btnQuiet} h-9 px-3.5 text-xs max-md:h-11`}
+                    onClick={() => tts.speakInLanguage(fullSpokenText, language)}
+                  >
+                    <Volume2 size={14} strokeWidth={1.85} aria-hidden />
+                    Listen ({LANGUAGE_LABEL[language]})
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className={`${btnQuiet} h-9 px-3.5 text-xs max-md:h-11`}
+                      onClick={() => (tts.status === "paused" ? tts.resume() : tts.pause())}
+                    >
+                      {tts.status === "paused" ? <Play size={13} aria-hidden /> : <Pause size={13} aria-hidden />}
+                      {tts.status === "paused" ? "Resume" : "Pause"}
+                    </button>
+                    <button
+                      type="button"
+                      className={`${btnQuiet} h-9 px-3.5 text-xs max-md:h-11`}
+                      onClick={tts.stopSpeaking}
+                    >
+                      <Square size={12} aria-hidden />
+                      Stop
+                    </button>
+                  </>
+                )}
+              </div>
+              {tts.voiceMissingLang && (
+                <p
+                  role="status"
+                  className="rounded-xl border border-zone-borderline/35 bg-zone-borderline-tint px-3.5 py-2.5 text-xs leading-relaxed text-foreground"
+                >
+                  No {LANGUAGE_NATIVE_NAME[tts.voiceMissingLang]} voice is installed on this browser or
+                  device, so read-aloud was paused instead of using the wrong accent. Install a{" "}
+                  {LANGUAGE_NATIVE_NAME[tts.voiceMissingLang]} TTS voice in your system settings to
+                  listen.
+                </p>
+              )}
+              <p>{cachedResult.summary}</p>
+              {cachedResult.items.map((item) => (
                 <div key={item.label} className="grid gap-1 rounded-xl bg-secondary/45 p-3.5">
                   <div className="num font-brand text-xs font-medium text-primary">{item.label}</div>
                   <p className="text-sm leading-relaxed text-foreground">{item.text}</p>
                 </div>
               ))}
               <p className="text-xs text-muted-foreground">
-                Explained by KayaSaiyam AI. Take the report itself to your doctor.
+                Explained by KayaSaiyam AI (via Groq inference API). Take the report itself to your doctor.
               </p>
             </div>
           )}

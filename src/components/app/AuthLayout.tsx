@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowUpRight, Eye, EyeOff } from "lucide-react";
 import { ContentReveal } from "@/components/craft/ContentReveal";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
+import { REVIEWER_FOOTER_SHORT } from "@/lib/clinical-attribution";
 import { BrandLogo } from "./BrandLogo";
 import { IconMorph } from "@/components/craft/IconMorph";
 
@@ -40,7 +41,7 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
           </section>
           <div className="lg:hidden"><AccountSwitch signup={signup} onSwitch={onSwitch} /></div>
         </main>
-        <p className="mx-auto w-full max-w-7xl px-5 pb-4 pt-3 text-xs leading-relaxed text-auth-soft sm:px-10 lg:px-16 lg:py-2">Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports conversations with your doctor and does not diagnose.</p>
+        <p className="mx-auto w-full max-w-7xl px-5 pb-4 pt-3 text-xs leading-relaxed text-auth-soft sm:px-10 lg:px-16 lg:py-2">{REVIEWER_FOOTER_SHORT}</p>
       </div>
     );
   }
@@ -85,8 +86,7 @@ export function AuthLayout({ children, mode, onSwitch }: { children: ReactNode; 
       </main>
       <footer data-shell className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <p className="border-t border-foreground/10 py-6 text-xs leading-relaxed text-muted-foreground">
-          Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports
-          conversations with your doctor and does not diagnose.
+          {REVIEWER_FOOTER_SHORT}
         </p>
       </footer>
     </div>

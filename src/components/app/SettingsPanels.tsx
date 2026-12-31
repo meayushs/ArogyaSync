@@ -18,7 +18,9 @@ import { cn } from "@/lib/utils";
 import { AuthField } from "./AuthLayout";
 import { AutomationPanels } from "./AutomationPanels";
 import { ExportPdfButton } from "./ExportPdfButton";
+import { FamilyProfilesPanel } from "./FamilyProfilesPanel";
 import { ResidencyBadge } from "./ResidencyBadge";
+import { WhatsAppLinkPanel } from "./WhatsAppLinkPanel";
 import { Card } from "./ProfileForm";
 import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
 
@@ -28,6 +30,10 @@ export function SettingsPanels() {
 
   return (
     <div className="grid gap-5">
+      <FamilyProfilesPanel />
+
+      <WhatsAppLinkPanel />
+
       <Card title="Appearance">
         <Row label="Theme" hint="Follows the switch in the top bar.">
           <TactileRadio
@@ -279,9 +285,11 @@ function DataCard() {
       <div className="grid divide-y">
         <div className="pb-4">
           <ResidencyBadge />
-          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            Your health profile, logs, and reminders are hosted in Supabase Mumbai (ap-south-1).
-            Server secrets never reach the browser.
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            Core health profiles, logs, reminders, and report files are stored in Supabase Mumbai
+            (ap-south-1). AI features send only the current request payload to Groq&apos;s external
+            inference API — never your password or unrelated records. Server secrets never reach
+            the browser.
           </p>
         </div>
         <Row

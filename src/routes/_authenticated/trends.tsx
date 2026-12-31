@@ -1,5 +1,18 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
 import { RecordCoverage } from "@/components/app/RecordCoverage";
+import { TimelineMarkersPanel } from "@/components/app/TimelineMarkersPanel";
+import { useCare } from "@/lib/health/care-store";
+import { scopedProfileKey } from "@/lib/health/family";
+import {
+  clusterTimelineMarkers,
+  deriveMedicationEvents,
+  mergeTimelineEvents,
+  type TimelineMarkerCluster,
+} from "@/lib/health/timeline-markers";
+import { createTimelineEvent, deleteTimelineEvent, getTimelineEvents } from "@/lib/timeline.functions";
+import { toast } from "sonner";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader, PageSkeleton } from "@/components/app/AppShell";
@@ -106,11 +119,30 @@ export const Route = createFileRoute("/_authenticated/trends")({
 });
 
 function TrendsPage() {
-  const { ready, entries, snapshot, profile } = useHealth();
+  const { userId, activeProfileId, familyEnabled, isDemo, ready, entries, snapshot, profile } = useHealth();
+  const care = useCare();
+  const queryClient = useQueryClient();
+  const fetchEvents = useServerFn(getTimelineEvents);
+  const addEvent = useServerFn(createTimelineEvent);
+  const dropEvent = useServerFn(deleteTimelineEvent);
+  const [selectedMarker, setSelectedMarker] = useState<TimelineMarkerCluster | null>(null);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   // One "now" for the page, so the last 24 hours do not slide while it is being read.
   const [now] = useState(() => Date.now());
+
+  const eventsKey = scopedProfileKey("timeline-events", userId, activeProfileId);
+  const eventsQuery = useQuery({
+    queryKey: eventsKey,
+    queryFn: async () => {
+      const res = await fetchEvents(
+        activeProfileId && familyEnabled ? { data: { profileId: activeProfileId } } : undefined,
+      );
+      return res.ok ? res.events : [];
+    },
+    enabled: !isDemo,
+    staleTime: 60_000,
+  });
 
   const choice: RangeChoice = search.range ?? DEFAULT_RANGE;
   const filters = useMemo<TrendFilters>(
@@ -138,6 +170,20 @@ function TrendsPage() {
   const insightPayload = useMemo(
     () => buildTrendInsightPayload(filters.metrics, shown, healthPoints, period, canonicalHealth),
     [filters.metrics, shown, healthPoints, period, canonicalHealth],
+  );
+
+  const mergedTimelineEvents = useMemo(
+    () =>
+      mergeTimelineEvents(
+        isDemo ? [] : (eventsQuery.data ?? []),
+        deriveMedicationEvents(care.data?.medications ?? []),
+      ),
+    [isDemo, eventsQuery.data, care.data?.medications],
+  );
+
+  const markerClusters = useMemo(
+    () => clusterTimelineMarkers(mergedTimelineEvents, window.start, window.end),
+    [mergedTimelineEvents, window.start, window.end],
   );
 
   if (!ready) return <PageSkeleton />;
@@ -299,6 +345,72 @@ function TrendsPage() {
               selectedMetrics={filters.metrics}
               window={window}
               ticksAs={ticksAs}
+              markers={markerClusters}
+            />
+            <TimelineMarkersPanel
+              clusters={markerClusters}
+              selected={selectedMarker}
+              onSelect={setSelectedMarker}
+              readings={
+                filters.metrics.length === 1
+                  ? shown
+                      .filter((r) => r.metric === filters.metrics[0])
+                      .map((r) => ({ t: r.t, value: r.value }))
+                  : healthPoints.map((p) => ({ t: p.t, value: p.score }))
+              }
+              metricLabel={
+                filters.metrics.length === 1
+                  ? TREND_METRIC_LABEL[filters.metrics[0]!]
+                  : "Health Points"
+              }
+              metricUnit={
+                filters.metrics.length === 1
+                  ? filters.metrics[0] === "bp"
+                    ? "mmHg"
+                    : filters.metrics[0] === "glucose"
+                      ? "mg/dL"
+                      : filters.metrics[0] === "heartRate"
+                        ? "bpm"
+                        : filters.metrics[0] === "spo2"
+                          ? "%"
+                          : filters.metrics[0] === "sleep"
+                            ? "h"
+                            : "steps"
+                  : "pts"
+              }
+              canAddHabit={!isDemo}
+              onAddHabit={async (input) => {
+                try {
+                  const res = await addEvent({
+                    data: {
+                      kind: "habit",
+                      label: input.label,
+                      detail: input.detail,
+                      eventDate: input.eventDate,
+                      ...(activeProfileId && familyEnabled ? { profileId: activeProfileId } : {}),
+                    },
+                  });
+                  if (!res.ok) {
+                    toast.error("Could not save marker. Ensure migration 004 is applied.");
+                    return false;
+                  }
+                  void queryClient.invalidateQueries({ queryKey: eventsKey });
+                  toast.success("Habit marker added");
+                  return true;
+                } catch {
+                  toast.error("Could not save habit marker right now.");
+                  return false;
+                }
+              }}
+              onDeleteEvent={(id) => {
+                void dropEvent({ data: { id } }).then((res) => {
+                  if (res.ok) {
+                    setSelectedMarker(null);
+                    void queryClient.invalidateQueries({ queryKey: eventsKey });
+                    toast.success("Marker removed");
+                  }
+                });
+              }}
             />
           </section>
 

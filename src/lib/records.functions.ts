@@ -4,6 +4,7 @@ import { assertSafeKeys, pageSchema } from "./production";
 import { cachedRead, deduplicate, invalidateReadCache } from "./production.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { eraseAccount } from "./account.server";
+import { resolveAccessibleProfileId } from "./family.server";
 import { asPgClient } from "./db.server";
 import { profileFieldsSchema, settingsSchema } from "./health/profile";
 import { PANEL_NAMES, checkupSchema } from "./health/rows";
@@ -31,14 +32,24 @@ export const getProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(({ context }) => loadProfile(asPgClient(context.supabase), context.userId, context.claims));
 
+const checkupsQuerySchema = z
+  .object({
+    cursor: pageSchema.unwrap().shape.cursor,
+    profileId: z.string().uuid().optional(),
+  })
+  .strict()
+  .optional();
+
 export const getCheckups = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => pageSchema.parse(d))
-  .handler(({ context, data }) =>
-    cachedRead(context.userId, JSON.stringify(data ?? {}), () =>
-      listCheckups(asPgClient(context.supabase), context.userId, data?.cursor),
-    ),
-  );
+  .inputValidator((d) => checkupsQuerySchema.parse(d))
+  .handler(async ({ context, data }) => {
+    const db = asPgClient(context.supabase);
+    const profileId = await resolveAccessibleProfileId(db, context.userId, data?.profileId).catch(() => null);
+    return cachedRead(context.userId, `checkups:${profileId ?? "self"}:${JSON.stringify(data?.cursor ?? null)}`, () =>
+      listCheckups(db, context.userId, data?.cursor, profileId),
+    );
+  });
 
 export const getConsultations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -53,10 +64,21 @@ export const getLatestCheckup = createServerFn({ method: "GET" })
 
 export const saveCheckups = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => { assertSafeKeys(d); return z.object({ checkups: z.array(checkupSchema).min(1).max(200) }).strict().parse(d); })
+  .inputValidator((d) => {
+    assertSafeKeys(d);
+    return z
+      .object({
+        checkups: z.array(checkupSchema).min(1).max(200),
+        profileId: z.string().uuid().optional(),
+      })
+      .strict()
+      .parse(d);
+  })
   .handler(({ data, context }) =>
     deduplicate(context.userId, "save-checkups", data, async () => {
-      const result = await insertCheckups(asPgClient(context.supabase), context.userId, data.checkups);
+      const db = asPgClient(context.supabase);
+      const profileId = await resolveAccessibleProfileId(db, context.userId, data.profileId).catch(() => null);
+      const result = await insertCheckups(db, context.userId, data.checkups, profileId);
       if (result.ok) await invalidateReadCache(context.userId);
       return result;
     }),

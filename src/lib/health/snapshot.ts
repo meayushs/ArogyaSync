@@ -1,3 +1,5 @@
+import { fmtDate } from "./format";
+import type { OcrBoundingBox } from "./ocr-boxes";
 import type { DocEntry, Entry, MetricGroup, MetricKey, Sex, StandardSource, VitalsEntry, Zone } from "./types";
 import { sleepHours } from "./watch";
 import { GROUPS, GROUP_METRICS, METRICS, SHARED_PANEL_METRICS, bpZone, glucoseZone, heartRateZone } from "./zones";
@@ -312,6 +314,174 @@ export function computeHealthScore(
     label: zone === "normal" ? "Normal" : zone === "borderline" ? "Borderline" : "High",
     context: `${inRange} of ${total} recorded values within normal range.`,
   };
+}
+
+export interface ScoreBreakdown {
+  score: number | null;
+  zone: Zone | null;
+  label: string;
+  inRange: number;
+  borderline: number;
+  danger: number;
+  total: number;
+  formula: string;
+  capReason: string | null;
+  panels: {
+    group: MetricGroup;
+    label: string;
+    inRange: number;
+    measured: number;
+    avgPoints: number | null;
+    zone?: Zone;
+  }[];
+}
+
+const WEIGHT_OF = (z: Zone | undefined) => (z === "normal" ? 100 : z === "borderline" ? 40 : 0);
+
+/** Transparent breakdown matching computeHealthScore() exactly (single canonical calculation). */
+export function computeScoreBreakdown(
+  panels: readonly PanelSummary[],
+  snapshot: Snapshot,
+  entries?: readonly Entry[],
+): ScoreBreakdown {
+  const base = computeHealthScore(panels, snapshot, entries);
+  const measuredRows = panels.flatMap((p) => p.rows.filter((r) => r.zone !== undefined));
+  const inRange = measuredRows.filter((r) => r.zone === "normal").length;
+  const borderline = measuredRows.filter((r) => r.zone === "borderline").length;
+  const danger = measuredRows.filter((r) => r.zone === "danger").length;
+  const zeroPanels = panels.filter((p) => p.measured > 0 && p.inRange === 0);
+
+  let capReason: string | null = null;
+  if (base.score !== null) {
+    if (danger >= 3 && base.zone === "danger") {
+      capReason = `${danger} values are in the high/danger band.`;
+    } else if (zeroPanels.length > 0 && base.zone === "borderline") {
+      capReason = `${zeroPanels.map((p) => p.label).join(", ")} has 0 values in range.`;
+    } else if (danger > 0 && base.zone === "borderline") {
+      capReason = `Capped at Borderline because ${danger} ${danger === 1 ? "value is" : "values are"} high/danger.`;
+    } else if (measuredRows.length > 0 && inRange / measuredRows.length < 0.85 && base.zone === "borderline") {
+      capReason = `Less than 85% (${inRange}/${measuredRows.length}) of recorded values are in range.`;
+    }
+  }
+
+  return {
+    score: base.score,
+    zone: base.zone,
+    label: base.label,
+    inRange,
+    borderline,
+    danger,
+    total: measuredRows.length,
+    formula: "Weighted average: Normal = 100 pts, Borderline = 40 pts, High/Danger = 0 pts",
+    capReason,
+    panels: panels.map((p) => {
+      const m = p.rows.filter((r) => r.zone !== undefined);
+      return {
+        group: p.group,
+        label: p.label,
+        inRange: p.inRange,
+        measured: p.measured,
+        avgPoints: m.length ? Math.round(m.reduce((s, r) => s + WEIGHT_OF(r.zone), 0) / m.length) : null,
+        ...(p.zone ? { zone: p.zone } : {}),
+      };
+    }),
+  };
+}
+
+export interface AttentionItem {
+  id: string;
+  group: MetricGroup;
+  label: string;
+  value: string;
+  unit: string;
+  range: string;
+  zone: Zone;
+  at: string;
+  deltaText: string;
+  previousAt?: string;
+  sourceEntryId?: string;
+  sourceTitle?: string;
+  reportStoragePath?: string;
+  ocrBoxes?: Record<string, OcrBoundingBox>;
+  hasProvenance: boolean;
+}
+
+function numericSeriesForField(entriesDesc: readonly Entry[], fieldId: string): { value: number; at: string; entry: Entry }[] {
+  const out: { value: number; at: string; entry: Entry }[] = [];
+  for (const e of entriesDesc) {
+    if (fieldId === "bp" && e.systolic !== undefined) {
+      out.push({ value: e.systolic, at: e.at, entry: e });
+    } else if (fieldId === "heart_rate" && e.heartRate !== undefined) {
+      out.push({ value: e.heartRate, at: e.at, entry: e });
+    } else if (isVitals(e)) {
+      if (fieldId === "spo2" && e.spo2 !== undefined) out.push({ value: e.spo2, at: e.at, entry: e });
+      else if (fieldId === "bmi" && e.bmi !== undefined) out.push({ value: e.bmi, at: e.at, entry: e });
+      else if (fieldId === "fasting_glucose" && e.glucose !== undefined && e.glucoseType === "fasting") out.push({ value: e.glucose, at: e.at, entry: e });
+      else if (fieldId === "pp_glucose" && e.glucose !== undefined && e.glucoseType === "post") out.push({ value: e.glucose, at: e.at, entry: e });
+    } else {
+      const m = e.metrics.find((x) => x.key === fieldId);
+      if (m) out.push({ value: m.value, at: e.at, entry: e });
+    }
+  }
+  return out;
+}
+
+const fmtDelta = (diff: number) => {
+  const rounded = Math.round(diff * 100) / 100;
+  return rounded > 0 ? `+${rounded}` : String(rounded);
+};
+
+/**
+ * Attention-first Overview list: real out-of-range values with honest delta vs. prior recorded value
+ * ("First recorded reading" when n < 2 — never fabricated).
+ */
+export function buildAttentionItems(
+  entries: readonly Entry[],
+  panels: readonly PanelSummary[],
+): AttentionItem[] {
+  const desc = sortDesc([...entries]);
+  const items: AttentionItem[] = [];
+
+  for (const panel of panels) {
+    for (const row of panel.rows) {
+      if (!row.zone || row.zone === "normal" || row.value === undefined) continue;
+      const history = numericSeriesForField(desc, row.id);
+      const latest = history[0];
+      const prior = history[1];
+      let deltaText = "First recorded reading";
+      if (latest && prior) {
+        const diff = latest.value - prior.value;
+        const unitLabel = row.id === "bp" ? " mmHg systolic" : row.unit ? ` ${row.unit}` : "";
+        deltaText =
+          Math.abs(diff) < 0.001
+            ? `Unchanged since ${fmtDate(prior.at)}`
+            : `${fmtDelta(diff)}${unitLabel} since ${fmtDate(prior.at)}`;
+      }
+      const doc = latest && isDoc(latest.entry) ? latest.entry : undefined;
+      const hasProvenance = Boolean(doc && (doc.reportStoragePath || (doc.ocrBoxes && doc.ocrBoxes[row.id === "bp" ? "systolic" : row.id])));
+      items.push({
+        id: row.id,
+        group: panel.group,
+        label: row.label,
+        value: row.value,
+        unit: row.unit,
+        range: row.range,
+        zone: row.zone,
+        at: row.at ?? latest?.at ?? "",
+        deltaText,
+        ...(prior ? { previousAt: prior.at } : {}),
+        ...(doc ? { sourceEntryId: doc.id, sourceTitle: doc.title } : {}),
+        ...(doc?.reportStoragePath ? { reportStoragePath: doc.reportStoragePath } : {}),
+        ...(doc?.ocrBoxes ? { ocrBoxes: doc.ocrBoxes } : {}),
+        hasProvenance,
+      });
+    }
+  }
+
+  return items.sort((a, b) => {
+    if (a.zone !== b.zone) return a.zone === "danger" ? -1 : 1;
+    return new Date(b.at).getTime() - new Date(a.at).getTime();
+  });
 }
 
 /** Latest values by panel, sent to KayaSaiyam AI with every question. */

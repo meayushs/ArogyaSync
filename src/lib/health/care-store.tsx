@@ -31,7 +31,7 @@ function isNetworkFailure(err: unknown): boolean {
 }
 
 function useCareState() {
-  const { userId, isDemo } = useHealth();
+  const { userId, activeProfileId, isDemo } = useHealth();
   const [date, setDate] = useState("");
   useEffect(() => {
     setDate(localDate());
@@ -51,7 +51,7 @@ function useCareState() {
   });
 
   const client = useQueryClient();
-  const key = ["daily-care", userId, date];
+  const key = ["daily-care", userId, activeProfileId ?? "self", date];
   const get = useServerFn(getDailyCare);
   const put = useServerFn(saveMedication);
   const drop = useServerFn(deleteMedication);

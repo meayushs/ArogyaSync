@@ -23,6 +23,7 @@ import { clearAllOfflineData } from "@/lib/offline-queue";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
 import { BrandLogo } from "./BrandLogo";
+import { FamilyProfileSwitcher } from "./FamilyProfileSwitcher";
 import { SiteFooter } from "./SiteFooter";
 import { ic } from "./styles";
 
@@ -318,6 +319,7 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children: R
           </nav>
 
           <div className="flex items-center gap-2 justify-self-end md:gap-2.5">
+            <FamilyProfileSwitcher />
             <ThemeToggle />
             <HoverPopover
               label="Account"

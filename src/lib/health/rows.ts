@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ocrBoxesSchema } from "./ocr-boxes";
 import type { DocEntry, Entry, MetricGroup, VitalsEntry } from "./types";
 import { METRICS, METRIC_ORDER } from "./zones";
 
@@ -52,6 +53,9 @@ export const checkupSchema = z.object({
   title: label(120),
   origin: label(120),
   note: label(200),
+  reportStoragePath: z.string().max(240).nullable().optional(),
+  reportPageCount: z.number().int().min(1).max(100).nullable().optional(),
+  ocrBoxes: ocrBoxesSchema.nullable().optional(),
 });
 export type Checkup = z.infer<typeof checkupSchema>;
 
@@ -116,6 +120,9 @@ export function checkupFromEntry(entry: Entry): Checkup {
     title: entry.title,
     origin: entry.source || null,
     note: null,
+    ...(entry.reportStoragePath ? { reportStoragePath: entry.reportStoragePath } : {}),
+    ...(entry.reportPageCount ? { reportPageCount: entry.reportPageCount } : {}),
+    ...(entry.ocrBoxes && Object.keys(entry.ocrBoxes).length ? { ocrBoxes: entry.ocrBoxes } : {}),
   };
 }
 
@@ -165,6 +172,9 @@ export function entryFromCheckup(raw: unknown): Entry | null {
     }),
     via: c.source === "watch" ? "manual" : c.source,
     fileName: c.rawFileName ?? undefined,
+    reportStoragePath: c.reportStoragePath ?? undefined,
+    reportPageCount: c.reportPageCount ?? undefined,
+    ocrBoxes: c.ocrBoxes && Object.keys(c.ocrBoxes).length ? c.ocrBoxes : undefined,
   });
   return entry;
 }

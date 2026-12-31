@@ -7,6 +7,7 @@ import { OfflineStatusBadge } from "@/components/app/OfflineStatusBadge";
 import { HealthProvider, useHealth } from "@/lib/health/store";
 import { CareProvider } from "@/lib/health/care-store";
 import { DEMO_EMAIL, DEMO_USER_ID, exitDemoMode, isDemoActive } from "@/lib/health/demo";
+import { managingBannerLabel } from "@/lib/health/family";
 import { shouldShowLegalConsentGate } from "@/lib/legal";
 import { shouldShowOnboarding } from "@/lib/onboarding";
 import { signedInUser } from "@/lib/session-user";
@@ -94,6 +95,34 @@ function DemoBanner() {
   );
 }
 
+function NonSelfProfileBanner() {
+  const { activeProfile, familyProfiles, switchProfile } = useHealth();
+  const label = managingBannerLabel(activeProfile);
+  if (!label) return null;
+  const selfProfile = familyProfiles.find((p) => p.isDefault);
+  return (
+    <div
+      role="status"
+      data-managing-banner
+      className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zone-borderline/45 bg-zone-borderline-tint px-4 py-2.5 text-xs text-foreground"
+    >
+      <span className="font-medium">
+        {label} — new readings, reports, meals, reminders, and AI notes will be saved to this
+        profile.
+      </span>
+      {selfProfile && (
+        <button
+          type="button"
+          onClick={() => switchProfile(selfProfile.id)}
+          className="min-h-8 shrink-0 rounded-full border border-border bg-card px-3 font-medium text-foreground transition-colors hover:bg-secondary max-md:min-h-11"
+        >
+          Switch to Self
+        </button>
+      )}
+    </div>
+  );
+}
+
 function AuthenticatedGate({
   isDemo,
   onboardingCompleted,
@@ -137,6 +166,7 @@ function AuthenticatedGate({
         banner={
           <>
             {isDemo && <DemoBanner />}
+            <NonSelfProfileBanner />
             <div className="mb-3 flex justify-end empty:hidden">
               <OfflineStatusBadge />
             </div>

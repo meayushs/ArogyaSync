@@ -34,6 +34,7 @@ import {
   validateOnboardingFields,
 } from "@/lib/onboarding";
 import { forgetSignedInUser } from "@/lib/session-user";
+import { REVIEWER_FOOTER_SHORT } from "@/lib/clinical-attribution";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
 import { BrandLogo } from "./BrandLogo";
@@ -745,8 +746,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
       </main>
 
       <p className="mx-auto w-full max-w-7xl px-5 pb-4 pt-3 text-xs leading-relaxed text-auth-soft sm:px-10 lg:px-16 lg:py-2">
-        Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports
-        conversations with your doctor and does not diagnose.
+        {REVIEWER_FOOTER_SHORT}
       </p>
     </div>
   );

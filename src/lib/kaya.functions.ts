@@ -50,9 +50,16 @@ export const askKaya = createServerFn({ method: "POST" })
 
 export const explainLab = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ values: z.string().min(2).max(4000) }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        values: z.string().min(2).max(4000),
+        language: z.enum(["en", "hi", "mr"]).default("en"),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
-    const res = await groqExplain(context, data.values);
+    const res = await groqExplain(context, data.values, data.language);
     return res.ok ? ({ ok: true, explanation: res.data } as const) : ({ ok: false, reason: res.reason, detail: res.detail ?? null } as const);
   });
 

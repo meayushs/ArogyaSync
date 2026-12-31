@@ -29,7 +29,7 @@ export function RefinedModal({
       <DialogContent
         className={cn(
           "flex max-h-[90dvh] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0",
-          "max-md:w-[calc(100vw-1.5rem)]",
+          "max-md:bottom-0 max-md:top-auto max-md:w-full max-md:max-w-none max-md:translate-y-0 max-md:rounded-b-none max-md:rounded-t-3xl max-md:pb-[env(safe-area-inset-bottom)]",
           wide ? "max-w-2xl" : "max-w-md",
         )}
       >

@@ -26,6 +26,7 @@ import { Route as LegalPrivacyRouteImport } from './routes/_legal/privacy'
 import { Route as LegalTermsRouteImport } from './routes/_legal/terms'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiVoiceActionRouteImport } from './routes/api/voice-action'
+import { Route as ApiWhatsappWebhookRouteImport } from './routes/api/whatsapp-webhook'
 import { Route as ETokenRouteImport } from './routes/e/$token'
 import { Route as ApiEmergencyTokenRouteImport } from './routes/api/emergency/$token'
 import { Route as ApiInternalBackupRouteImport } from './routes/api/internal/backup'
@@ -119,6 +120,11 @@ const ApiVoiceActionRoute = ApiVoiceActionRouteImport.update({
   path: '/api/voice-action',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWhatsappWebhookRoute = ApiWhatsappWebhookRouteImport.update({
+  id: '/api/whatsapp-webhook',
+  path: '/api/whatsapp-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ETokenRoute = ETokenRouteImport.update({
   id: '/e/$token',
   path: '/e/$token',
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof LegalTermsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/voice-action': typeof ApiVoiceActionRoute
+  '/api/whatsapp-webhook': typeof ApiWhatsappWebhookRoute
   '/e/$token': typeof ETokenRoute
   '/api/emergency/$token': typeof ApiEmergencyTokenRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/terms': typeof LegalTermsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/voice-action': typeof ApiVoiceActionRoute
+  '/api/whatsapp-webhook': typeof ApiWhatsappWebhookRoute
   '/e/$token': typeof ETokenRoute
   '/api/emergency/$token': typeof ApiEmergencyTokenRoute
   '/api/internal/backup': typeof ApiInternalBackupRoute
@@ -237,6 +245,7 @@ export interface FileRoutesById {
   '/_legal/terms': typeof LegalTermsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/voice-action': typeof ApiVoiceActionRoute
+  '/api/whatsapp-webhook': typeof ApiWhatsappWebhookRoute
   '/e/$token': typeof ETokenRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/api/emergency/$token': typeof ApiEmergencyTokenRoute
@@ -266,6 +275,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/health'
     | '/api/voice-action'
+    | '/api/whatsapp-webhook'
     | '/e/$token'
     | '/api/emergency/$token'
     | '/api/internal/backup'
@@ -292,6 +302,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/health'
     | '/api/voice-action'
+    | '/api/whatsapp-webhook'
     | '/e/$token'
     | '/api/emergency/$token'
     | '/api/internal/backup'
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/_legal/terms'
     | '/api/health'
     | '/api/voice-action'
+    | '/api/whatsapp-webhook'
     | '/e/$token'
     | '/_authenticated/'
     | '/api/emergency/$token'
@@ -338,6 +350,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiVoiceActionRoute: typeof ApiVoiceActionRoute
+  ApiWhatsappWebhookRoute: typeof ApiWhatsappWebhookRoute
   ETokenRoute: typeof ETokenRoute
   ApiEmergencyTokenRoute: typeof ApiEmergencyTokenRoute
   ApiInternalBackupRoute: typeof ApiInternalBackupRoute
@@ -470,6 +483,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceActionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/whatsapp-webhook': {
+      id: '/api/whatsapp-webhook'
+      path: '/api/whatsapp-webhook'
+      fullPath: '/api/whatsapp-webhook'
+      preLoaderRoute: typeof ApiWhatsappWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/e/$token': {
       id: '/e/$token'
       path: '/e/$token'
@@ -584,6 +604,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiVoiceActionRoute: ApiVoiceActionRoute,
+  ApiWhatsappWebhookRoute: ApiWhatsappWebhookRoute,
   ETokenRoute: ETokenRoute,
   ApiEmergencyTokenRoute: ApiEmergencyTokenRoute,
   ApiInternalBackupRoute: ApiInternalBackupRoute,

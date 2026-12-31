@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import { useEffect, useId, useMemo, useState } from "react";
-import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { TimelineMarkerCluster } from "@/lib/health/timeline-markers";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useGlucose } from "@/lib/health/store";
 import {
@@ -201,12 +202,14 @@ export function HealthOverviewChart({
   selectedMetrics,
   window,
   ticksAs,
+  markers = [],
 }: {
   healthPoints: readonly HealthPoint[];
   readings: readonly Reading[];
   selectedMetrics: readonly TrendMetric[];
   window: TimeWindow;
   ticksAs: TickFormat;
+  markers?: readonly TimelineMarkerCluster[];
 }) {
   const phone = useIsMobile();
   const reducedMotion = useReducedMotion();
@@ -315,6 +318,17 @@ export function HealthOverviewChart({
             </defs>
 
             <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
+
+            {markers.map((marker) => (
+              <ReferenceLine
+                key={marker.id}
+                x={marker.t}
+                yAxisId="health"
+                stroke="var(--primary)"
+                strokeDasharray="4 4"
+                strokeOpacity={0.65}
+              />
+            ))}
 
             <XAxis
               dataKey="t"

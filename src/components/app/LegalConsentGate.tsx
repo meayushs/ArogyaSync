@@ -3,6 +3,7 @@ import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { ThemeToggle } from "@/components/craft/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
+import { REVIEWER_FOOTER_SHORT } from "@/lib/clinical-attribution";
 import { LEGAL_CONSENT_VERSION, canSubmitAuthWithConsent } from "@/lib/legal";
 import { forgetSignedInUser } from "@/lib/session-user";
 import { cn } from "@/lib/utils";
@@ -103,8 +104,7 @@ export function LegalConsentGate({ onAccepted }: { onAccepted: () => void }) {
       </main>
 
       <p className="mx-auto w-full max-w-7xl px-5 pb-4 pt-3 text-xs leading-relaxed text-auth-soft sm:px-10 lg:px-16 lg:py-2">
-        Built by ByteForce. Clinically validated by Dr. Prateek Jain, BHMS. ArogyaSync supports
-        conversations with your doctor and does not diagnose.
+        {REVIEWER_FOOTER_SHORT}
       </p>
     </div>
   );
