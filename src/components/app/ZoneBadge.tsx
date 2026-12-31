@@ -8,11 +8,11 @@ const tone: Record<Zone, string> = {
   danger: "bg-zone-danger-tint text-zone-danger",
 };
 
-export function ZoneBadge({ zone, metric, className }: { zone: Zone; metric?: string | undefined; className?: string }) {
+export function ZoneBadge({ zone, metric, label, className }: { zone: Zone; metric?: string | undefined; label?: string | undefined; className?: string }) {
   return (
     <span className={cn("inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium", tone[zone], className)}>
       <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: ZONE_COLOR[zone] }} />
-      {zoneBadgeLabel(zone, metric)}
+      {label ?? zoneBadgeLabel(zone, metric)}
     </span>
   );
 }

@@ -232,42 +232,43 @@ function Overview() {
           </div>
         </dl>
 
-        {/* Bottom row: Quick-Ask + clean action row (8 cols) | open custom checkboxes (4 cols) */}
-        <div className="grid grid-cols-1 items-start gap-5 pt-1 lg:grid-cols-12 lg:gap-6">
-          <div className={measured > 0 ? "flex min-w-0 flex-col gap-3.5 lg:col-span-8" : "flex min-w-0 flex-col gap-3.5 lg:col-span-12"}>
-            <form
+        {/* Bottom row: Quick-Ask + PDF export controls grouped directly with checkboxes; ResidencyBadge sits cleanly below */}
+        <div className="grid grid-cols-1 gap-4 pt-1">
+          <form
+            aria-label="Ask KayaSaiyam AI about these values"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const prompt = questionDraft(question);
+              if (prompt) void navigate({ to: "/kaya", search: { prompt } });
+            }}
+            className="flex min-w-0 items-center gap-2.5 rounded-full border border-border/80 bg-secondary/70 py-1.5 pl-2.5 pr-1.5 transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20"
+          >
+            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border/70 bg-card text-royal">
+              <Brain {...ic} aria-hidden />
+            </span>
+            <input
+              type="text"
               aria-label="Ask KayaSaiyam AI about these values"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const prompt = questionDraft(question);
-                if (prompt) void navigate({ to: "/kaya", search: { prompt } });
-              }}
-              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full border border-border/80 bg-secondary/70 py-1.5 pl-2.5 pr-1.5 transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-ring/20"
+              placeholder="Ask KayaSaiyam AI about these values..."
+              value={question}
+              maxLength={500}
+              onChange={(e) => setQuestion(e.target.value)}
+              className="h-9 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground/80 md:text-sm"
+            />
+            <button
+              type="submit"
+              aria-label="Send question to KayaSaiyam AI"
+              disabled={!questionDraft(question)}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 max-md:size-11"
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border/70 bg-card text-royal">
-                <Brain {...ic} aria-hidden />
-              </span>
-              <input
-                type="text"
-                aria-label="Ask KayaSaiyam AI about these values"
-                placeholder="Ask KayaSaiyam AI about these values..."
-                value={question}
-                maxLength={500}
-                onChange={(e) => setQuestion(e.target.value)}
-                className="h-9 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground/80 md:text-sm"
-              />
-              <button
-                type="submit"
-                aria-label="Send question to KayaSaiyam AI"
-                disabled={!questionDraft(question)}
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-hidden transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 max-md:size-11"
-              >
-                <ArrowRight {...ic} />
-              </button>
-            </form>
-            <div className="flex flex-wrap items-center gap-2.5">
-              {measured > 0 ? (
-                <>
+              <ArrowRight {...ic} />
+            </button>
+          </form>
+
+          {measured > 0 ? (
+            <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-12 lg:gap-6">
+              <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <ExportPdfButton
                     hideCheckboxes
                     includeCare={includeCare}
@@ -283,38 +284,37 @@ function Overview() {
                     View trends
                     <ArrowRight size={15} strokeWidth={1.75} aria-hidden />
                   </Link>
-                </>
-              ) : (
-                <>
-                  <EmergencyQrTrigger onClick={() => setQrOpen(true)} />
-                  <button
-                    type="button"
-                    className={`${btnQuiet} h-11 shrink-0`}
-                    onClick={() =>
-                      void loadSample().then((ok) => {
-                        if (!ok) toast.error("The sample records could not be added. Try again.");
-                      })
-                    }
-                  >
-                    Load sample records
-                  </button>
-                </>
-              )}
+                </div>
+              </div>
+              <div className="order-first lg:order-none lg:col-span-4 lg:pl-2">
+                <ExportPdfCheckboxes
+                  includeCare={includeCare}
+                  onIncludeCareChange={setIncludeCare}
+                  includeNutrition={includeNutrition}
+                  onIncludeNutritionChange={setIncludeNutrition}
+                />
+              </div>
             </div>
-            <div>
-              <ResidencyBadge />
-            </div>
-          </div>
-          {measured > 0 && (
-            <div className="lg:col-span-4 lg:pl-2">
-              <ExportPdfCheckboxes
-                includeCare={includeCare}
-                onIncludeCareChange={setIncludeCare}
-                includeNutrition={includeNutrition}
-                onIncludeNutritionChange={setIncludeNutrition}
-              />
+          ) : (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <EmergencyQrTrigger onClick={() => setQrOpen(true)} />
+              <button
+                type="button"
+                className={`${btnQuiet} h-11 shrink-0`}
+                onClick={() =>
+                  void loadSample().then((ok) => {
+                    if (!ok) toast.error("The sample records could not be added. Try again.");
+                  })
+                }
+              >
+                Load sample records
+              </button>
             </div>
           )}
+
+          <div className="border-t border-border/60 pt-3">
+            <ResidencyBadge />
+          </div>
         </div>
       </section>
       <EmergencyCareModal open={qrOpen} onOpenChange={setQrOpen} />
@@ -346,21 +346,21 @@ function Overview() {
         <article className="surface p-5 sm:p-6">
           <SectionHeader
             title="Aligned with World Health Organization guidelines"
-            subtitle="How systolic blood pressure readings are categorized"
+            subtitle="How blood pressure readings are categorized (WHO/AHA)"
           />
           <dl className="mt-4 grid divide-y divide-border/70 text-sm md:gap-px md:divide-y-0 md:overflow-hidden md:rounded-lg md:border md:bg-border">
             {(
               [
-                ["normal", "< 125 mmHg"],
-                ["borderline", "125–140 mmHg"],
-                ["danger", "> 140 mmHg"],
+                ["normal", "< 120/80 mmHg"],
+                ["borderline", "120–139 / 80–89 mmHg"],
+                ["danger", "≥ 140/90 mmHg"],
               ] as const
             ).map(([z, range]) => (
               <div key={z} className="flex items-center justify-between gap-3 bg-transparent px-0 py-3 md:bg-card md:px-4">
                 <dt>
                   <ZoneBadge zone={z} />
                 </dt>
-                <dd className="num">{range} systolic</dd>
+                <dd className="num">{range}</dd>
               </div>
             ))}
           </dl>

@@ -1,12 +1,30 @@
 import type { GenderReferenceRange, GlucoseType, MetricGroup, MetricKey, ReferenceBound, Sex, StandardSource, Zone } from "./types";
 
-/** Systolic bands used across the app: under 125 normal, 125–140 borderline, above 140 danger. */
-export const BP_THRESHOLDS = { borderlineFrom: 125, dangerAbove: 140 } as const;
+/** WHO/AHA blood pressure bands: < 120/80 normal, 120–139 / 80–89 elevated/borderline, ≥ 140/90 high. */
+export const BP_THRESHOLDS = {
+  systolicBorderlineFrom: 120,
+  systolicDangerFrom: 140,
+  diastolicBorderlineFrom: 80,
+  diastolicDangerFrom: 90,
+} as const;
 
 export function systolicZone(systolic: number): Zone {
-  if (systolic < BP_THRESHOLDS.borderlineFrom) return "normal";
-  if (systolic <= BP_THRESHOLDS.dangerAbove) return "borderline";
+  if (systolic < BP_THRESHOLDS.systolicBorderlineFrom) return "normal";
+  if (systolic < BP_THRESHOLDS.systolicDangerFrom) return "borderline";
   return "danger";
+}
+
+export function diastolicZone(diastolic: number): Zone {
+  if (diastolic < BP_THRESHOLDS.diastolicBorderlineFrom) return "normal";
+  if (diastolic < BP_THRESHOLDS.diastolicDangerFrom) return "borderline";
+  return "danger";
+}
+
+/** Evaluates blood pressure using WHO/AHA thresholds, handling systolic-only readings cleanly. */
+export function bpZone(systolic: number, diastolic?: number): Zone {
+  const sys = systolicZone(systolic);
+  if (diastolic === undefined) return sys;
+  return worstZone([sys, diastolicZone(diastolic)]);
 }
 
 /** Resting heart rate: 60–100 bpm is the usual adult range. */

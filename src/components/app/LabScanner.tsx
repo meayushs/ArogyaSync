@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, Eye, FileText, PenLine, Plus, ScanLine, ShieldAlert, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -8,13 +9,16 @@ import { RefinedModal } from "@/components/craft/RefinedModal";
 import { Stepper } from "@/components/craft/Stepper";
 import { SquashToggle } from "@/components/craft/SquashToggle";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { saveLabSnapshot } from "@/lib/automation.functions";
 import { INTEGER_VITAL_KEYS, sanitizeSpo2Input } from "@/lib/health/edit";
+import { sha256Hex } from "@/lib/health/emergency";
 import { SAMPLE_LAB_TEXT, parseLabText, type ParsedLab } from "@/lib/health/lab-parser";
 import { FAILURE_TEXT } from "@/lib/health/kaya";
+import { localDate } from "@/lib/health/medications";
 import { UPLOAD_ACCEPT, fileProblem } from "@/lib/health/moderation";
 import { newId, useHealth } from "@/lib/health/store";
 import type { DocEntry, LabMetric, MetricKey, ReferenceBound, Sex, Zone } from "@/lib/health/types";
-import { GROUPS, GROUP_METRICS, METRICS, heartRateZone, systolicZone } from "@/lib/health/zones";
+import { GROUPS, GROUP_METRICS, METRICS, diastolicZone, heartRateZone, systolicZone } from "@/lib/health/zones";
 import { checkScanUpload } from "@/lib/scan.functions";
 import { cn } from "@/lib/utils";
 import { useCare } from "@/lib/health/care-store";
@@ -36,8 +40,8 @@ interface Row {
 }
 
 const BP_FIELDS = {
-  systolic: { label: "BP systolic", unit: "mmHg", range: "below 125", min: 60, max: 260, panel: "Core vitals" },
-  diastolic: { label: "BP diastolic", unit: "mmHg", range: "recorded with systolic", min: 30, max: 160, panel: "Core vitals" },
+  systolic: { label: "BP systolic", unit: "mmHg", range: "< 120/80", min: 60, max: 260, panel: "Core vitals" },
+  diastolic: { label: "BP diastolic", unit: "mmHg", range: "< 80", min: 30, max: 160, panel: "Core vitals" },
   heartRate: { label: "Heart rate", unit: "bpm", range: "60–100", min: 30, max: 220, panel: "Core vitals" },
 } as const;
 
@@ -55,8 +59,7 @@ export function reviewStatus(key: FieldKey, raw: string, sex?: Sex, ocrRange?: R
   if (!Number.isFinite(n) || n < min || n > max) return "check";
   if (INTEGER_VITAL_KEYS.has(key) && !Number.isInteger(n)) return "integer";
   if (key === "systolic") return systolicZone(n);
-  // The app bands blood pressure on the systolic value only.
-  if (key === "diastolic") return "plain";
+  if (key === "diastolic") return diastolicZone(n);
   if (key === "heartRate") return heartRateZone(n);
   return METRICS[key].zone(n, sex, ocrRange);
 }
@@ -69,7 +72,9 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 class ScanRefused extends Error {}
 
 export function LabScanner() {
-  const { addEntry, profile } = useHealth();
+  const { userId, isDemo, addEntry, profile } = useHealth();
+  const queryClient = useQueryClient();
+  const saveSnapshot = useServerFn(saveLabSnapshot);
   const { data: careData, mutation: careMutation } = useCare();
   const [medications, setMedications] = useState<(Partial<Medication> & { confidence?: "high" | "medium" | "low" })[]>([]);
   const [scheduleMessage, setScheduleMessage] = useState("");
@@ -227,12 +232,15 @@ export function LabScanner() {
       toast.error("Blood pressure needs both systolic and diastolic. Add the missing one, or remove the other.");
       return;
     }
-    addEntry({
+    const entryTitle = title.trim() || (kind === "lab" ? "Lab report" : "Prescription");
+    const entrySource = source?.type === "sample" ? "Niramay Diagnostics, Pune (sample)" : source?.type === "file" ? "Read from an uploaded report" : "Entered by hand";
+    const savedAt = new Date().toISOString();
+    void addEntry({
       id: newId(),
       kind,
-      at: new Date().toISOString(),
-      title: title.trim() || (kind === "lab" ? "Lab report" : "Prescription"),
-      source: source?.type === "sample" ? "Niramay Diagnostics, Pune (sample)" : source?.type === "file" ? "Read from an uploaded report" : "Entered by hand",
+      at: savedAt,
+      title: entryTitle,
+      source: entrySource,
       metrics,
       ...(systolic !== undefined ? { systolic } : {}),
       ...(diastolic !== undefined ? { diastolic } : {}),
@@ -240,6 +248,45 @@ export function LabScanner() {
       via: source?.type === "manual" ? "manual" : "pdf_ocr",
       ...(source?.type === "file" ? { fileName: source.file.name.slice(0, 160) } : {}),
     });
+    if (kind === "lab" && !isDemo && (metrics.length > 0 || systolic !== undefined)) {
+      const biomarkers = [
+        ...metrics.map((m) => {
+          const ref = METRICS[m.key];
+          return {
+            metricKey: m.key,
+            label: ref.label,
+            rawValue: m.value,
+            rawUnit: ref.unit,
+            normalizedValue: m.value,
+            normalizedUnit: ref.unit,
+            converted: false,
+            refRange: ref.targetFor(sex),
+          };
+        }),
+        ...(systolic !== undefined
+          ? [
+              {
+                metricKey: "bp_systolic",
+                label: "BP Systolic",
+                rawValue: systolic,
+                rawUnit: "mmHg",
+                normalizedValue: systolic,
+                normalizedUnit: "mmHg",
+                converted: false,
+                refRange: "< 120/80",
+              },
+            ]
+          : []),
+      ];
+      void sha256Hex(JSON.stringify({ title: entryTitle, date: localDate(), biomarkers }))
+        .then((contentHash) =>
+          saveSnapshot({
+            data: { contentHash, reportDate: localDate(), title: entryTitle.slice(0, 80), sourceName: entrySource.slice(0, 80), biomarkers },
+          }),
+        )
+        .then(() => queryClient.invalidateQueries({ queryKey: ["lab-snapshots", userId] }))
+        .catch(() => undefined);
+    }
     toast("Saved to your profile", { description: `${rows.length} ${rows.length === 1 ? "value is" : "values are"} now in your history and overview.` });
     clear();
     setSaved(true);

@@ -2,7 +2,7 @@ import type { Medication } from "./medications";
 import { CALORIE_DISCLAIMER, GAP_STATUS_LABEL, type NutrientGap, type Nutrients } from "./calories";
 import type { Entry, Profile } from "./types";
 import { isDoc, isVitals, sortDesc, withinDays } from "./snapshot";
-import { METRICS, ZONE_LABEL, glucoseZone, systolicZone } from "./zones";
+import { METRICS, ZONE_LABEL, bpZone, glucoseZone } from "./zones";
 import type { Zone } from "./types";
 import { format } from "date-fns";
 
@@ -46,7 +46,7 @@ export async function buildDoctorPdf(
       doc.setPage(p);
       doc.setDrawColor(...LINE).setLineWidth(0.2).line(M, 284, W - M, 284);
       doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(...STONE);
-      doc.text("ArogyaSync by ByteForce. Systolic under 125 normal, 125-140 borderline, above 140 danger zone. Not a diagnosis.", M, 289);
+      doc.text("ArogyaSync by ByteForce. Blood pressure < 120/80 normal, 120-139/80-89 borderline, >= 140/90 high (WHO/AHA). Not a diagnosis.", M, 289);
       doc.text(`Page ${p} of ${pages}`, W - M, 289, { align: "right" });
     }
   };
@@ -88,7 +88,8 @@ export async function buildDoctorPdf(
   const hr = vitals.flatMap((v) => (v.heartRate !== undefined ? [v.heartRate] : []));
   const mean = (a: number[]) => (a.length ? Math.round(a.reduce((x, z) => x + z, 0) / a.length) : null);
   const range = (a: number[]) => (a.length ? `${Math.min(...a)}-${Math.max(...a)}` : "-");
-  const count = (z: Zone) => sys.filter((s) => systolicZone(s) === z).length;
+  const bpReadings = vitals.filter((v) => v.systolic !== undefined);
+  const count = (z: Zone) => bpReadings.filter((v) => bpZone(v.systolic!, v.diastolic) === z).length;
 
   const cells: [string, string, string][] = [
     ["Average BP", sys.length ? `${mean(sys)}/${mean(dia) ?? "-"}` : "-", `mmHg, range ${range(sys)} systolic`],
@@ -139,7 +140,7 @@ export async function buildDoctorPdf(
     doc.text(format(d, "dd MMM"), cols[0] ?? M, y);
     doc.text(format(d, "HH:mm"), cols[1] ?? M, y);
     if (v.systolic !== undefined) {
-      const z = systolicZone(v.systolic);
+      const z = bpZone(v.systolic, v.diastolic);
       doc.text(`${v.systolic}/${v.diastolic ?? "-"}`, cols[2] ?? M, y);
       doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(...ZONE_RGB[z]).text(ZONE_LABEL[z], cols[3] ?? M, y);
     }
@@ -169,7 +170,7 @@ export async function buildDoctorPdf(
     doc.setFont("courier", "normal").setFontSize(8.5).setTextColor(...STONE).text(`${format(new Date(lab.at), "dd MMM yyyy")}  ${lab.source}`, W - M, y, { align: "right" });
     y += 5.5;
     if (lab.systolic !== undefined) {
-      const z = systolicZone(lab.systolic);
+      const z = bpZone(lab.systolic, lab.diastolic);
       doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...INK).text("Blood pressure", M + 2, y);
       doc.setFont("courier", "normal").text(`${lab.systolic}/${lab.diastolic ?? "-"} mmHg`, M + 62, y);
       doc.setFont("helvetica", "normal").setTextColor(...ZONE_RGB[z]).text(ZONE_LABEL[z], M + 136, y);

@@ -109,6 +109,7 @@ export function ExportPdfButton({
       {...(className ? { className } : {})}
       label={label}
       doneLabel="Summary downloaded"
+      inlineProgress
       persistDone
       icon={<FileDown {...ic} />}
       onRun={async (setProgress) => {
@@ -187,6 +188,7 @@ export function DoctorVisit14DayButton({
       variant={variant}
       label="14-Day Doctor PDF"
       doneLabel="Doctor PDF ready"
+      inlineProgress
       persistDone
       icon={<FileDown {...ic} />}
       onRun={async (setProgress) => {

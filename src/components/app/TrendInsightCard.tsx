@@ -33,22 +33,23 @@ export function TrendInsightCard({
   const { userId, account } = useHealth();
   const fetchInsight = useServerFn(getTrendInsight);
 
+  const isSinglePoint = Boolean(payload?.singlePoint);
   // Debounce rapid filter/range toggles so only the settled selection hits Groq.
   const payloadKey = payload
-    ? `${payload.metricKeys.join(",") || "overall"}|${payload.rangeLabel}|${payload.latestTimestamp}`
+    ? `${payload.metricKeys.join(",") || "overall"}|${payload.rangeLabel}|${payload.latestTimestamp}|${isSinglePoint ? "1" : "n"}`
     : "";
   const [debouncedPayload, setDebouncedPayload] = useState<TrendInsightPayload | null>(payload);
 
   useEffect(() => {
-    if (!payload) {
-      setDebouncedPayload(null);
+    if (!payload || payload.singlePoint) {
+      setDebouncedPayload(payload);
       return;
     }
     const id = setTimeout(() => setDebouncedPayload(payload), 350);
     return () => clearTimeout(id);
   }, [payloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const active = debouncedPayload;
+  const active = debouncedPayload && !debouncedPayload.singlePoint ? debouncedPayload : null;
   const query = useQuery({
     queryKey: [
       "trend-insight",
@@ -75,7 +76,14 @@ export function TrendInsightCard({
   });
 
   const result = query.data;
-  const waiting = payload !== null && (debouncedPayload === null || payloadKey !== `${debouncedPayload.metricKeys.join(",") || "overall"}|${debouncedPayload.rangeLabel}|${debouncedPayload.latestTimestamp}` || query.isFetching);
+  const waiting =
+    payload !== null &&
+    !isSinglePoint &&
+    (debouncedPayload === null ||
+      debouncedPayload.singlePoint ||
+      payloadKey !==
+        `${debouncedPayload.metricKeys.join(",") || "overall"}|${debouncedPayload.rangeLabel}|${debouncedPayload.latestTimestamp}|n` ||
+      query.isFetching);
 
   return (
     <article
@@ -98,15 +106,36 @@ export function TrendInsightCard({
           <span className="max-w-full break-words rounded-full border border-border/70 bg-secondary/75 px-2.5 py-0.5 font-brand text-[11px] text-muted-foreground">
             {eyebrowLabel}
           </span>
-          {!waiting && result?.ok && (
+          {!isSinglePoint && !waiting && result?.ok && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-zone-normal-tint px-2.5 py-0.5 font-brand text-[11px] font-medium text-zone-normal">
               <span aria-hidden className="size-1.5 rounded-full bg-zone-normal" />
               {DIRECTION_LABEL[result.insight.direction]}
             </span>
           )}
+          {isSinglePoint && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-0.5 font-brand text-[11px] font-medium text-muted-foreground">
+              1 reading logged
+            </span>
+          )}
         </div>
         <span className="num shrink-0 text-xs text-muted-foreground">{rangeLabel}</span>
       </div>
+
+      {/* Honest single-point state: zero Groq call so AI never fabricates a multi-day trend */}
+      {payload && isSinglePoint && (
+        <div className="mt-4">
+          <p className="heading text-lg leading-snug text-foreground">
+            {payload.metricKeys.length === 0
+              ? `1 checkup logged on ${payload.pointDateLabel ?? rangeLabel}`
+              : `1 reading logged on ${payload.pointDateLabel ?? rangeLabel}`}
+          </p>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            {payload.metricKeys.length === 0
+              ? `Current Health Score is ${payload.latestReading}. Log another reading or checkup to track a weekly trend.`
+              : `Latest ${eyebrowLabel.toLowerCase()} is ${payload.latestReading}. Log another reading to see direction and change over time.`}
+          </p>
+        </div>
+      )}
 
       {/* Calm empty state: no API call, no error banner */}
       {!payload && (
@@ -122,7 +151,7 @@ export function TrendInsightCard({
       )}
 
       {/* Dimension-matched calm skeleton to keep CLS = 0 */}
-      {payload && waiting && (
+      {payload && !isSinglePoint && waiting && (
         <div aria-busy className="mt-4 grid gap-3">
           <div className="flex flex-wrap items-center gap-3 pb-4 border-b border-border/70">
             <Bone className="h-5 w-2/5 max-w-sm" />
@@ -145,7 +174,7 @@ export function TrendInsightCard({
       )}
 
       {/* Provider error fallback inside the same calm card */}
-      {payload && !waiting && result && !result.ok && (
+      {payload && !isSinglePoint && !waiting && result && !result.ok && (
         <div
         role="alert"
         className="mt-4 grid gap-3"
@@ -163,7 +192,7 @@ export function TrendInsightCard({
       )}
 
       {/* Inline baseline → emerald takeaway headline matching Stitch */}
-      {payload && !waiting && result?.ok && (
+      {payload && !isSinglePoint && !waiting && result?.ok && (
         <>
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/70 pb-4">
             <p className="text-[15px] text-foreground">{result.insight.baseline}</p>

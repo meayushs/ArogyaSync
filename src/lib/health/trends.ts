@@ -2,7 +2,7 @@ import { addMonths, format, startOfDay, startOfMonth } from "date-fns";
 import type { HealthScoreSummary } from "./snapshot";
 import type { Entry, GlucoseType, Sex, Zone } from "./types";
 import { sleepHours } from "./watch";
-import { GLUCOSE_THRESHOLDS, METRICS, glucoseZone, heartRateZone, systolicZone } from "./zones";
+import { BP_THRESHOLDS, GLUCOSE_THRESHOLDS, METRICS, bpZone, glucoseZone, heartRateZone } from "./zones";
 
 /** Time ranges and filters of the Vitals Trends page. Pure, so the page, the charts and the tests agree. */
 
@@ -189,7 +189,7 @@ export function trendReadings(entries: Entry[], sex?: Sex): Reading[] {
     const source: TrendSource = e.kind === "vitals" ? (e.via === "watch" ? "watch" : "manual") : e.via === "manual" ? "manual" : "lab";
     const add = (metric: TrendMetric, value: number, zone: Zone | undefined, extra: Partial<Reading> = {}) =>
       out.push({ entryId: e.id, metric, t, value, source, ...(zone ? { zone } : {}), ...extra });
-    if (e.systolic !== undefined) add("bp", e.systolic, systolicZone(e.systolic), e.diastolic !== undefined ? { secondary: e.diastolic } : {});
+    if (e.systolic !== undefined) add("bp", e.systolic, bpZone(e.systolic, e.diastolic), e.diastolic !== undefined ? { secondary: e.diastolic } : {});
     if (e.heartRate !== undefined) add("heartRate", e.heartRate, heartRateZone(e.heartRate));
     if (e.kind === "vitals") {
       if (e.glucose !== undefined) {
@@ -263,9 +263,14 @@ export function readingHealthScore(r: Reading): number {
     return 48;
   }
   if (r.metric === "bp") {
-    if (r.value < 125) return Math.round(clamp(100 - Math.max(0, r.value - 110) * 0.7, 86, 100));
-    if (r.value <= 140) return Math.round(clamp(78 - (r.value - 125) * 1.1, 60, 78));
-    return Math.round(clamp(56 - (r.value - 140) * 1.2, 22, 56));
+    const zone = bpZone(r.value, r.secondary);
+    if (zone === "normal") return Math.round(clamp(100 - Math.max(0, r.value - 108) * 0.8, 88, 100));
+    if (zone === "borderline") {
+      const span = Math.max(1, BP_THRESHOLDS.systolicDangerFrom - BP_THRESHOLDS.systolicBorderlineFrom);
+      const sysOffset = Math.max(0, r.value - BP_THRESHOLDS.systolicBorderlineFrom);
+      return Math.round(clamp(78 - (sysOffset / span) * 18, 60, 78));
+    }
+    return Math.round(clamp(56 - Math.max(0, r.value - BP_THRESHOLDS.systolicDangerFrom) * 1.1, 22, 56));
   }
   if (r.metric === "glucose") {
     const type = r.glucoseType ?? "fasting";
@@ -328,11 +333,14 @@ export interface TrendInsightPayload {
   latestReading: string;
   latestTimestamp: number;
   seriesSummary: string;
+  /** True when only one data point exists in the window; UI shows honest single-point copy instead of trend claims. */
+  singlePoint?: boolean;
+  pointDateLabel?: string;
 }
 
 const REFERENCE_HINT: Record<TrendMetric, string> = {
-  bp: "systolic below 125 mmHg normal, 125–140 borderline, above 140 danger",
-  glucose: "fasting below 100 mg/dL, post-meal below 140 mg/dL",
+  bp: "< 120/80 mmHg normal, 120–139 / 80–89 borderline, ≥ 140/90 high",
+  glucose: "fasting below 110 mg/dL, post-meal below 140 mg/dL",
   heartRate: "60–100 bpm resting",
   spo2: "95–100%",
   steps: "aim for 7,000–10,000 steps/day",
@@ -369,25 +377,31 @@ export function buildTrendInsightPayload(
     const dir = directionOf(scores);
     const hasCanonical = canonicalHealth?.score !== null && canonicalHealth?.score !== undefined;
     const displayScore = hasCanonical ? `${canonicalHealth.score}%` : `${latest.score}/100`;
-    const scoreContext = hasCanonical
-      ? `Canonical Overall Health Score: ${canonicalHealth.score}% (${canonicalHealth.zone ?? "normal"}; ${canonicalHealth.context}) `
-      : "";
+    const singlePoint = healthPoints.length === 1;
+    const pointDateLabel = format(latest.t, "d MMM yyyy");
+    // When a canonical Health Score exists, omit the separate per-day points score so AI copy never conflicts with Overview.
+    const seriesSummary = hasCanonical
+      ? `Canonical Overall Health Score: ${canonicalHealth.score}% (${canonicalHealth.zone ?? "normal"}; ${canonicalHealth.context}). Logged days in ${periodLabel}: ${healthPoints.length}${singlePoint ? ` (${pointDateLabel})` : `, direction ${dir}`}.`
+      : `Overall Health Points (0–100 scale, 80+ normal, 60–79 borderline, below 60 danger) over ${periodLabel}: ${healthPoints.length} data points, latest ${latest.score}/100 (${latest.zone}), average ${avg}/100, min ${Math.min(...scores)}, max ${Math.max(...scores)}, direction ${dir}.`;
     return {
       metricKeys: [],
       eyebrowMetric: hasCanonical ? "Health Score" : "Overall Health Points",
       rangeLabel: periodLabel,
       latestReading: displayScore,
       latestTimestamp: latest.t,
-      seriesSummary: `${scoreContext}Overall Health Points (0–100 scale, 80+ normal, 60–79 borderline, below 60 danger) over ${periodLabel}: ${healthPoints.length} data points, latest ${latest.score}/100 (${latest.zone}), average ${avg}/100, min ${Math.min(...scores)}, max ${Math.max(...scores)}, direction ${dir}.`,
+      seriesSummary,
+      ...(singlePoint ? { singlePoint: true, pointDateLabel } : {}),
     };
   }
 
   const lines: string[] = [];
   let latestTimestamp = 0;
   let latestReading = "";
+  let totalPoints = 0;
   for (const metric of selectedMetrics) {
     const items = shownReadings.filter((r) => r.metric === metric).sort((a, b) => a.t - b.t);
     if (items.length === 0) continue;
+    totalPoints += items.length;
     const values = items.map((r) => r.value);
     const last = items[items.length - 1]!;
     const avg = Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
@@ -412,6 +426,8 @@ export function buildTrendInsightPayload(
   }
 
   if (lines.length === 0) return null;
+  const singlePoint = totalPoints === 1;
+  const pointDateLabel = singlePoint ? format(latestTimestamp, "d MMM yyyy") : undefined;
   return {
     metricKeys: [...selectedMetrics],
     eyebrowMetric: selectedMetrics.map((m) => TREND_METRIC_LABEL[m]).join(" & "),
@@ -419,6 +435,7 @@ export function buildTrendInsightPayload(
     latestReading,
     latestTimestamp,
     seriesSummary: `${lines.join(" ")} Window: ${periodLabel}.`,
+    ...(singlePoint ? { singlePoint: true, ...(pointDateLabel ? { pointDateLabel } : {}) } : {}),
   };
 }
 

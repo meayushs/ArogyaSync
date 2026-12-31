@@ -2,7 +2,7 @@ import { ContentReveal } from "@/components/craft/ContentReveal";
 import { fmtDate, fmtTime } from "@/lib/health/format";
 import { useGlucose } from "@/lib/health/store";
 import type { VitalsEntry } from "@/lib/health/types";
-import { glucoseZone, systolicZone } from "@/lib/health/zones";
+import { bpZone, glucoseZone } from "@/lib/health/zones";
 import { ZoneBadge } from "./ZoneBadge";
 
 /** Detail panel for the chart point that was clicked. */
@@ -20,7 +20,7 @@ export function ReadingInspector({ entry, focus }: { entry: VitalsEntry | undefi
               <span className="num text-xs text-muted-foreground">{focus === "bp" ? "mmHg" : glu.label}</span>
             </div>
             <div className="mt-3">
-              {focus === "bp" && entry.systolic !== undefined && <ZoneBadge zone={systolicZone(entry.systolic)} />}
+              {focus === "bp" && entry.systolic !== undefined && <ZoneBadge zone={bpZone(entry.systolic, entry.diastolic)} />}
               {focus === "glucose" && entry.glucose !== undefined && <ZoneBadge zone={glucoseZone(entry.glucose, entry.glucoseType ?? "fasting")} />}
             </div>
             <dl className="mt-5 grid gap-3 border-t pt-4 text-sm">

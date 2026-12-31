@@ -4,7 +4,8 @@ import { validateVitals } from "@/components/app/VitalsForm";
 import { RESEND_WAIT_SECONDS, authMessage, countdownText, signUpErrors } from "@/lib/auth-rules";
 import { buildDietaryCorrectionPrompt, checkDietaryCompliance, detectChatDiets, resolveEffectiveDiets } from "@/lib/health/diet";
 import { sanitizeSpo2Input } from "@/lib/health/edit";
-import { DEFAULT_SETTINGS, DIET_LABEL, DIET_RULE, EMPTY_PROFILE, UNSET_DIET_RULE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored } from "@/lib/health/profile";
+import { deriveLabSnapshotsFromEntries, mergeLabSnapshots } from "@/lib/health/automation";
+import { DEFAULT_SETTINGS, DIET_LABEL, DIET_RULE, EMPTY_PROFILE, UNSET_DIET_RULE, bmiOf, cmToFtIn, ftInToCm, glucoseRangeText, glucoseText, kgToLb, lbToKg, profileContext, profileFieldsSchema, profileFromStored, settingsFromStored, syncProfileFromBmi, weightForBmi } from "@/lib/health/profile";
 import { isIndianHomeFood, questionDraft, recentTurns, thrownFailure, type ChatTurn } from "@/lib/health/kaya";
 import { SAMPLE_LAB_TEXT, extractQualitativeAndTitres, parseCrpReading, parseLabText } from "@/lib/health/lab-parser";
 import { PHOTO_CATEGORIES, PHOTO_REFUSAL, PHOTO_UNSAFE, SEEN, fileProblem, photoAllowed, photoProblem, sniffType, verdict } from "@/lib/health/moderation";
@@ -13,9 +14,9 @@ import type { Entry } from "@/lib/health/types";
 import { checkupFromEntry, entryFromCheckup } from "@/lib/health/rows";
 import { buildSeed } from "@/lib/health/seed";
 import { isStepReadyToContinue, ONBOARDING_STEPS } from "@/lib/onboarding";
-import { bmiBaselineScore, buildSnapshot, computeHealthScore, panelSummaries, snapshotSummary } from "@/lib/health/snapshot";
+import { bmiBaselineScore, buildSnapshot, computeHealthScore, panelSummaries, panelZone, snapshotSummary } from "@/lib/health/snapshot";
 import { addStepTotals, addWatchPoints, checkupFromWatchDay, civilFilter, dayStamp, localDay, rollUpBody, sampleWatchWeek, sleepText, watchDayWrite, watchDays, watchWindow, wearerClock, type WatchFold } from "@/lib/health/watch";
-import { METRICS, crpZone, glucoseZone, normalizeCrpToMgL, systolicZone, zoneBadgeLabel } from "@/lib/health/zones";
+import { METRICS, bpZone, crpZone, diastolicZone, glucoseZone, normalizeCrpToMgL, systolicZone, zoneBadgeLabel } from "@/lib/health/zones";
 describe("Overview AI question handoff", () => {
   it("preserves a typed question as an editable draft", () => {
     expect(questionDraft("  What do my values mean?  ")).toBe("What do my values mean?");
@@ -30,16 +31,26 @@ describe("Overview AI question handoff", () => {
   });
 });
 
-describe("systolic bands", () => {
-  it("is normal below 125 mmHg", () => {
-    expect(systolicZone(124)).toBe("normal");
+describe("blood pressure bands (WHO/AHA < 120/80 mmHg)", () => {
+  it("is normal below 120/80 mmHg and handles systolic-only readings", () => {
+    expect(systolicZone(119)).toBe("normal");
+    expect(diastolicZone(79)).toBe("normal");
+    expect(bpZone(118, 76)).toBe("normal");
+    expect(bpZone(118)).toBe("normal");
   });
-  it("is borderline from 125 to 140 mmHg", () => {
-    expect(systolicZone(125)).toBe("borderline");
-    expect(systolicZone(140)).toBe("borderline");
+  it("is borderline from 120–139 systolic or 80–89 diastolic", () => {
+    expect(systolicZone(120)).toBe("borderline");
+    expect(systolicZone(139)).toBe("borderline");
+    expect(diastolicZone(80)).toBe("borderline");
+    expect(diastolicZone(89)).toBe("borderline");
+    expect(bpZone(118, 82)).toBe("borderline");
+    expect(bpZone(134)).toBe("borderline");
   });
-  it("is danger zone above 140 mmHg", () => {
-    expect(systolicZone(141)).toBe("danger");
+  it("is high/danger at or above 140/90 mmHg", () => {
+    expect(systolicZone(140)).toBe("danger");
+    expect(diastolicZone(90)).toBe("danger");
+    expect(bpZone(118, 92)).toBe("danger");
+    expect(bpZone(141, 82)).toBe("danger");
   });
 });
 
@@ -1064,7 +1075,8 @@ describe("Vitals Trends ranges and filters", () => {
       label: "Add report",
     });
 
-    // 4. Once a blood report is entered -> proportional weighted score (Normal 100, Borderline 68 -> avg 84 Normal).
+    // 4. Once a blood report is entered -> weighted score (Normal 100, Borderline 40, Danger 0).
+    // 3 normal (BP 118/76, Hb 14.5, HbA1c 5.4) + 1 borderline (BMI 26.5) = 340/4 = 85%, Borderline (<85% in range).
     const withReport: Entry[] = [
       { id: "m-1", kind: "vitals", at: new Date(now).toISOString(), systolic: 118, diastolic: 76, bmi: 26.5 },
       {
@@ -1078,8 +1090,8 @@ describe("Vitals Trends ranges and filters", () => {
     ];
     const mixedSnap = buildSnapshot(withReport, now, "male");
     expect(computeHealthScore(panelSummaries(mixedSnap, "male"), mixedSnap, withReport)).toMatchObject({
-      score: 92,
-      zone: "normal",
+      score: 85,
+      zone: "borderline",
       hasBloodReport: true,
       bmiOnly: false,
     });
@@ -1092,8 +1104,8 @@ describe("Vitals Trends ranges and filters", () => {
       label: "Add report",
     });
     expect(computeHealthScore(panelSummaries(mixedSnap, "male"), mixedSnap)).toMatchObject({
-      score: 92,
-      zone: "normal",
+      score: 85,
+      zone: "borderline",
       hasBloodReport: true,
     });
   });
@@ -1177,12 +1189,92 @@ describe("Vitals Trends ranges and filters", () => {
     const healthPoints = overallHealthSeries(readings, { source: "all" }, allWindow);
     const payload = buildTrendInsightPayload([], readings, healthPoints, "the last 7 days", canonical);
 
-    expect(canonical.score).toBe(92);
-    expect(payload?.latestReading).toBe("92%");
+    expect(canonical.score).toBe(85);
+    expect(payload?.latestReading).toBe("85%");
     expect(payload?.eyebrowMetric).toBe("Health Score");
+    expect(payload?.singlePoint).toBe(true);
+    expect(payload?.seriesSummary).not.toContain("/100");
     const sleepRow = panels[0]?.rows.find((r) => r.id === "sleep");
     expect(sleepRow).toMatchObject({ range: "7–9", unit: "h" });
     expect(sleepRow?.zone).toBeUndefined();
+  });
+
+  it("keeps BP and outside-range counts in parity across Overview, Trends, and Kaya AI when BP lives on a lab report", () => {
+    const entries: Entry[] = [
+      {
+        id: "lab-bp",
+        kind: "lab",
+        at: new Date(now).toISOString(),
+        title: "Sample Full Body Lab Report",
+        source: "Lab",
+        systolic: 134,
+        metrics: [
+          { key: "fasting_glucose", value: 112 },
+          { key: "pp_glucose", value: 156 },
+          { key: "hba1c", value: 6.0 },
+          { key: "hemoglobin", value: 14.2 },
+        ],
+      },
+    ];
+    const snap = buildSnapshot(entries, now, "male");
+    const panels = panelSummaries(snap, "male");
+    const bpRow = panels.find((p) => p.group === "vitals")?.rows.find((r) => r.id === "bp");
+    const readings = trendReadings(entries, "male");
+    const summaryText = snapshotSummary(snap, "male");
+
+    expect(snap.bp?.systolic).toBe(134);
+    expect(snap.bp?.zone).toBe("borderline");
+    expect(bpRow).toMatchObject({ value: "134/–", range: "< 120/80", zone: "borderline" });
+    expect(readings.find((r) => r.metric === "bp")).toMatchObject({ value: 134, zone: "borderline" });
+    expect(summaryText).toContain("Blood pressure 134/– mmHg (borderline, reference < 120/80)");
+
+    // Outside-range count matches across all panels (BP + 3 glycemic = 4).
+    const outsideCount = panels.reduce((n, p) => n + (p.measured - p.inRange), 0);
+    expect(outsideCount).toBe(4);
+
+    // 0/3 in-range panel escalates to danger instead of borderline.
+    const glycemic = panels.find((p) => p.group === "glycemic")!;
+    expect(glycemic.measured).toBe(3);
+    expect(glycemic.inRange).toBe(0);
+    expect(glycemic.zone).toBe("danger");
+    expect(panelZone(glycemic.rows.filter((r) => r.zone !== undefined))).toBe("danger");
+
+    // 0/3 glycemic + borderline BP is never reported as Normal 92%.
+    const score = computeHealthScore(panels, snap, entries);
+    expect(score.zone).not.toBe("normal");
+    expect(score.score).toBeLessThan(80);
+  });
+
+  it("derives BMI-synced weight cleanly and merges checkup lab reports into LabTrendWatcher snapshots without duplicates", () => {
+    expect(bmiOf(186, 91)).toBe(26.3);
+    const syncedWeight = weightForBmi(186, 25.8);
+    expect(syncedWeight).toBeDefined();
+    expect(bmiOf(186, syncedWeight)).toBe(25.8);
+
+    const profile = { ...EMPTY_PROFILE, name: "Asha", heightCm: 186, weightKg: 91 };
+    const patched = syncProfileFromBmi(profile, 25.8);
+    expect(patched?.weightKg).toBe(syncedWeight);
+    expect(syncProfileFromBmi(patched!, 25.8)).toBeNull();
+    expect(syncProfileFromBmi({ ...profile, heightCm: null }, 25.8)).toBeNull();
+
+    const labEntry: Entry = {
+      id: "lab-sync-1",
+      kind: "lab",
+      at: "2026-12-29T08:30:00.000Z",
+      title: "Annual Lab Report",
+      source: "Lab",
+      systolic: 134,
+      metrics: [{ key: "hba1c", value: 6.0 }],
+    };
+    const derived = deriveLabSnapshotsFromEntries([labEntry], "male");
+    expect(derived).toHaveLength(1);
+    expect(derived[0]?.biomarkers.some((b) => b.metricKey === "hba1c")).toBe(true);
+    expect(derived[0]?.biomarkers.some((b) => b.metricKey === "bp_systolic" && b.refRange === "< 120/80")).toBe(true);
+
+    // Same report stored in lab_report_snapshots deduplicates cleanly.
+    const stored = [{ ...derived[0]!, id: "db-1" }];
+    expect(mergeLabSnapshots(stored, derived)).toHaveLength(1);
+    expect(mergeLabSnapshots([], derived)).toHaveLength(1);
   });
 
   it("rejects decimals in integer-only vitals while keeping decimal vitals and existing range/empty checks intact", () => {

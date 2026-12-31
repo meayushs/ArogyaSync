@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Check } from "lucide-react";
+import { Check, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { spring } from "@/lib/motion";
 import { captureConfirmation } from "@/lib/confirmation";
@@ -18,6 +18,7 @@ export function ProgressButton({
   onError,
   disabled,
   fullWidth,
+  inlineProgress = false,
   persistDone = false,
   variant = "primary",
   className,
@@ -33,6 +34,8 @@ export function ProgressButton({
   disabled?: boolean;
   /** Stretch the pill to match the container width (e.g. aligning with the upload dropzone above). */
   fullWidth?: boolean;
+  /** Keep the button's fixed pill footprint while running instead of morphing into a full-width bar (prevents sibling wrapping). */
+  inlineProgress?: boolean;
   /** Keep the done state visible independently until clicked again instead of auto-resetting. */
   persistDone?: boolean;
   /** Visual style while idle. Running tube and done check remain unchanged. */
@@ -68,6 +71,63 @@ export function ProgressButton({
   };
 
   const running = phase === "running";
+  if (inlineProgress) {
+    return (
+      <div className={cn("inline-flex min-h-11 w-fit shrink-0 items-center", className)}>
+        <button
+          type="button"
+          onClick={run}
+          disabled={disabled || running || (phase === "done" && !persistDone)}
+          aria-busy={running || undefined}
+          className={cn(
+            "press-feedback relative inline-flex h-11 w-fit shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+            phase === "done"
+              ? "bg-zone-normal-tint px-5 text-zone-normal"
+              : variant === "quiet"
+                ? "border border-input bg-card px-4 text-foreground hover:bg-secondary"
+                : "bg-primary px-5 text-primary-foreground hover:bg-primary-hover",
+            disabled && phase === "idle" && "cursor-not-allowed opacity-45",
+          )}
+        >
+          {running && (
+            <span
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              aria-label={label}
+              className={cn(
+                "pointer-events-none absolute inset-0 origin-left transition-transform duration-200 ease-out motion-reduce:transition-none",
+                variant === "quiet" ? "bg-primary/15" : "bg-primary-foreground/20",
+              )}
+              style={{ transform: `scaleX(${Math.max(0.04, pct / 100)})` }}
+            />
+          )}
+          <span className="relative inline-flex items-center justify-center gap-2 whitespace-nowrap">
+            {running ? (
+              <>
+                <LoaderCircle aria-hidden size={15} strokeWidth={2} className="animate-spin motion-reduce:animate-none" />
+                <span>{label}</span>
+                <span className="num text-xs opacity-90">{pct}%</span>
+              </>
+            ) : phase === "done" ? (
+              <>
+                <IconMorph state="done">
+                  <Check aria-hidden size={16} strokeWidth={1.75} />
+                </IconMorph>
+                <span>{doneLabel}</span>
+              </>
+            ) : (
+              <>
+                {icon}
+                <span>{label}</span>
+              </>
+            )}
+          </span>
+        </button>
+      </div>
+    );
+  }
   return (
     <div
       className={cn(

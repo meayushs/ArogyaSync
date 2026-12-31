@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { RecordCoverage } from "@/components/app/RecordCoverage";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -32,7 +33,7 @@ import {
   type TrendSource,
 } from "@/lib/health/trends";
 import type { Zone } from "@/lib/health/types";
-import { systolicZone } from "@/lib/health/zones";
+import { bpZone } from "@/lib/health/zones";
 import { zoneText } from "@/components/app/ZoneBadge";
 
 interface TrendsSearch {
@@ -157,8 +158,9 @@ function TrendsPage() {
   };
   const filtering = activeFilterCount(filters) > 0;
 
-  const sys = shown.flatMap((r) => (r.metric === "bp" ? [r.value] : []));
-  const count = (z: Zone) => sys.filter((v) => systolicZone(v) === z).length;
+  const bpItems = shown.filter((r) => r.metric === "bp");
+  const sys = bpItems.map((r) => r.value);
+  const count = (z: Zone) => bpItems.filter((r) => bpZone(r.value, r.secondary) === z).length;
   const stats: { label: string; value: string; unit: string; zone?: Zone; pct?: number }[] = [
     {
       label: "Average systolic",
@@ -272,7 +274,9 @@ function TrendsPage() {
               }
               subtitle={
                 filters.metrics.length === 0
-                  ? `Composite 0–100 trend across your recorded vitals, ${period}`
+                  ? healthPoints.length === 1
+                    ? `1 day logged on ${format(healthPoints[0]!.t, "d MMM")} · log more readings to see a trend`
+                    : `Composite 0–100 trend across your recorded vitals, ${period}`
                   : `Highlighted over your Overall Health Points baseline, ${period}`
               }
               actions={

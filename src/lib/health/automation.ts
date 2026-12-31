@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { dateShift, quietAt, scheduledOn, type DoseLog, type Medication } from "./medications";
-import type { MetricKey } from "./types";
+import type { Entry, MetricKey, Sex } from "./types";
 import { METRICS } from "./zones";
 
 /**
@@ -540,6 +540,71 @@ export interface LabSnapshotRecord {
   reportDate: string;
   title: string;
   biomarkers: ExtractedBiomarker[];
+}
+
+/** Derives lab trend snapshots from saved lab checkups so existing reports appear in LabTrendWatcher automatically. */
+export function deriveLabSnapshotsFromEntries(
+  entries: readonly Entry[],
+  sex?: Sex,
+): LabSnapshotRecord[] {
+  const out: LabSnapshotRecord[] = [];
+  for (const e of entries) {
+    if (e.kind !== "lab") continue;
+    const biomarkers: ExtractedBiomarker[] = e.metrics.map((m) => {
+      const ref = METRICS[m.key];
+      return {
+        metricKey: m.key,
+        label: ref.label,
+        rawValue: m.value,
+        rawUnit: ref.unit,
+        normalizedValue: m.value,
+        normalizedUnit: ref.unit,
+        converted: false,
+        refRange: ref.targetFor(sex),
+      };
+    });
+    if (e.systolic !== undefined) {
+      biomarkers.push({
+        metricKey: "bp_systolic",
+        label: "BP Systolic",
+        rawValue: e.systolic,
+        rawUnit: "mmHg",
+        normalizedValue: e.systolic,
+        normalizedUnit: "mmHg",
+        converted: false,
+        refRange: "< 120/80",
+      });
+    }
+    if (biomarkers.length === 0) continue;
+    const reportDate = /^\d{4}-\d{2}-\d{2}/.test(e.at) ? e.at.slice(0, 10) : new Date(e.at).toISOString().slice(0, 10);
+    out.push({
+      id: `entry:${e.id}`,
+      reportDate,
+      title: e.title || "Lab report",
+      biomarkers,
+    });
+  }
+  return out;
+}
+
+/** Combines saved lab_report_snapshots rows with checkup-derived lab entries without duplicating the same report. */
+export function mergeLabSnapshots(
+  stored: readonly LabSnapshotRecord[],
+  derived: readonly LabSnapshotRecord[],
+): LabSnapshotRecord[] {
+  const signature = (s: LabSnapshotRecord) =>
+    `${s.reportDate}|${[...s.biomarkers].map((b) => `${b.metricKey}:${b.normalizedValue}`).sort().join(",")}`;
+  const titleKey = (s: LabSnapshotRecord) => `${s.reportDate}|${s.title.trim().toLowerCase()}`;
+  const seenSig = new Set(stored.map(signature));
+  const seenTitle = new Set(stored.map(titleKey));
+  const merged = [...stored];
+  for (const d of derived) {
+    if (seenSig.has(signature(d)) || seenTitle.has(titleKey(d))) continue;
+    seenSig.add(signature(d));
+    seenTitle.add(titleKey(d));
+    merged.push(d);
+  }
+  return merged;
 }
 
 export interface BiomarkerDelta {

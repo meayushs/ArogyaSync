@@ -6,7 +6,7 @@ import { captureConfirmation } from "@/lib/confirmation";
 import { deleteCheckup, editCheckup, getCheckups, getProfile, saveCheckups, updateProfile, updateSettings } from "@/lib/records.functions";
 import { removeProfilePhoto, setProfilePhoto } from "@/lib/photo.functions";
 import { withEdits, type ValueEdit } from "./edit";
-import { DEFAULT_SETTINGS, EMPTY_PROFILE, GLUCOSE_UNIT_LABEL, glucoseRangeText, glucoseText, type ProfileFields, type Settings } from "./profile";
+import { DEFAULT_SETTINGS, EMPTY_PROFILE, GLUCOSE_UNIT_LABEL, glucoseRangeText, glucoseText, syncProfileFromBmi, type ProfileFields, type Settings } from "./profile";
 import type { RecordCursor } from "../production";
 import type { UploadPayload } from "./moderation";
 import { checkupFromEntry, entryFromCheckup } from "./rows";
@@ -56,6 +56,10 @@ const PHOTO_UNCHECKED = "The photo could not be checked right now, so it was not
 const Ctx = createContext<HealthStore | null>(null);
 const EMPTY: Entry[] = [];
 type EntryPage = { entries: Entry[]; cursor: RecordCursor | null };
+
+function entryBmi(entry: Entry): number | undefined {
+  return entry.kind === "vitals" ? entry.bmi : entry.metrics.find((m) => m.key === "bmi")?.value;
+}
 
 export function newId() {
   return crypto.randomUUID();
@@ -158,6 +162,7 @@ export function HealthProvider({ userId, email, fallbackName, isDemo = false, ch
     async (fields: ProfileFields) => {
       if (isDemo) {
         setDemoProfile(fields);
+        void queryClient.invalidateQueries({ queryKey: ["trend-insight", userId] });
         toast("Updated in Demo Mode session only");
         return true;
       }
@@ -167,6 +172,7 @@ export function HealthProvider({ userId, email, fallbackName, isDemo = false, ch
         if (!res.ok) throw new Error(res.reason);
         queryClient.setQueryData<Row>(profileKey, res.profile);
         writeHealthSwrCache(userId, { profile: res.profile });
+        void queryClient.invalidateQueries({ queryKey: ["trend-insight", userId] });
         confirm();
         return true;
       } catch (error) {
@@ -238,10 +244,30 @@ export function HealthProvider({ userId, email, fallbackName, isDemo = false, ch
     [queryClient, entriesKey],
   );
 
+  const syncBmiToProfile = useCallback(
+    (bmi: number | undefined) => {
+      if (bmi === undefined) return;
+      if (isDemo) {
+        setDemoProfile((prev) => syncProfileFromBmi(prev, bmi) ?? prev);
+        return;
+      }
+      const current = queryClient.getQueryData<Row>(profileKey);
+      if (!current) return;
+      const { userId: _id, email: _email, createdAt: _at, settings: _settings, ...fields } = current;
+      const patched = syncProfileFromBmi(fields, bmi);
+      if (!patched) return;
+      void saveProfile(patched);
+    },
+    [isDemo, queryClient, profileKey, saveProfile],
+  );
+
   const addEntry = useCallback(
     (entry: Entry) => {
+      const bmi = entryBmi(entry);
       if (isDemo) {
         setDemoEntries((list) => sortDesc([entry, ...list]));
+        syncBmiToProfile(bmi);
+        void queryClient.invalidateQueries({ queryKey: ["trend-insight", userId] });
         toast("Added to Demo Mode session only");
         return Promise.resolve(true);
       }
@@ -251,20 +277,27 @@ export function HealthProvider({ userId, email, fallbackName, isDemo = false, ch
         .then((res) => (res.ok ? null : res.reason))
         .catch((error: unknown) => (error instanceof Error ? error.message : "unknown"))
         .then((problem) => {
-          if (!problem) { confirm(); return true; }
+          if (!problem) {
+            confirm();
+            syncBmiToProfile(bmi);
+            void queryClient.invalidateQueries({ queryKey: ["lab-snapshots", userId] });
+            void queryClient.invalidateQueries({ queryKey: ["trend-insight", userId] });
+            return true;
+          }
           console.error("Saving a record failed:", problem);
           setEntries((list) => list.filter((e) => e.id !== entry.id));
           toast.error("That record could not be saved. Check your connection and try again.");
           return false;
         });
     },
-    [isDemo, setEntries, save],
+    [isDemo, setEntries, save, syncBmiToProfile, queryClient, userId],
   );
 
   const removeEntry = useCallback(
     (id: string) => {
       if (isDemo) {
         setDemoEntries((list) => list.filter((e) => e.id !== id));
+        void queryClient.invalidateQueries({ queryKey: ["trend-insight", userId] });
         return;
       }
       const removed = queryClient.getQueryData<EntryPage>(entriesKey)?.entries.find((e) => e.id === id);
@@ -274,36 +307,49 @@ export function HealthProvider({ userId, email, fallbackName, isDemo = false, ch
         .then((res) => (res.ok || res.reason === "not_found" ? null : res.reason))
         .catch((error: unknown) => (error instanceof Error ? error.message : "unknown"))
         .then((problem) => {
-          if (!problem) return;
+          if (!problem) {
+            void queryClient.invalidateQueries({ queryKey: ["lab-snapshots", userId] });
+            void queryClient.invalidateQueries({ queryKey: ["trend-insight", userId] });
+            return;
+          }
           console.error("Deleting a record failed:", problem);
           if (removed) setEntries((list) => sortDesc([removed, ...list]));
           toast.error("That record could not be deleted. Try again.");
         });
     },
-    [isDemo, queryClient, entriesKey, setEntries, remove],
+    [isDemo, queryClient, entriesKey, setEntries, remove, userId],
   );
 
   const editEntry = useCallback(
     (entry: Entry, edits: ValueEdit[]) => {
+      const updated = withEdits(entry, edits);
+      const bmi = edits.some((e) => e.key === "bmi") ? entryBmi(updated) : undefined;
       if (isDemo) {
-        setDemoEntries((list) => list.map((e) => (e.id === entry.id ? withEdits(entry, edits) : e)));
+        setDemoEntries((list) => list.map((e) => (e.id === entry.id ? updated : e)));
+        syncBmiToProfile(bmi);
+        void queryClient.invalidateQueries({ queryKey: ["trend-insight", userId] });
         return;
       }
       const swap = (next: Entry) => setEntries((list) => list.map((e) => (e.id === entry.id ? next : e)));
-      swap(withEdits(entry, edits));
+      swap(updated);
       const panels: Record<string, Record<string, number>> = {};
       for (const e of edits) (panels[e.panel] ??= {})[e.key] = e.value;
       void patch({ data: { id: entry.id, panels } })
         .then((res) => (res.ok ? null : res.reason))
         .catch((error: unknown) => (error instanceof Error ? error.message : "unknown"))
         .then((problem) => {
-          if (!problem) return;
+          if (!problem) {
+            syncBmiToProfile(bmi);
+            void queryClient.invalidateQueries({ queryKey: ["lab-snapshots", userId] });
+            void queryClient.invalidateQueries({ queryKey: ["trend-insight", userId] });
+            return;
+          }
           console.error("Editing a record failed:", problem);
           swap(entry);
           toast.error("That change could not be saved. Check your connection and try again.");
         });
     },
-    [isDemo, setEntries, patch],
+    [isDemo, setEntries, patch, syncBmiToProfile, queryClient, userId],
   );
 
   const loadSample = useCallback(async () => {

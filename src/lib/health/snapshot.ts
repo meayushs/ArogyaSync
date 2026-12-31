@@ -1,6 +1,6 @@
 import type { DocEntry, Entry, MetricGroup, MetricKey, Sex, StandardSource, VitalsEntry, Zone } from "./types";
 import { sleepHours } from "./watch";
-import { GROUPS, GROUP_METRICS, METRICS, SHARED_PANEL_METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "./zones";
+import { GROUPS, GROUP_METRICS, METRICS, SHARED_PANEL_METRICS, bpZone, glucoseZone, heartRateZone } from "./zones";
 
 export function isVitals(e: Entry): e is VitalsEntry {
   return e.kind === "vitals";
@@ -42,15 +42,17 @@ export function withinDays(entries: Entry[], days: number, now = Date.now()) {
 }
 
 export function buildSnapshot(entries: Entry[], now = Date.now(), sex?: Sex): Snapshot {
-  const vitals = sortDesc(entries.filter(isVitals));
+  const allDesc = sortDesc(entries);
+  const vitals = allDesc.filter(isVitals);
   const snap: Snapshot = { labs: {}, normalShare7d: 0, bpCount7d: 0 };
 
-  const bp = vitals.find((v) => v.systolic !== undefined);
+  // Blood pressure can come from a home reading, a watch, or a lab report/prescription.
+  const bp = allDesc.find((v) => v.systolic !== undefined);
   if (bp?.systolic !== undefined) {
     snap.bp = {
       systolic: bp.systolic,
       at: bp.at,
-      zone: systolicZone(bp.systolic),
+      zone: bpZone(bp.systolic, bp.diastolic),
       ...(bp.diastolic !== undefined ? { diastolic: bp.diastolic } : {}),
     };
   }
@@ -63,7 +65,7 @@ export function buildSnapshot(entries: Entry[], now = Date.now(), sex?: Sex): Sn
     snap.post = { value: post.glucose, at: post.at, zone: glucoseZone(post.glucose, "post") };
   }
   // Heart rate can come from a home reading or from a lab report.
-  const hr = sortDesc(entries).find((v) => v.heartRate !== undefined);
+  const hr = allDesc.find((v) => v.heartRate !== undefined);
   if (hr?.heartRate !== undefined) snap.heartRate = { value: hr.heartRate, at: hr.at, zone: heartRateZone(hr.heartRate) };
 
   const stepped = vitals.find((v) => v.steps !== undefined);
@@ -72,7 +74,7 @@ export function buildSnapshot(entries: Entry[], now = Date.now(), sex?: Sex): Sn
   if (slept?.sleepMinutes !== undefined) snap.sleep = { minutes: slept.sleepMinutes, at: slept.at };
 
   // Newest first across every record, so the latest value of each metric wins.
-  for (const e of sortDesc(entries)) {
+  for (const e of allDesc) {
     const found: { key: MetricKey; value: number }[] = isVitals(e)
       ? [
           ...(e.spo2 !== undefined ? [{ key: "spo2" as const, value: e.spo2 }] : []),
@@ -85,17 +87,19 @@ export function buildSnapshot(entries: Entry[], now = Date.now(), sex?: Sex): Sn
     }
   }
 
-  const week = withinDays(vitals, 7, now).filter(isVitals);
-  const sys = week.flatMap((v) => (v.systolic !== undefined ? [v.systolic] : []));
-  snap.bpCount7d = sys.length;
-  snap.normalShare7d = sys.length ? sys.filter((s) => systolicZone(s) === "normal").length / sys.length : 0;
+  const weekAll = withinDays(allDesc, 7, now);
+  const weekVitals = weekAll.filter(isVitals);
+  const bpWeek = weekAll.filter((v) => v.systolic !== undefined);
+  const sys = bpWeek.map((v) => v.systolic!);
+  snap.bpCount7d = bpWeek.length;
+  snap.normalShare7d = bpWeek.length ? bpWeek.filter((v) => bpZone(v.systolic!, v.diastolic) === "normal").length / bpWeek.length : 0;
   const a1 = avg(sys);
   if (a1 !== undefined) snap.avgSystolic7d = a1;
-  const a2 = avg(week.flatMap((v) => (v.glucose !== undefined && v.glucoseType === "fasting" ? [v.glucose] : [])));
+  const a2 = avg(weekVitals.flatMap((v) => (v.glucose !== undefined && v.glucoseType === "fasting" ? [v.glucose] : [])));
   if (a2 !== undefined) snap.avgFasting7d = a2;
-  const a3 = avg(week.flatMap((v) => (v.glucose !== undefined && v.glucoseType === "post" ? [v.glucose] : [])));
+  const a3 = avg(weekVitals.flatMap((v) => (v.glucose !== undefined && v.glucoseType === "post" ? [v.glucose] : [])));
   if (a3 !== undefined) snap.avgPost7d = a3;
-  const a4 = avg(week.flatMap((v) => (v.heartRate !== undefined ? [v.heartRate] : [])));
+  const a4 = avg(weekVitals.flatMap((v) => (v.heartRate !== undefined ? [v.heartRate] : [])));
   if (a4 !== undefined) snap.avgHeartRate7d = a4;
 
   return snap;
@@ -122,7 +126,7 @@ export function panelRows(s: Snapshot, group: MetricGroup, sex?: Sex): PanelRow[
       label: "Blood pressure",
       short: "BP",
       unit: "mmHg",
-      range: "systolic below 125",
+      range: "< 120/80",
       ...(s.bp ? { value: `${s.bp.systolic}/${s.bp.diastolic ?? "–"}`, zone: s.bp.zone, at: s.bp.at } : {}),
     });
     rows.push({
@@ -184,18 +188,28 @@ export interface PanelSummary {
   at?: string;
 }
 
+/** Escalates a panel to danger when 0% of its measured markers are in range or any marker is in danger. */
+export function panelZone(measured: readonly PanelRow[]): Zone | undefined {
+  if (measured.length === 0) return undefined;
+  const inRange = measured.filter((r) => r.zone === "normal").length;
+  if (inRange === 0 || measured.some((r) => r.zone === "danger")) return "danger";
+  if (inRange < measured.length) return "borderline";
+  return "normal";
+}
+
 export function panelSummaries(s: Snapshot, sex?: Sex): PanelSummary[] {
   return GROUPS.map((g) => {
     const rows = panelRows(s, g.key, sex);
     const measured = rows.filter((r) => r.zone !== undefined);
     const at = measured.map((r) => r.at ?? "").sort().at(-1);
+    const zone = panelZone(measured);
     return {
       group: g.key,
       label: g.label,
       rows,
       measured: measured.length,
       inRange: measured.filter((r) => r.zone === "normal").length,
-      ...(measured.length ? { zone: worstZone(measured.flatMap((r) => (r.zone ? [r.zone] : []))) } : {}),
+      ...(zone ? { zone } : {}),
       ...(at ? { at } : {}),
     };
   });
@@ -237,7 +251,8 @@ export function bmiBaselineScore(bmi: number): { score: number; zone: Zone } {
  * Computes a clinically sensible Overall Health Score (0–100) from measured panel rows.
  * - 0 readings -> `score: null` ("No data yet")
  * - No blood report yet (e.g. BMI only after onboarding, or home vitals only) -> `score: null` ("Add report")
- * - With a blood report -> proportional band weighting (Normal 100, Borderline 68, Danger 32)
+ * - With a blood report -> weighted band scoring (Normal 100, Borderline 40, Danger 0);
+ *   status caps to Borderline whenever any value is danger, any recorded panel has 0% in range, or <85% are in range.
  */
 export function computeHealthScore(
   panels: readonly PanelSummary[],
@@ -276,12 +291,19 @@ export function computeHealthScore(
   }
 
   const points = measuredRows.reduce(
-    (sum, r) => sum + (r.zone === "normal" ? 100 : r.zone === "borderline" ? 68 : 32),
+    (sum, r) => sum + (r.zone === "normal" ? 100 : r.zone === "borderline" ? 40 : 0),
     0,
   );
   const inRange = measuredRows.filter((r) => r.zone === "normal").length;
+  const dangerCount = measuredRows.filter((r) => r.zone === "danger").length;
+  const zeroInRangePanels = panels.filter((p) => p.measured > 0 && p.inRange === 0).length;
   const score = Math.round(points / total);
-  const zone: Zone = score >= 80 ? "normal" : score >= 60 ? "borderline" : "danger";
+  const zone: Zone =
+    score < 60 || dangerCount >= 3
+      ? "danger"
+      : score < 85 || dangerCount > 0 || zeroInRangePanels > 0 || inRange / total < 0.85
+        ? "borderline"
+        : "normal";
   return {
     score,
     zone,

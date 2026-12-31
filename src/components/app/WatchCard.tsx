@@ -94,6 +94,16 @@ export function WatchCard() {
                 Disconnect
               </button>
             </>
+          ) : !w.loading && !w.configured ? (
+            <>
+              <button type="button" className={btnPrimary} onClick={w.loadSample} disabled={w.loadingSample} aria-busy={w.loadingSample}>
+                {w.loadingSample ? spin : <Watch {...ic} />}
+                Load Sample Watch Data
+              </button>
+              <span className="inline-flex h-10 items-center rounded-full bg-secondary px-3.5 text-xs font-medium text-muted-foreground">
+                Google Health pending setup
+              </span>
+            </>
           ) : (
             <>
               <button
@@ -137,6 +147,8 @@ export function WatchPill() {
           )
         ) : w.sampleShown ? (
           "Sample data"
+        ) : !w.configured ? (
+          "Demo watch available"
         ) : (
           "Not Connected"
         )}
@@ -159,7 +171,7 @@ export function WatchPill() {
           hash="smartwatch"
           className="tap relative inline-flex shrink-0 items-center rounded-full font-medium text-primary outline-hidden transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Connect
+          {!w.loading && !w.sampleShown && !w.configured ? "Try sample" : "Connect"}
         </Link>
       )}
     </div>

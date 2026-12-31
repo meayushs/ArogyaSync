@@ -1,5 +1,5 @@
 import { Camera, LoaderCircle, Plus, ShieldAlert, Trash2, X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { TactileRadio } from "@/components/craft/TactileRadio";
 import {
@@ -79,7 +79,18 @@ export function ProfileForm() {
       : imperial
         ? lbToKg(typedWeight)
         : typedWeight;
-  const bmi = bmiOf(heightCm, weightKg);
+  // Keep displayed body fields aligned when a newly saved reading/report updates profile weight/BMI.
+  useEffect(() => {
+    if (bodyEdited) return;
+    setCm(account.heightCm ? String(account.heightCm) : "");
+    const nextFtIn = account.heightCm ? cmToFtIn(account.heightCm) : null;
+    setFt(nextFtIn ? String(nextFtIn.ft) : "");
+    setInch(nextFtIn ? String(nextFtIn.inch) : "");
+    setWeight(account.weightKg ? String(imperial ? kgToLb(account.weightKg) : account.weightKg) : "");
+  }, [account.heightCm, account.weightKg, imperial, bodyEdited]);
+
+  const computedBmi = bmiOf(heightCm, weightKg);
+  const bmi = computedBmi ?? (!bodyEdited ? snapshot.labs.bmi?.value : undefined);
   const body = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setBodyEdited(true);
     set(digits(e.target.value, 5));
@@ -348,7 +359,9 @@ export function ProfileForm() {
             error={errors.weight}
           />
           <div className="grid content-start gap-1.5">
-            <span className="text-xs text-muted-foreground">BMI</span>
+            <span className="text-xs text-muted-foreground">
+              {computedBmi === undefined && bmi !== undefined ? "BMI (latest reading)" : "BMI"}
+            </span>
             <div
               aria-live="polite"
               className="flex h-12 items-center justify-between gap-3 rounded-2xl bg-secondary px-3.5"

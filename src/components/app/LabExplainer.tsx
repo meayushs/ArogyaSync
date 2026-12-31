@@ -8,7 +8,7 @@ import { thrownFailure, type KayaFailure, type LabExplanation } from "@/lib/heal
 import { FailureLines } from "./FailureLines";
 import { isDoc } from "@/lib/health/snapshot";
 import { useHealth } from "@/lib/health/store";
-import { METRICS, systolicZone } from "@/lib/health/zones";
+import { METRICS, bpZone } from "@/lib/health/zones";
 import { explainLab } from "@/lib/kaya.functions";
 import { ZoneBadge } from "./ZoneBadge";
 import { btnPrimary, btnQuiet } from "./styles";
@@ -43,7 +43,9 @@ export function LabExplainer() {
   }
 
   const flagged = [
-    ...(doc.systolic !== undefined && systolicZone(doc.systolic) !== "normal" ? [{ label: "Systolic BP", value: `${doc.systolic} mmHg`, zone: systolicZone(doc.systolic) }] : []),
+    ...(doc.systolic !== undefined && bpZone(doc.systolic, doc.diastolic) !== "normal"
+      ? [{ label: "Blood pressure", value: doc.diastolic !== undefined ? `${doc.systolic}/${doc.diastolic} mmHg` : `${doc.systolic} mmHg`, zone: bpZone(doc.systolic, doc.diastolic) }]
+      : []),
     ...doc.metrics
       .map((m) => ({ label: METRICS[m.key].label, value: `${m.value} ${METRICS[m.key].unit}`, zone: METRICS[m.key].zone(m.value, sex) }))
       .filter((m) => m.zone !== "normal"),
@@ -53,7 +55,9 @@ export function LabExplainer() {
   const run = async () => {
     setState({ id: doc.id, loading: true, result: null, failure: null });
     const values = [
-      ...(doc.systolic !== undefined ? [`Systolic BP ${doc.systolic} mmHg (${systolicZone(doc.systolic)})`] : []),
+      ...(doc.systolic !== undefined
+        ? [`Blood pressure ${doc.diastolic !== undefined ? `${doc.systolic}/${doc.diastolic}` : doc.systolic} mmHg (${bpZone(doc.systolic, doc.diastolic)}, reference < 120/80)`]
+        : []),
       ...doc.metrics.map((m) => `${METRICS[m.key].label} ${m.value} ${METRICS[m.key].unit} (${METRICS[m.key].zone(m.value, sex)}, reference ${METRICS[m.key].targetFor(sex)})`),
     ].join("; ");
     const [res] = await Promise.all([

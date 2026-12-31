@@ -131,6 +131,42 @@ export function bmiOf(
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
+/** Derives the weight (kg) matching a logged BMI at the saved height (cm), rounded to 1 decimal. */
+export function weightForBmi(heightCm: number, bmi: number): number | undefined {
+  if (
+    !Number.isFinite(heightCm) ||
+    !Number.isFinite(bmi) ||
+    heightCm < 50 ||
+    heightCm > 250 ||
+    bmi < 10 ||
+    bmi > 70
+  ) {
+    return undefined;
+  }
+  const m = heightCm / 100;
+  const target = round1(bmi);
+  const raw = round1(target * m * m);
+  const candidates = [raw, round1(raw - 0.1), round1(raw + 0.1)].filter((w) => w >= 2 && w <= 400);
+  const exact = candidates.find((w) => bmiOf(heightCm, w) === target);
+  return exact ?? candidates[0];
+}
+
+/**
+ * Returns an updated ProfileFields copy when a newly logged/uploaded BMI differs from the
+ * profile's computed BMI and a height is available to keep weightKg in sync.
+ */
+export function syncProfileFromBmi(
+  account: ProfileFields,
+  bmi: number | undefined,
+): ProfileFields | null {
+  if (bmi === undefined || !account.heightCm) return null;
+  const rounded = round1(bmi);
+  if (bmiOf(account.heightCm, account.weightKg) === rounded) return null;
+  const nextWeight = weightForBmi(account.heightCm, rounded);
+  if (nextWeight === undefined || nextWeight === account.weightKg) return null;
+  return { ...account, weightKg: nextWeight };
+}
+
 export const kgToLb = (kg: number) => round1(kg * 2.20462);
 export const lbToKg = (lb: number) => round1(lb / 2.20462);
 
@@ -155,8 +191,8 @@ export function glucoseRangeText(range: string, unit: GlucoseUnit): string {
 }
 
 /** The lines about the person that go into KayaSaiyam AI's instructions. */
-export function profileContext(p: ProfileFields, s: Settings, chatDiets: readonly Diet[] = []): string {
-  const bmi = bmiOf(p.heightCm, p.weightKg);
+export function profileContext(p: ProfileFields, s: Settings, chatDiets: readonly Diet[] = [], fallbackBmi?: number): string {
+  const bmi = bmiOf(p.heightCm, p.weightKg) ?? fallbackBmi;
   const who = [
     p.age ? `${p.age} years old` : null,
     p.sex === "female" || p.sex === "male" ? p.sex : null,

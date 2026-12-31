@@ -20,7 +20,7 @@ export interface Caller {
   claims: { email?: unknown; user_metadata?: unknown };
 }
 
-const CARE = `Systolic bands the app uses: under 125 normal, 125 to 140 borderline, above 140 danger zone.
+const CARE = `Blood pressure bands the app uses (WHO/AHA): below 120/80 mmHg normal, 120–139 systolic or 80–89 diastolic borderline, 140 or above systolic or 90 or above diastolic high (danger zone).
 Food suggestions are realistic Indian home cooking (jowar or bajra roti, moong dal chilla, methi thepla, low-salt sabzi, dal, chaas, sprouts, seasonal vegetables). Never suggest Western diet-plan foods such as quinoa, avocado, kale, chia, seaweed or fish-oil capsules.
 Never diagnose, never tell them to start, stop or change the dose of a medicine, and never mention alerts, guardians or SOS features.`;
 
@@ -164,7 +164,7 @@ async function systemFor({ supabase, userId, claims }: Caller, mode: Mode, chatD
     snapshot.avgPost7d !== undefined ? `average post-meal sugar ${snapshot.avgPost7d} mg/dL` : null,
   ].filter(Boolean);
   const nutritionSummary = calorieAiSummary(calorieLogs, localDate(), profile.sex, profile.diet);
-  const record = `${profileContext(profile, profile.settings, chatDiets)}
+  const record = `${profileContext(profile, profile.settings, chatDiets, snapshot.labs.bmi?.value)}
 Pill schedule (patient-entered, not dosing advice): ${medicines || "No active medicines scheduled."}
 Recent adherence: ${careWeek.taken} of ${careWeek.total} scheduled doses taken in 7 days. Never recommend changing a medicine or dose.${nutritionSummary ? `\n${nutritionSummary}` : ""}
 Latest recorded values, by panel:

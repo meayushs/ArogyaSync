@@ -10,7 +10,7 @@ import { entrySearchText, entrySummary, entryTitle, fmtDate, fmtTime } from "@/l
 import { useGlucose, useHealth } from "@/lib/health/store";
 import type { Entry, Sex, Zone } from "@/lib/health/types";
 import { sleepText } from "@/lib/health/watch";
-import { METRICS, glucoseZone, heartRateZone, systolicZone, worstZone } from "@/lib/health/zones";
+import { METRICS, bpZone, glucoseZone, heartRateZone, worstZone } from "@/lib/health/zones";
 import { spring } from "@/lib/motion";
 import { RecordCoverage } from "./RecordCoverage";
 import { EditMetricModal } from "./EditMetricModal";
@@ -27,7 +27,7 @@ const FILTERS: { value: HistoryFilter; label: string }[] = [
 
 function entryZone(e: Entry, sex?: Sex): Zone | null {
   const zones: Zone[] = [];
-  if (e.systolic !== undefined) zones.push(systolicZone(e.systolic));
+  if (e.systolic !== undefined) zones.push(bpZone(e.systolic, e.diastolic));
   if (e.kind === "vitals") {
     if (e.glucose !== undefined) zones.push(glucoseZone(e.glucose, e.glucoseType ?? "fasting"));
     if (e.spo2 !== undefined) zones.push(METRICS.spo2.zone(e.spo2));
@@ -41,7 +41,7 @@ function entryZone(e: Entry, sex?: Sex): Zone | null {
 function entryZoneBadgeMetric(e: Entry, zone: Zone | null): string | undefined {
   if (!zone || zone === "normal" || e.kind !== "vitals") return undefined;
   const otherMatches =
-    (e.systolic !== undefined && systolicZone(e.systolic) === zone) ||
+    (e.systolic !== undefined && bpZone(e.systolic, e.diastolic) === zone) ||
     (e.glucose !== undefined && glucoseZone(e.glucose, e.glucoseType ?? "fasting") === zone) ||
     (e.bmi !== undefined && METRICS.bmi.zone(e.bmi) === zone);
   if (otherMatches) return undefined;
@@ -231,7 +231,7 @@ function Details({ entry, sex }: { entry: Entry; sex: Sex | undefined }) {
   const glu = useGlucose();
   const cells: { label: string; value: string; zone?: Zone }[] = [];
   if (entry.systolic !== undefined) {
-    cells.push({ label: "Blood pressure", value: `${entry.systolic}/${entry.diastolic ?? "–"} mmHg`, zone: systolicZone(entry.systolic) });
+    cells.push({ label: "Blood pressure", value: `${entry.systolic}/${entry.diastolic ?? "–"} mmHg`, zone: bpZone(entry.systolic, entry.diastolic) });
   }
   if (entry.kind !== "vitals" && entry.heartRate !== undefined) cells.push({ label: "Heart rate", value: `${entry.heartRate} bpm`, zone: heartRateZone(entry.heartRate) });
   if (entry.kind === "vitals") {

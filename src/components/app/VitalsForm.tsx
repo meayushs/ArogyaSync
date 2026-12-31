@@ -6,7 +6,7 @@ import { TactileSlider } from "@/components/craft/TactileSlider";
 import { INTEGER_VITAL_KEYS, sanitizeSpo2Input } from "@/lib/health/edit";
 import { newId, useHealth } from "@/lib/health/store";
 import type { GlucoseType, VitalsEntry } from "@/lib/health/types";
-import { METRICS, glucoseZone, heartRateZone, systolicZone } from "@/lib/health/zones";
+import { METRICS, bpZone, glucoseZone, heartRateZone } from "@/lib/health/zones";
 import { ZoneBadge } from "./ZoneBadge";
 import { btnPrimary, inputCls } from "./styles";
 
@@ -46,6 +46,7 @@ export function VitalsForm() {
   const [error, setError] = useState<string | null>(null);
 
   const s = num(systolic);
+  const d = num(diastolic);
   const g = num(glucose);
   const h = num(heartRate);
   const o = num(spo2);
@@ -85,7 +86,7 @@ export function VitalsForm() {
       <fieldset className="grid gap-3">
         <legend className="mb-3 flex w-full items-center justify-between gap-3">
           <span className="text-sm font-medium">Blood pressure</span>
-          <span className="h-6">{s !== undefined && s >= 60 && s <= 260 && <ZoneBadge zone={systolicZone(s)} />}</span>
+          <span className="h-6">{s !== undefined && s >= 60 && s <= 260 && <ZoneBadge zone={bpZone(s, d !== undefined && d >= 30 && d <= 160 ? d : undefined)} />}</span>
         </legend>
         <div className="grid grid-cols-2 gap-3">
           <Field id="sys" label="Systolic" unit="mmHg" value={systolic} onChange={setSystolic} placeholder="120" min={60} max={260} />

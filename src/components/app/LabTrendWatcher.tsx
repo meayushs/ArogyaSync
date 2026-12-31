@@ -7,6 +7,8 @@ import { Bone } from "@/components/craft/Handoff";
 import { getLabSnapshots, saveLabSnapshot } from "@/lib/automation.functions";
 import {
   computeLabDeltas,
+  deriveLabSnapshotsFromEntries,
+  mergeLabSnapshots,
   normalizeBiomarkerValue,
   type ExtractedBiomarker,
 } from "@/lib/health/automation";
@@ -27,7 +29,7 @@ import { btnPrimary, btnQuiet, ic, inputCls } from "./styles";
  * 4. Charts deltas & overdue retest prompts strictly as informational tracking — never diagnosis.
  */
 export function LabTrendWatcher() {
-  const { userId, profile, isDemo } = useHealth();
+  const { userId, entries, profile, isDemo } = useHealth();
   const queryClient = useQueryClient();
   const fetchSnapshots = useServerFn(getLabSnapshots);
   const saveSnapshot = useServerFn(saveLabSnapshot);
@@ -52,9 +54,18 @@ export function LabTrendWatcher() {
     staleTime: 60_000,
   });
 
+  const mergedSnapshots = useMemo(
+    () =>
+      mergeLabSnapshots(
+        isDemo ? [] : (query.data ?? []),
+        deriveLabSnapshotsFromEntries(entries, profile.sex),
+      ),
+    [isDemo, query.data, entries, profile.sex],
+  );
+
   const deltas = useMemo(
-    () => computeLabDeltas(query.data ?? [], localDate(), profile.sex),
-    [query.data, profile.sex],
+    () => computeLabDeltas(mergedSnapshots, localDate(), profile.sex),
+    [mergedSnapshots, profile.sex],
   );
 
   const handleFile = async (file: File | undefined) => {
@@ -102,7 +113,7 @@ export function LabTrendWatcher() {
           normalizedValue: parsed.systolic,
           normalizedUnit: "mmHg",
           converted: false,
-          refRange: "< 125",
+          refRange: "< 120/80",
         });
       }
       if (rows.length === 0) {
@@ -361,7 +372,7 @@ export function LabTrendWatcher() {
         <p className="mt-4 text-xs text-muted-foreground">
           {isDemo
             ? "Upload a real lab report after signing in to track longitudinal deltas and retest prompts."
-            : "No lab snapshots saved yet. Upload a blood-test PDF or photo above to start tracking trends."}
+            : "No lab snapshots saved yet. Upload a blood-test PDF or photo to start tracking trends."}
         </p>
       )}
     </section>
